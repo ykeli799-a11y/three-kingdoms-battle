@@ -97,6 +97,7 @@ let H = canvas.height = window.innerHeight;
 window.addEventListener('resize', () => { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; });
 
 const TYPE_LABEL = { hero: '主將', spear: '槍兵', cavalry: '騎兵', archer: '弓兵' };
+const ROLE_LABEL = { commander: '主將', deputy: '副將' };
 let running = false, selectedId = null, tickCount = 0;
 let mapData, units = [], bases = [], pools = {}, arrows = [], particles = [], marqueeQueue = [];
 let battleMapCatalog = {}, selectedMapId = 'hulao_pass';
@@ -188,9 +189,9 @@ function initBattle() {
       x: spawn.x + 0.5, y: spawn.y + 0.5, path: [], targetId: null, state: 'combat', stuckTimer: 0
     };
   });
-  selectedId = units[0].id;
+  selectedId = (units.find(u => u.faction === 'shu' && u.role === 'commander') || units[0]).id;
   marqueeQueue = [];
-  pushMarquee('【戰場】' + mapData.name + '；點擊武將並點選道路或據點進軍。', 'msg-sys');
+  pushMarquee('【戰場】' + mapData.name + '；主將與副將編組已載入，點選我軍武將再點道路或據點下令。', 'msg-sys');
   renderRoster();
 }
 
@@ -200,7 +201,7 @@ function renderRoster() {
   units.filter(u => u.faction === 'shu').forEach(u => {
     const div = document.createElement('div');
     div.className = `roster-card ${u.id === selectedId ? 'selected' : ''} ${u.state === 'retreat' ? 'retreating' : ''}`;
-    div.innerHTML = `<div class="roster-name">${u.name}</div><div class="roster-sub">${TYPE_LABEL[u.type]} ${Math.ceil(u.troops)}兵</div>`;
+    div.innerHTML = `<div class="roster-name">${u.name}</div><div class="roster-sub">${ROLE_LABEL[u.role] || ''}・${TYPE_LABEL[u.type]} ${Math.ceil(u.troops)}兵</div>`;
     div.onclick = () => { selectedId = u.id; renderRoster(); };
     box.appendChild(div);
   });
