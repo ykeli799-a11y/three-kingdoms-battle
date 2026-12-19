@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>三國無雙戰術沙盤</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  body { background: #1c1915; color: #f3e9d2; font-family: "Noto Serif TC", "Microsoft JhengHei", serif; overflow: hidden; width: 100vw; height: 100vh; }
+  canvas { display: block; width: 100vw; height: 100vh; cursor: crosshair; }
+
+  /* 頂部單行水平滾動跑馬燈 */
+  #marquee-bar {
+    position: fixed; top: 0; left: 0; width: 100%; height: 28px;
+    background: rgba(20, 16, 12, 0.88); border-bottom: 1px solid #8c6d3f;
+    overflow: hidden; white-space: nowrap; z-index: 20; display: flex; align-items: center;
+  }
+  #marquee-track {
+    display: inline-block; padding-left: 100%; font-size: 13px; letter-spacing: 1px;
+    animation: scrollMarquee 18s linear infinite;
+  }
+  @keyframes scrollMarquee { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+  .msg-shu { color: #7ae582; font-weight: bold; margin-right: 36px; }
+  .msg-wei { color: #ff6b6b; font-weight: bold; margin-right: 36px; }
+  .msg-sys { color: #f4d35e; margin-right: 36px; }
+
+  /* 跑馬燈正下方清晰控制列 */
+  #top-controls {
+    position: fixed; top: 34px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+    pointer-events: none; z-index: 15; gap: 8px; flex-wrap: wrap;
+  }
+  .ctrl-group { display: flex; gap: 6px; pointer-events: auto; align-items: center; }
+  button {
+    background: linear-gradient(180deg, #4a3822, #2b1f12); color: #f7e7c4;
+    border: 1px solid #c59b52; border-radius: 4px; padding: 5px 12px;
+    font-size: 13px; font-weight: bold; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.6);
+  }
+  button:active { transform: scale(0.96); }
+  #btn-toggle { background: linear-gradient(180deg, #2d6a4f, #1b4332); border-color: #74c69d; }
+  #btn-toggle.running { background: linear-gradient(180deg, #9b2226, #590d22); border-color: #ff8fa3; }
+
+  /* 精簡兵力池計數器 */
+  #pool-hud {
+    background: rgba(24, 20, 15, 0.85); border: 1px solid #7f6338; border-radius: 4px;
+    padding: 4px 10px; font-size: 12px; pointer-events: auto; display: flex; gap: 10px;
+  }
+  .pool-item span { font-weight: bold; color: #f4d35e; }
+
+  /* 底部單排快捷武將選取列 */
+  #bottom-roster {
+    position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 6px; z-index: 15; max-width: 96vw; overflow-x: auto; padding: 2px;
+  }
+  .roster-card {
+    background: rgba(28, 23, 18, 0.9); border: 1px solid #6b5331; border-radius: 5px;
+    padding: 4px 8px; min-width: 76px; text-align: center; cursor: pointer; font-size: 12px;
+  }
+  .roster-card.selected { border: 2px solid #ffd166; background: rgba(65, 50, 28, 0.95); }
+  .roster-card.retreating { border-color: #ff6b6b; opacity: 0.75; }
+  .roster-name { font-weight: bold; color: #fff; }
+  .roster-sub { font-size: 11px; color: #cbd5e1; }
+</style>
+</head>
+<body>
+
+<div id="marquee-bar"><div id="marquee-track"><span class="msg-sys">【戰報】虎牢關峽谷布陣完成，點擊「開始戰鬥」下達進軍指令！</span></div></div>
+
+<div id="top-controls">
+  <div class="ctrl-group">
+    <button id="btn-toggle">▶ 開始戰鬥</button>
+    <button id="btn-reset">↺ 重置</button>
+  </div>
+  <div id="pool-hud">
+    <div class="pool-item">蜀軍在戰: <span id="hud-shu-dep">2000</span></div>
+    <div class="pool-item">預備兵: <span id="hud-shu-res">1000</span></div>
+    <div class="pool-item">傷兵: <span id="hud-shu-wnd">0</span></div>
+  </div>
+</div>
+
+<canvas id="battleCanvas"></canvas>
+<div id="bottom-roster"></div>
+
+<script src="./data.js"></script>
+<script>
+const canvas = document.getElementById('battleCanvas');
+const ctx = canvas.getContext('2d');
+let W = canvas.width = window.innerWidth;
+let H = canvas.height = window.innerHeight;
+window.addEventListener('resize', () => { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; });
+
+const TYPE_LABEL = { hero: '主將', spear: '槍兵', cavalry: '騎兵', archer: '弓兵' };
+let running = false, selectedId = null, tickCount = 0;
+let mapData, units = [], bases = [], pools = {}, arrows = [], particles = [], marqueeQueue = [];
+
+function pushMarquee(text, cls = 'msg-sys') {
+  marqueeQueue.push(`<span class="${cls}">${text}</span>`);
+  if (marqueeQueue.length > 5) marqueeQueue.shift();
+  const track = document.getElementById('marquee-track');
+  track.innerHTML = marqueeQueue.join('');
+}
+
+// A* 網格自動尋路
+function findPath(startGx, startGy, endGx, endGy) {
+  const { cols, rows, grid } = mapData;
+  const clamp = (v, max) => Math.max(0, Math.min(max - 1, Math.round(v)));
+  const sx = clamp(startGx, cols), sy = clamp(startGy, rows);
+  let ex = clamp(endGx, cols), ey = clamp(endGy, rows);
+  if (grid[ey][ex] === 1) {
+    for (let r = 1; r <= 3; r++) {
+      let found = false;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = ex + dx, ny = ey + dy;
+          if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && grid[ny][nx] !== 1) { ex = nx; ey = ny; found = true; break; }
+        }
+        if (found) break;
+      }
+      if (found) break;
+    }
+  }
+  const open = [{ x: sx, y: sy, g: 0, f: Math.hypot(ex - sx, ey - sy), parent: null }];
+  const closed = new Set();
+  while (open.length) {
+    open.sort((a, b) => a.f - b.f);
+    const cur = open.shift();
+    if (cur.x === ex && cur.y === ey) {
+      const path = [];
+      let p = cur;
+      while (p.parent) { path.unshift({ gx: p.x + 0.5, gy: p.y + 0.5 }); p = p.parent; }
+      return path;
+    }
+    closed.add(`${cur.x},${cur.y}`);
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (nx < 0 || nx >= cols || ny < 0 || ny >= rows || grid[ny][nx] === 1 || closed.has(`${nx},${ny}`)) continue;
+      if (dx !== 0 && dy !== 0 && (grid[cur.y][nx] === 1 || grid[ny][cur.x] === 1)) continue;
+      const g = cur.g + Math.hypot(dx, dy);
+      const exist = open.find(o => o.x === nx && o.y === ny);
+      if (!exist) open.push({ x: nx, y: ny, g, f: g + Math.hypot(ex - nx, ey - ny), parent: cur });
+      else if (g < exist.g) { exist.g = g; exist.f = g + Math.hypot(ex - nx, ey - ny); exist.parent = cur; }
+    }
+  }
+  return [];
+}
+
+function initBattle() {
+  running = false;
+  document.getElementById('btn-toggle').textContent = '▶ 開始戰鬥';
+  document.getElementById('btn-toggle').classList.remove('running');
+  mapData = JSON.parse(JSON.stringify(window.SANGUO_DATA.maps.hulao_pass));
+  bases = mapData.bases.map(b => ({ ...b, capture: b.owner === 'shu' ? 100 : -100 }));
+  pools = { shu: { ...mapData.shuPool }, wei: { ...mapData.weiPool } };
+  arrows = []; particles = [];
+  units = window.SANGUO_DATA.generals.map(g => ({
+    ...g, maxTroops: g.troops, morale: 100, rage: 30,
+    x: g.gx + 0.5, y: g.gy + 0.5, path: [], targetId: null, state: 'combat', stuckTimer: 0
+  }));
+  selectedId = units[0].id;
+  marqueeQueue = [];
+  pushMarquee('【開戰】蜀漢大軍集結完畢，點擊武將並點選山道或據點進軍！', 'msg-sys');
+  renderRoster();
+}
+
+function renderRoster() {
+  const box = document.getElementById('bottom-roster');
+  box.innerHTML = '';
+  units.filter(u => u.faction === 'shu').forEach(u => {
+    const div = document.createElement('div');
+    div.className = `roster-card ${u.id === selectedId ? 'selected' : ''} ${u.state === 'retreat' ? 'retreating' : ''}`;
+    div.innerHTML = `<div class="roster-name">${u.name}</div><div class="roster-sub">${TYPE_LABEL[u.type]} ${Math.ceil(u.troops)}兵</div>`;
+    div.onclick = () => { selectedId = u.id; renderRoster(); };
+    box.appendChild(div);
+  });
+  document.getElementById('hud-shu-dep').textContent = Math.ceil(units.filter(u => u.faction === 'shu').reduce((s, u) => s + u.troops, 0));
+  document.getElementById('hud-shu-res').textContent = Math.floor(pools.shu.reserve);
+  document.getElementById('hud-shu-wnd').textContent = Math.floor(pools.shu.wounded);
+}
+
+function triggerSkill(u) {
+  u.rage = 0;
+  const cls = u.faction === 'shu' ? 'msg-shu' : 'msg-wei';
+  pushMarquee(`【戰法】${u.name} 自動發動「${u.skill}」！`, cls);
+  particles.push({ x: u.x, y: u.y, r: 0.2, maxR: 2.8, color: u.skillType === 'fire' ? '#ff5400' : '#ffd166', life: 35 });
+  units.forEach(t => {
+    const d = Math.hypot(t.x - u.x, t.y - u.y);
+    if (u.skillType === 'morale' && t.faction === u.faction && d < 3.5) {
+      t.morale = Math.min(100, t.morale + 30);
+    } else if (u.skillType !== 'morale' && t.faction !== u.faction && t.state !== 'retreat' && d < 3.2) {
+      const power = u.skillType === 'fire' ? u.int * 0.9 : u.war * 0.85;
+      applyDamage(t, power);
+      t.morale = Math.max(0, t.morale - 22);
+    }
+  });
+}
+
+function applyDamage(target, dmg) {
+  const actual = Math.min(target.troops, dmg);
+  target.troops -= actual;
+  pools[target.faction].wounded += actual * 0.65; // 65%轉為傷兵送回本陣
+  if (target.troops <= target.maxTroops * 0.2 && target.state !== 'retreat') {
+    target.state = 'retreat';
+    target.targetId = null;
+    const hq = pools[target.faction];
+    target.path = findPath(target.x, target.y, hq.campGx, hq.campGy);
+    pushMarquee(`【撤退】${target.name} 兵力過低，正沿山道逃回本陣重整！`, target.faction === 'shu' ? 'msg-wei' : 'msg-shu');
+  }
+}
+
+function update() {
+  if (!running) return;
+  tickCount++;
+
+  // 傷兵隨時間康復轉回預備兵
+  ['shu', 'wei'].forEach(f => {
+    if (pools[f].wounded > 0) {
+      const heal = Math.min(pools[f].wounded, 0.12);
+      pools[f].wounded -= heal;
+      pools[f].reserve += heal;
+    }
+  });
+
+  units.forEach(u => {
+    const hq = pools[u.faction];
+    // 撤退抵達本陣重整兵馬
+    if (u.state === 'retreat') {
+      if (Math.hypot(u.x - (hq.campGx + 0.5), u.y - (hq.campGy + 0.5)) < 1.1) {
+        const need = u.maxTroops - u.troops;
+        const add = Math.min(need, Math.floor(hq.reserve));
+        hq.reserve -= add;
+        u.troops += add;
+        u.morale = 85;
+        u.state = 'combat';
+        u.path = [];
+        pushMarquee(`【重整】${u.name} 於本陣整編完畢，率 ${Math.ceil(u.troops)} 兵重返戰場！`, u.faction === 'shu' ? 'msg-shu' : 'msg-wei');
+      } else if (u.path.length === 0 || u.stuckTimer > 45) {
+        u.path = findPath(u.x, u.y, hq.campGx, hq.campGy);
+        u.stuckTimer = 0;
+      }
+    } else {
+      // 戰意自動蓄力與施放技能
+      u.rage = Math.min(100, u.rage + 0.25 + (u.int + u.lead) * 0.001);
+      const nearEnemy = units.find(e => e.faction !== u.faction && e.state !== 'retreat' && Math.hypot(e.x - u.x, e.y - u.y) < 3.0);
+      if (u.rage >= 100 && (nearEnemy || u.skillType === 'morale')) triggerSkill(u);
+
+      // 敵軍簡易自動推進AI
+      if (u.faction === 'wei' && u.path.length === 0 && tickCount % 60 === 0) {
+        const targetBase = bases.find(b => b.owner === 'shu') || bases[0];
+        u.path = findPath(u.x, u.y, targetBase.gx, targetBase.gy);
+      }
+
+      // 弓兵遠程射擊
+      if (u.type === 'archer' && nearEnemy && tickCount % 45 === 0) {
+        arrows.push({ sx: u.x, sy: u.y, tx: nearEnemy.x, ty: nearEnemy.y, p: 0, faction: u.faction });
+        applyDamage(nearEnemy, 12 + u.int * 0.08);
+      }
+
+      // 近戰接敵交鋒
+      units.forEach(e => {
+        if (e.faction !== u.faction && e.state !== 'retreat' && Math.hypot(e.x - u.x, e.y - u.y) < 0.85) {
+          const mult = (u.type === 'spear' && e.type === 'cavalry') || (u.type === 'cavalry' && e.type === 'archer') ? 1.35 : 1.0;
+          applyDamage(e, (0.35 + u.war * 0.004) * mult);
+          if (tickCount % 12 === 0) particles.push({ x: (u.x + e.x) / 2, y: (u.y + e.y) / 2, r: 0.05, maxR: 0.45, color: '#ff9e00', life: 12 });
+        }
+      });
+    }
+
+    // 沿尋路節點移動
+    if (u.path.length > 0) {
+      const wp = u.path[0];
+      const dx = wp.gx - u.x, dy = wp.gy - u.y;
+      const dist = Math.hypot(dx, dy);
+      const speed = (u.type === 'cavalry' ? 0.032 : 0.022) * (u.state === 'retreat' ? 1.25 : 1.0);
+      if (dist < 0.15) { u.path.shift(); u.stuckTimer = 0; }
+      else { u.x += (dx / dist) * speed; u.y += (dy / dist) * speed; u.stuckTimer++; }
+    }
+  });
+
+  // 據點占領判定
+  bases.forEach(b => {
+    if (b.isHq) return;
+    const nearShu = units.some(u => u.faction === 'shu' && u.state !== 'retreat' && Math.hypot(u.x - (b.gx + 0.5), u.y - (b.gy + 0.5)) < 1.2);
+    const nearWei = units.some(u => u.faction === 'wei' && u.state !== 'retreat' && Math.hypot(u.x - (b.gx + 0.5), u.y - (b.gy + 0.5)) < 1.2);
+    if (nearShu && !nearWei && b.owner !== 'shu') {
+      b.capture += 0.8;
+      if (b.capture >= 100) { b.owner = 'shu'; pushMarquee(`【捷報】我軍成功奪取「${b.name}」！`, 'msg-shu'); }
+    } else if (nearWei && !nearShu && b.owner !== 'wei') {
+      b.capture -= 0.8;
+      if (b.capture <= -100) { b.owner = 'wei'; pushMarquee(`【警報】「${b.name}」遭到敵軍奪取！`, 'msg-wei'); }
+    }
+  });
+
+  arrows.forEach(a => a.p += 0.07);
+  arrows = arrows.filter(a => a.p < 1);
+  particles.forEach(p => { p.r += (p.maxR - p.r) * 0.15; p.life--; });
+  particles = particles.filter(p => p.life > 0);
+  if (tickCount % 15 === 0) renderRoster();
+}
+
+function draw() {
+  ctx.fillStyle = '#26211a';
+  ctx.fillRect(0, 0, W, H);
+  const padTop = 68, padBot = 58;
+  const tile = Math.min(W / mapData.cols, (H - padTop - padBot) / mapData.rows);
+  const ox = (W - tile * mapData.cols) / 2;
+  const oy = padTop + (H - padTop - padBot - tile * mapData.rows) / 2;
+
+  // 繪製有機山道網格
+  for (let r = 0; r < mapData.rows; r++) {
+    for (let c = 0; c < mapData.cols; c++) {
+      const cell = mapData.grid[r][c];
+      const px = ox + c * tile, py = oy + r * tile;
+      ctx.fillStyle = cell === 1 ? '#181410' : cell === 3 ? '#2d3b28' : cell === 4 ? '#4a3f2f' : '#3b3326';
+      ctx.fillRect(px, py, tile + 0.5, tile + 0.5);
+      if (cell === 1) {
+        ctx.fillStyle = '#100d0a';
+        ctx.beginPath(); ctx.arc(px + tile / 2, py + tile / 2, tile * 0.48, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  // 繪製據點與勢力範圍暈染
+  bases.forEach(b => {
+    const bx = ox + (b.gx + 0.5) * tile, by = oy + (b.gy + 0.5) * tile;
+    const grad = ctx.createRadialGradient(bx, by, tile * 0.2, bx, by, tile * 2.4);
+    grad.addColorStop(0, b.owner === 'shu' ? 'rgba(64, 145, 108, 0.32)' : 'rgba(58, 110, 165, 0.32)');
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(bx, by, tile * 2.4, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = b.owner === 'shu' ? '#2d6a4f' : '#1d3557';
+    ctx.strokeStyle = '#e9c46a'; ctx.lineWidth = 2;
+    const sz = tile * (b.isHq ? 0.72 : 0.55);
+    ctx.fillRect(bx - sz / 2, by - sz / 2, sz, sz);
+    ctx.strokeRect(bx - sz / 2, by - sz / 2, sz, sz);
+    ctx.fillStyle = '#f8f9fa'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(b.name, bx, by - sz / 2 - 4);
+  });
+
+  // 繪製箭矢與粒子特效
+  arrows.forEach(a => {
+    const x = ox + (a.sx + (a.tx - a.sx) * a.p) * tile;
+    const y = oy + (a.sy + (a.ty - a.sy) * a.p) * tile - Math.sin(a.p * Math.PI) * 18;
+    ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+  });
+  particles.forEach(p => {
+    ctx.strokeStyle = p.color; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ox + p.x * tile, oy + p.y * tile, p.r * tile, 0, Math.PI * 2); ctx.stroke();
+  });
+
+  // 繪製部隊兵牌與防重疊虛線引線
+  const labels = [];
+  units.forEach(u => {
+    const ux = ox + u.x * tile, uy = oy + u.y * tile;
+    if (u.path.length > 0 && u.faction === 'shu') {
+      ctx.strokeStyle = u.state === 'retreat' ? 'rgba(255,107,107,0.6)' : 'rgba(255,209,102,0.5)';
+      ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(ux, uy);
+      u.path.forEach(wp => ctx.lineTo(ox + wp.gx * tile, oy + wp.gy * tile));
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    ctx.fillStyle = u.faction === 'shu' ? '#2b9348' : '#277da1';
+    ctx.strokeStyle = u.id === selectedId ? '#ffd166' : '#e0cba8';
+    ctx.lineWidth = u.id === selectedId ? 3 : 1.5;
+    ctx.beginPath(); ctx.arc(ux, uy, tile * 0.34, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(u.name[0], ux, uy + 4);
+
+    labels.push({ u, ux, uy, lx: ux, ly: uy - tile * 0.58 });
+  });
+
+  // 簡易防重疊彈開與虛線連接
+  for (let i = 0; i < labels.length; i++) {
+    for (let j = i + 1; j < labels.length; j++) {
+      const a = labels[i], b = labels[j];
+      if (Math.abs(a.lx - b.lx) < 68 && Math.abs(a.ly - b.ly) < 18) {
+        a.ly -= 10; b.ly += 10;
+      }
+    }
+  }
+  labels.forEach(l => {
+    ctx.strokeStyle = 'rgba(243,233,210,0.45)'; ctx.setLineDash([2, 2]);
+    ctx.beginPath(); ctx.moveTo(l.ux, l.uy); ctx.lineTo(l.lx, l.ly); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(18,15,12,0.82)';
+    ctx.fillRect(l.lx - 36, l.ly - 10, 72, 16);
+    ctx.fillStyle = l.u.state === 'retreat' ? '#ff8fa3' : '#f8f9fa';
+    ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`${l.u.name} ${Math.ceil(l.u.troops)}`, l.lx, l.ly + 2);
+  });
+}
+
+canvas.addEventListener('pointerdown', e => {
+  const padTop = 68, padBot = 58;
+  const tile = Math.min(W / mapData.cols, (H - padTop - padBot) / mapData.rows);
+  const ox = (W - tile * mapData.cols) / 2;
+  const oy = padTop + (H - padTop - padBot - tile * mapData.rows) / 2;
+  const gx = (e.clientX - ox) / tile, gy = (e.clientY - oy) / tile;
+
+  const clickedShu = units.find(u => u.faction === 'shu' && Math.hypot(u.x - gx, u.y - gy) < 0.6);
+  if (clickedShu) { selectedId = clickedShu.id; renderRoster(); return; }
+
+  const sel = units.find(u => u.id === selectedId);
+  if (sel && sel.state !== 'retreat') {
+    sel.path = findPath(sel.x, sel.y, gx, gy);
+  }
+});
+
+document.getElementById('btn-toggle').onclick = e => {
+  running = !running;
+  e.target.textContent = running ? '⏸ 暫停戰鬥' : '▶ 開始戰鬥';
+  e.target.classList.toggle('running', running);
+};
+document.getElementById('btn-reset').onclick = initBattle;
+
+initBattle();
+(function loop() { update(); draw(); requestAnimationFrame(loop); })();
+</script>
+</body>
+</html>
