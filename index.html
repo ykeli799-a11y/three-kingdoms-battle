@@ -468,7 +468,10 @@ async function loadBattleMaps() {
 }
 
 loadBattleMaps();
-(function loop() { update(); draw(); requestAnimationFrame(loop); })();
+(function loop() {
+  if (mapData) { update(); draw(); }
+  requestAnimationFrame(loop);
+})();
 </script>
 </body>
 </html>
