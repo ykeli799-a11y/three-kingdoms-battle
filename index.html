@@ -45,6 +45,10 @@
     background: rgba(24, 20, 15, 0.85); border: 1px solid #7f6338; border-radius: 4px;
     padding: 4px 10px; font-size: 12px; pointer-events: auto; display: flex; gap: 10px;
   }
+  #battle-map-select {
+    background: #2b1f12; color: #f7e7c4; border: 1px solid #c59b52;
+    border-radius: 4px; padding: 5px 8px; font-size: 13px; max-width: 145px;
+  }
   .pool-item span { font-weight: bold; color: #f4d35e; }
 
   /* 底部單排快捷武將選取列 */
@@ -70,6 +74,9 @@
   <div class="ctrl-group">
     <button id="btn-toggle">▶ 開始戰鬥</button>
     <button id="btn-reset">↺ 重置</button>
+    <select id="battle-map-select" aria-label="選擇戰場">
+      <option value="hulao_pass">虎牢關範例</option>
+    </select>
   </div>
   <div id="pool-hud">
     <div class="pool-item">蜀軍在戰: <span id="hud-shu-dep">2000</span></div>
@@ -92,6 +99,7 @@ window.addEventListener('resize', () => { W = canvas.width = window.innerWidth; 
 const TYPE_LABEL = { hero: '主將', spear: '槍兵', cavalry: '騎兵', archer: '弓兵' };
 let running = false, selectedId = null, tickCount = 0;
 let mapData, units = [], bases = [], pools = {}, arrows = [], particles = [], marqueeQueue = [];
+let battleMapCatalog = {}, selectedMapId = 'hulao_pass';
 
 function pushMarquee(text, cls = 'msg-sys') {
   marqueeQueue.push(`<span class="${cls}">${text}</span>`);
@@ -148,17 +156,41 @@ function initBattle() {
   running = false;
   document.getElementById('btn-toggle').textContent = '▶ 開始戰鬥';
   document.getElementById('btn-toggle').classList.remove('running');
-  mapData = JSON.parse(JSON.stringify(window.SANGUO_DATA.maps.hulao_pass));
+  const sourceMap = battleMapCatalog[selectedMapId] || window.SANGUO_DATA.maps[selectedMapId] || window.SANGUO_DATA.maps.hulao_pass;
+  mapData = JSON.parse(JSON.stringify(sourceMap));
   bases = mapData.bases.map(b => ({ ...b, capture: b.owner === 'shu' ? 100 : -100 }));
   pools = { shu: { ...mapData.shuPool }, wei: { ...mapData.weiPool } };
   arrows = []; particles = [];
-  units = window.SANGUO_DATA.generals.map(g => ({
-    ...g, maxTroops: g.troops, morale: 100, rage: 30,
-    x: g.gx + 0.5, y: g.gy + 0.5, path: [], targetId: null, state: 'combat', stuckTimer: 0
-  }));
+  const isSampleMap = selectedMapId === 'hulao_pass';
+  const spawnCandidates = (side) => {
+    const minX = side === 'shu' ? 2 : mapData.cols - 5;
+    const maxX = side === 'shu' ? 5 : mapData.cols - 3;
+    const cells = [];
+    for (let y = 1; y < mapData.rows - 1; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (mapData.grid[y][x] !== 1) cells.push({ x, y });
+      }
+    }
+    return cells;
+  };
+  const shuSpawns = spawnCandidates('shu');
+  const weiSpawns = spawnCandidates('wei');
+  let shuIndex = 0, weiIndex = 0;
+  units = window.SANGUO_DATA.generals.map(g => {
+    let spawn = { x: g.gx, y: g.gy };
+    if (!isSampleMap) {
+      const list = g.faction === 'shu' ? shuSpawns : weiSpawns;
+      const index = g.faction === 'shu' ? shuIndex++ : weiIndex++;
+      spawn = list[index % list.length] || spawn;
+    }
+    return {
+      ...g, maxTroops: g.troops, morale: 100, rage: 30,
+      x: spawn.x + 0.5, y: spawn.y + 0.5, path: [], targetId: null, state: 'combat', stuckTimer: 0
+    };
+  });
   selectedId = units[0].id;
   marqueeQueue = [];
-  pushMarquee('【開戰】蜀漢大軍集結完畢，點擊武將並點選山道或據點進軍！', 'msg-sys');
+  pushMarquee('【戰場】' + mapData.name + '；點擊武將並點選道路或據點進軍。', 'msg-sys');
   renderRoster();
 }
 
@@ -409,8 +441,33 @@ document.getElementById('btn-toggle').onclick = e => {
   e.target.classList.toggle('running', running);
 };
 document.getElementById('btn-reset').onclick = initBattle;
+document.getElementById('battle-map-select').addEventListener('change', e => {
+  selectedMapId = e.target.value;
+  initBattle();
+});
 
-initBattle();
+async function loadBattleMaps() {
+  try {
+    const response = await fetch('./data/battle_maps.json');
+    if (!response.ok) throw new Error('地圖資料載入失敗');
+    const catalog = await response.json();
+    battleMapCatalog = catalog.maps || {};
+    const select = document.getElementById('battle-map-select');
+    Object.entries(battleMapCatalog).forEach(([id, map]) => {
+      const option = document.createElement('option');
+      option.value = id;
+      option.textContent = map.name;
+      select.appendChild(option);
+    });
+  } catch (error) {
+    console.warn('固定戰場資料未載入，暫時使用虎牢關範例。', error);
+  }
+  selectedMapId = 'hulao_pass';
+  document.getElementById('battle-map-select').value = selectedMapId;
+  initBattle();
+}
+
+loadBattleMaps();
 (function loop() { update(); draw(); requestAnimationFrame(loop); })();
 </script>
 </body>
