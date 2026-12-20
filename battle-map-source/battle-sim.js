@@ -552,6 +552,103 @@ function getTerrainTexture() {
   return tex;
 }
 
+let terrainSdfCache = null;
+let terrainSdfSeed = null;
+
+// 將據點與山道轉成連續距離場，使用使用者提供的 SDF + 分形侵蝕方法。
+function getTerrainSdfTexture() {
+  if (terrainSdfCache && terrainSdfSeed === world.seed) return terrainSdfCache;
+
+  const width = 400;
+  const height = 450;
+  const tex = document.createElement("canvas");
+  tex.width = width;
+  tex.height = height;
+  const tctx = tex.getContext("2d");
+  const image = tctx.createImageData(width, height);
+  const data = image.data;
+  const segments = [];
+
+  for (const route of [...world.edges.map(edge => edge.pts), ...world.spurs.map(spur => spur.pts)]) {
+    for (let i = 0; i < route.length - 1; i++) {
+      const a = route[i];
+      const b = route[i + 1];
+      const pad = Math.max(a.r, b.r) + 30;
+      segments.push({
+        x0: a.x * width / MAP_W,
+        y0: a.y * height / MAP_H,
+        x1: b.x * width / MAP_W,
+        y1: b.y * height / MAP_H,
+        r0: a.r * width / MAP_W,
+        r1: b.r * width / MAP_W,
+        minX: Math.min(a.x, b.x) * width / MAP_W - pad,
+        maxX: Math.max(a.x, b.x) * width / MAP_W + pad,
+        minY: Math.min(a.y, b.y) * height / MAP_H - pad,
+        maxY: Math.max(a.y, b.y) * height / MAP_H + pad
+      });
+    }
+  }
+
+  const baseShapes = world.bases.map(base => ({
+    x: base.x * width / MAP_W,
+    y: base.y * height / MAP_H,
+    radius: (base.radius || 26) * width / MAP_W
+  }));
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const wx = x * MAP_W / width;
+      const wy = y * MAP_H / height;
+      let minDistance = 9999;
+
+      for (const base of baseShapes) {
+        const d = Math.hypot(x - base.x, y - base.y) - base.radius;
+        if (d < minDistance) minDistance = d;
+      }
+
+      for (const seg of segments) {
+        if (x < seg.minX || x > seg.maxX || y < seg.minY || y > seg.maxY) continue;
+        const dx = seg.x1 - seg.x0;
+        const dy = seg.y1 - seg.y0;
+        const lengthSq = dx * dx + dy * dy || 1;
+        let t = ((x - seg.x0) * dx + (y - seg.y0) * dy) / lengthSq;
+        t = Math.max(0, Math.min(1, t));
+        const radius = seg.r0 + (seg.r1 - seg.r0) * t;
+        const d = Math.hypot(x - (seg.x0 + dx * t), y - (seg.y0 + dy * t)) - radius;
+        if (d < minDistance) minDistance = d;
+      }
+
+      // 低、中、高頻噪聲共同侵蝕邊界，形成自然毛邊。
+      const erosion =
+        (fbm(wx * 0.025, wy * 0.025, world.seed + 77, 3) - 0.5) * 18 +
+        (fbm(wx * 0.088, wy * 0.088, world.seed + 179, 2) - 0.5) * 7 +
+        (fbm(wx * 0.24, wy * 0.24, world.seed + 281, 2) - 0.5) * 3;
+      const distance = minDistance + erosion;
+      const p = (y * width + x) * 4;
+      const grain = (fbm(x * 0.45, y * 0.45, world.seed + 997, 2) - 0.5) * 14;
+
+      if (distance <= 0) {
+        if (distance > -2.3) {
+          data[p] = 151 + grain; data[p + 1] = 145 + grain; data[p + 2] = 130 + grain;
+        } else if (distance > -6.5) {
+          data[p] = 183 + grain; data[p + 1] = 176 + grain; data[p + 2] = 159 + grain;
+        } else {
+          data[p] = 198 + grain; data[p + 1] = 191 + grain; data[p + 2] = 173 + grain;
+        }
+        data[p + 3] = 226;
+      } else if (distance < 10.5) {
+        const alpha = Math.max(0, Math.round((1 - distance / 10.5) * 145));
+        data[p] = 8; data[p + 1] = 10; data[p + 2] = 7; data[p + 3] = alpha;
+      }
+    }
+  }
+
+  tctx.putImageData(image, 0, 0);
+  terrainSdfCache = tex;
+  terrainSdfSeed = world.seed;
+  return tex;
+}
+
 function traceSmoothPath(targetCtx, pts) {
   if (!pts || pts.length < 2) return;
   targetCtx.beginPath();
@@ -751,6 +848,7 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
       targetCtx.imageSmoothingEnabled = true;
       targetCtx.globalAlpha = 0.98;
       targetCtx.drawImage(getTerrainTexture(), 0, 0, MAP_W, MAP_H);
+      targetCtx.drawImage(getTerrainSdfTexture(), 0, 0, MAP_W, MAP_H);
       targetCtx.restore();
       // 細碎岩面顆粒，讓背景不再是平塗色塊。
       targetCtx.save();
@@ -1015,6 +1113,8 @@ function loadStage(idx, overrideSeed = null) {
   world = generateBattlefield(cfg);
   terrainTextureCache = null;
   terrainTextureSeed = null;
+  terrainSdfCache = null;
+  terrainSdfSeed = null;
   selectedBaseId = null;
   logs = [];
   refreshInspector();
