@@ -884,6 +884,134 @@ function drawFortress(targetCtx, base) {
   }
 }
 
+
+let environmentDetailCache = null;
+let environmentDetailSeed = null;
+
+// 依 Seed 製作固定的環境景觀圖層；只生成一次，避免手機每幀重畫大量物件。
+function getEnvironmentDetailTexture() {
+  if (environmentDetailCache && environmentDetailSeed === world.seed) return environmentDetailCache;
+
+  const layer = document.createElement("canvas");
+  layer.width = MAP_W;
+  layer.height = MAP_H;
+  const g = layer.getContext("2d");
+  const clearOfBases = (x, y, padding = 42) =>
+    world.bases.every(base => Math.hypot(base.x - x, base.y - y) > base.radius + padding);
+
+  // 森林群落：以群聚而非平均撒點，形成林帶與林間空地。
+  for (let grove = 0; grove < 118; grove++) {
+    const cx = 34 + hash2D(grove, 3, world.seed + 4101) * (MAP_W - 68);
+    const cy = 34 + hash2D(grove, 7, world.seed + 4101) * (MAP_H - 68);
+    const count = 3 + Math.floor(hash2D(grove, 11, world.seed + 4101) * 6);
+    const spread = 13 + hash2D(grove, 17, world.seed + 4101) * 24;
+    for (let n = 0; n < count; n++) {
+      const angle = hash2D(grove * 13 + n, 19, world.seed + 4101) * Math.PI * 2;
+      const distance = Math.sqrt(hash2D(grove * 13 + n, 23, world.seed + 4101)) * spread;
+      const x = cx + Math.cos(angle) * distance;
+      const y = cy + Math.sin(angle) * distance * 0.72;
+      if (x < 8 || y < 8 || x > MAP_W - 8 || y > MAP_H - 8) continue;
+      if (isWalkable(x, y) || !clearOfBases(x, y, 34)) continue;
+
+      const size = 4.5 + hash2D(grove * 13 + n, 29, world.seed + 4101) * 5.5;
+      const shade = hash2D(grove * 13 + n, 31, world.seed + 4101);
+      g.save();
+      g.globalAlpha = 0.58 + shade * 0.24;
+      g.fillStyle = "#090f0b";
+      g.beginPath();
+      g.ellipse(x + 1.8, y + 3.2, size * 1.12, size * 0.78, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = shade > 0.5 ? "#263b2a" : "#1d3024";
+      g.beginPath();
+      g.arc(x, y, size, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = shade > 0.5 ? "rgba(102,125,77,0.52)" : "rgba(76,105,68,0.48)";
+      g.beginPath();
+      g.arc(x - size * 0.22, y - size * 0.28, size * 0.55, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = "rgba(8,15,10,0.55)";
+      g.fillRect(x - 1, y + size * 0.38, 2, size * 0.72);
+      g.restore();
+    }
+  }
+
+  // 岩石露頭：不規則石塊、裂縫與投影，沿山坡形成岩脊群。
+  for (let rock = 0; rock < 230; rock++) {
+    const x = 18 + hash2D(rock, 37, world.seed + 5201) * (MAP_W - 36);
+    const y = 18 + hash2D(rock, 41, world.seed + 5201) * (MAP_H - 36);
+    if (isWalkable(x, y) || !clearOfBases(x, y, 28)) continue;
+    const radius = 2.5 + hash2D(rock, 43, world.seed + 5201) * 8.5;
+    const sides = 5 + Math.floor(hash2D(rock, 47, world.seed + 5201) * 3);
+    const rotation = hash2D(rock, 53, world.seed + 5201) * Math.PI;
+    g.save();
+    g.translate(x, y);
+    g.rotate(rotation);
+    g.fillStyle = "rgba(0,0,0,0.42)";
+    g.beginPath();
+    g.ellipse(2, radius * 0.55, radius * 1.35, radius * 0.72, 0, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    for (let p = 0; p < sides; p++) {
+      const a = p / sides * Math.PI * 2;
+      const wobble = 0.72 + hash2D(rock, p + 61, world.seed + 5201) * 0.48;
+      const px = Math.cos(a) * radius * wobble;
+      const py = Math.sin(a) * radius * 0.72 * wobble;
+      if (p === 0) g.moveTo(px, py); else g.lineTo(px, py);
+    }
+    g.closePath();
+    g.fillStyle = "#4a4a3e";
+    g.fill();
+    g.strokeStyle = "rgba(166,158,132,0.36)";
+    g.lineWidth = 1;
+    g.stroke();
+    g.beginPath();
+    g.moveTo(-radius * 0.35, -radius * 0.15);
+    g.lineTo(radius * 0.05, -radius * 0.48);
+    g.lineTo(radius * 0.48, -radius * 0.12);
+    g.strokeStyle = "rgba(194,184,153,0.25)";
+    g.stroke();
+    g.restore();
+  }
+
+  // 低矮灌木與枯草，讓森林之間不會出現大片空白。
+  for (let bush = 0; bush < 360; bush++) {
+    const x = 12 + hash2D(bush, 67, world.seed + 6301) * (MAP_W - 24);
+    const y = 12 + hash2D(bush, 71, world.seed + 6301) * (MAP_H - 24);
+    if (isWalkable(x, y) || !clearOfBases(x, y, 24)) continue;
+    const size = 1.4 + hash2D(bush, 73, world.seed + 6301) * 3.2;
+    g.fillStyle = hash2D(bush, 79, world.seed + 6301) > 0.5
+      ? "rgba(93,103,59,0.48)" : "rgba(119,101,58,0.38)";
+    g.beginPath();
+    g.ellipse(x, y, size * 1.8, size * 0.72, hash2D(bush, 83, world.seed) * 3.14, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // 少量古代石柱遺跡，作為遠離主路的地標，不遮擋城寨與行軍路線。
+  for (let ruin = 0; ruin < 7; ruin++) {
+    const x = 55 + hash2D(ruin, 89, world.seed + 7401) * (MAP_W - 110);
+    const y = 55 + hash2D(ruin, 97, world.seed + 7401) * (MAP_H - 110);
+    if (isWalkable(x, y) || !clearOfBases(x, y, 75)) continue;
+    g.save();
+    g.translate(x, y);
+    g.rotate((hash2D(ruin, 101, world.seed) - 0.5) * 0.8);
+    g.strokeStyle = "rgba(183,169,132,0.42)";
+    g.lineWidth = 3;
+    g.strokeRect(-13, -9, 26, 18);
+    for (let pillar = 0; pillar < 3; pillar++) {
+      const px = -10 + pillar * 10;
+      g.fillStyle = "rgba(91,88,72,0.82)";
+      g.fillRect(px, -12 - (pillar % 2) * 3, 4, 15);
+      g.fillStyle = "rgba(190,178,145,0.35)";
+      g.fillRect(px, -12 - (pillar % 2) * 3, 1, 13);
+    }
+    g.restore();
+  }
+
+  environmentDetailCache = layer;
+  environmentDetailSeed = world.seed;
+  return layer;
+}
+
 function drawMap(targetCtx = ctx, transparentBg = false) {
   const showCliff = document.getElementById("chk-cliff").checked;
   const showCollision = document.getElementById("chk-collision").checked;
@@ -898,6 +1026,7 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
       targetCtx.globalAlpha = 0.98;
       targetCtx.drawImage(getTerrainTexture(), 0, 0, MAP_W, MAP_H);
       targetCtx.drawImage(getTerrainSdfTexture(), 0, 0, MAP_W, MAP_H);
+      targetCtx.drawImage(getEnvironmentDetailTexture(), 0, 0, MAP_W, MAP_H);
       targetCtx.restore();
       // 細碎岩面顆粒，讓背景不再是平塗色塊。
       targetCtx.save();
