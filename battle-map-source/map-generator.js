@@ -129,59 +129,77 @@ function generateBattlefield(stageCfg) {
     return "山寨" + (bases.length + 1);
   };
 
-  bases.push({
-    id: "b0",
-    name: "我方本陣",
-    x: 150 + rng() * (MAP_W - 300),
-    y: 110 + rng() * 95,
-    radius: 34,
-    faction: "blue",
-    isHQ: true,
-    hp: 100,
-    maxHp: 100,
-    captureProgress: 0
-  });
+  // 每個 Seed 決定不同主軸與據點分布，讓重生改變整體布局。
+  const layoutMode = Math.floor(rng() * 6);
+  const axisMode = Math.floor(rng() * 4);
+  let blueMain, redMain;
+  if (axisMode === 0) {
+    blueMain = { x: 150 + rng() * 500, y: 95 + rng() * 105 };
+    redMain = { x: 150 + rng() * 500, y: 700 + rng() * 105 };
+  } else if (axisMode === 1) {
+    blueMain = { x: 105 + rng() * 105, y: 180 + rng() * 540 };
+    redMain = { x: 590 + rng() * 105, y: 180 + rng() * 540 };
+  } else if (axisMode === 2) {
+    blueMain = { x: 105 + rng() * 125, y: 105 + rng() * 125 };
+    redMain = { x: 570 + rng() * 125, y: 670 + rng() * 125 };
+  } else {
+    blueMain = { x: 570 + rng() * 125, y: 105 + rng() * 125 };
+    redMain = { x: 105 + rng() * 125, y: 670 + rng() * 125 };
+  }
 
   bases.push({
-    id: "b1",
-    name: "敵方大本營",
-    x: 150 + rng() * (MAP_W - 300),
-    y: MAP_H - 195 + rng() * 95,
-    radius: 38,
-    faction: "red",
-    isHQ: true,
-    hp: 100,
-    maxHp: 100,
-    captureProgress: 0
+    id: "b0", name: "我方本陣", x: blueMain.x, y: blueMain.y, radius: 34,
+    faction: "blue", isHQ: true, hp: 100, maxHp: 100, captureProgress: 0
   });
+  bases.push({
+    id: "b1", name: "敵方大本營", x: redMain.x, y: redMain.y, radius: 38,
+    faction: "red", isHQ: true, hp: 100, maxHp: 100, captureProgress: 0
+  });
+
+  const layoutCenter = { x: MAP_W * (0.30 + rng() * 0.40), y: MAP_H * (0.30 + rng() * 0.40) };
+  const layoutAngle = rng() * Math.PI * 2;
+  const spreadX = 150 + rng() * 150;
+  const spreadY = 170 + rng() * 190;
 
   for (let i = 2; i < baseCount; i++) {
-    let bx = 95, by = 220, ok = false;
-    for (let attempt = 0; attempt < 80; attempt++) {
-      bx = 95 + rng() * (MAP_W - 190);
-      by = 195 + rng() * (MAP_H - 350);
-      if (stageCfg.archetype === "s_ridge") {
-        const wave = Math.sin((by / MAP_H) * Math.PI * 2) * 140;
-        bx = Math.max(100, Math.min(MAP_W - 100, MAP_W * 0.5 + wave + (rng() - 0.5) * 180));
+    let bx = MAP_W * 0.5, by = MAP_H * 0.5, ok = false;
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const u = rng(), v = rng();
+      if (layoutMode === 0) {
+        bx = 65 + u * (MAP_W - 130); by = 150 + v * (MAP_H - 300);
+      } else if (layoutMode === 1) {
+        const a = rng() * Math.PI * 2, r = 65 + Math.sqrt(u) * 290;
+        bx = layoutCenter.x + Math.cos(a) * r; by = layoutCenter.y + Math.sin(a) * r * 1.12;
+      } else if (layoutMode === 2) {
+        const side = rng() < 0.5 ? -1 : 1;
+        bx = layoutCenter.x + side * (45 + u * spreadX) + (v - 0.5) * 100;
+        by = 125 + v * (MAP_H - 250);
+      } else if (layoutMode === 3) {
+        const bend = Math.sin(u * Math.PI * 2 + layoutAngle) * 180;
+        bx = MAP_W * (0.12 + u * 0.76) + bend * Math.cos(layoutAngle);
+        by = MAP_H * (0.12 + v * 0.76) + bend * Math.sin(layoutAngle);
+      } else if (layoutMode === 4) {
+        const side = rng() < 0.52 ? -1 : 1;
+        bx = layoutCenter.x + side * (90 + rng() * spreadX) + (u - 0.5) * 125;
+        by = layoutCenter.y + (v - 0.5) * spreadY * 1.7;
+      } else {
+        const a = layoutAngle + (u - 0.5) * Math.PI * 1.65, r = 100 + v * 290;
+        bx = layoutCenter.x + Math.cos(a) * r; by = layoutCenter.y + Math.sin(a) * r * 1.25;
       }
-      ok = bases.every(other => Math.hypot(other.x - bx, other.y - by) > 125);
+      bx = Math.max(75, Math.min(MAP_W - 75, bx));
+      by = Math.max(90, Math.min(MAP_H - 90, by));
+      ok = bases.every(other => Math.hypot(other.x - bx, other.y - by) > 92);
       if (ok) break;
     }
+    const dBlue = Math.hypot(bx - blueMain.x, by - blueMain.y);
+    const dRed = Math.hypot(bx - redMain.x, by - redMain.y);
     let faction = "neutral";
-    if (by < 310 && rng() < 0.45) faction = "blue";
-    else if (by > MAP_H - 320 && rng() < 0.65) faction = "red";
-
+    if (dBlue < dRed * 0.78 && rng() < 0.72) faction = "blue";
+    else if (dRed < dBlue * 0.82 && rng() < 0.76) faction = "red";
+    else if (rng() < 0.22) faction = rng() < 0.5 ? "blue" : "red";
     bases.push({
-      id: "b" + i,
-      name: pickName(),
-      x: bx,
-      y: by,
-      radius: 22 + rng() * 11,
-      faction,
-      isHQ: false,
-      hp: 100,
-      maxHp: 100,
-      captureProgress: 0
+      id: "b" + i, name: pickName(), x: bx, y: by, radius: 21 + rng() * 15,
+      faction, isHQ: false, hp: 100, maxHp: 100, captureProgress: 0
     });
   }
 
@@ -209,6 +227,7 @@ function generateBattlefield(stageCfg) {
   }
 
   const edges = [];
+  const pairWeights = new Map();
   const connected = new Set([0]);
   while (connected.size < bases.length) {
     let bestDist = Infinity;
@@ -216,7 +235,9 @@ function generateBattlefield(stageCfg) {
     for (const u of connected) {
       for (let v = 0; v < bases.length; v++) {
         if (connected.has(v)) continue;
-        const d = Math.hypot(bases[u].x - bases[v].x, bases[u].y - bases[v].y) * (0.75 + rng() * 0.55);
+        const pairKey = u < v ? u + ":" + v : v + ":" + u;
+        if (!pairWeights.has(pairKey)) pairWeights.set(pairKey, 0.52 + rng() * 1.18);
+        const d = Math.hypot(bases[u].x - bases[v].x, bases[u].y - bases[v].y) * pairWeights.get(pairKey);
         if (d < bestDist) {
           bestDist = d;
           bestU = u;
@@ -234,7 +255,7 @@ function generateBattlefield(stageCfg) {
     });
   }
 
-  const extraLoops = 3 + Math.floor(rng() * 3);
+  const extraLoops = 4 + Math.floor(rng() * 5);
   for (let l = 0; l < extraLoops; l++) {
     const u = Math.floor(rng() * bases.length);
     const v = Math.floor(rng() * bases.length);
@@ -250,7 +271,7 @@ function generateBattlefield(stageCfg) {
   }
 
   const spurs = [];
-  const spurCount = 5 + Math.floor(rng() * 4);
+  const spurCount = 7 + Math.floor(rng() * 5);
   for (let s = 0; s < spurCount; s++) {
     const srcBase = bases[Math.floor(rng() * bases.length)];
     const angle = rng() * Math.PI * 2;
@@ -344,6 +365,8 @@ function generateBattlefield(stageCfg) {
     seed: stageCfg.seed,
     archetype: stageCfg.archetype,
     archetypeLabel: arch.label,
+    layoutMode,
+    axisMode,
     terrainConfig: {
       generator: "mulberry32-value-noise-fbm-sdf",
       seed: stageCfg.seed,
