@@ -301,6 +301,55 @@ function updateMoraleAndVictory() {
   }
 }
 
+
+function setupBattleDefenses() {
+  world.gates = [];
+  // 敵方與中立據點配置守將；主將未敗，據點不能開始易手。
+  for (const base of world.bases) {
+    if (base.isHQ || base.faction === "blue") continue;
+    const id = "u_guard_" + base.id;
+    base.commanderUnitId = id;
+    base.captureProgress = 0;
+    base.captureRequired = 10 + Math.floor(hash2D(base.x, base.y, world.seed + 812) * 5);
+    world.units.push({
+      id, name: "守將·" + base.name, faction: "red", isBoss: true,
+      isGarrison: true, guardBaseId: base.id,
+      x: base.x, y: base.y, hp: 110, maxHp: 110,
+      atk: 17, speed: 0, path: [], targetBaseId: null, clashTimer: 0
+    });
+  }
+
+  // 從通往敵方區域的路線挑選兩處狹口，配置關將。
+  const candidates = world.edges.filter(edge => {
+    const a = world.bases.find(b => b.id === edge.from);
+    const b = world.bases.find(b => b.id === edge.to);
+    return a && b && (a.faction !== "blue" || b.faction !== "blue");
+  });
+  const pool = candidates.slice();
+  for (let i = 0; i < Math.min(2, pool.length); i++) {
+    const pick = Math.floor(hash2D(i, world.seed, world.seed + 991) * pool.length);
+    const edge = pool.splice(pick, 1)[0];
+    const p = edge.pts[Math.floor(edge.pts.length * 0.5)];
+    const gate = {
+      id: "gate_" + i, name: i === 0 ? "峽谷關卡" : "山道隘口",
+      x: p.x, y: p.y, radius: 25, faction: "red",
+      guardUnitId: "u_gate_" + i, cleared: false
+    };
+    world.gates.push(gate);
+    world.units.push({
+      id: gate.guardUnitId, name: "關將·" + gate.name, faction: "red",
+      isBoss: true, isGatekeeper: true, gateId: gate.id,
+      x: gate.x, y: gate.y, hp: 150, maxHp: 150, atk: 21,
+      speed: 0, path: [], targetBaseId: null, clashTimer: 0
+    });
+  }
+}
+
+function findBlockingGate(unit, x, y) {
+  return (world.gates || []).find(g => !g.cleared && unit.faction !== g.faction &&
+    Math.hypot(x - g.x, y - g.y) < g.radius + 7) || null;
+}
+
 function stepSimulation(dt) {
   if (paused || world.status !== "playing") return;
   const scaledDt = dt * simSpeed;
@@ -332,12 +381,22 @@ function stepSimulation(dt) {
         u.path.shift();
       } else {
         const step = Math.min(dist, u.speed * scaledDt);
+        const blockingGate = findBlockingGate(u, u.x + dx / dist * step, u.y + dy / dist * step);
+        if (blockingGate) {
+          const gx = u.x - blockingGate.x, gy = u.y - blockingGate.y;
+          const gd = Math.hypot(gx, gy) || 1;
+          if (gd > 15) {
+            u.x = blockingGate.x + gx / gd * 15;
+            u.y = blockingGate.y + gy / gd * 15;
+          }
+          continue;
+        }
         const moved = moveUnitWithCollision(u, (dx / dist) * step, (dy / dist) * step);
         if (!moved) {
           u.path = computeRoadPath(u.x, u.y, wp.x, wp.y);
         }
       }
-    } else if (!u.isPlayer) {
+    } else if (!u.isPlayer && !u.isGarrison && !u.isGatekeeper) {
       const candidates = world.bases.filter(b => b.faction !== u.faction);
       if (candidates.length > 0) {
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
@@ -368,6 +427,15 @@ function stepSimulation(dt) {
     }
   }
 
+  for (const gate of (world.gates || [])) {
+    if (gate.cleared) continue;
+    const guard = world.units.find(u => u.id === gate.guardUnitId);
+    if (!guard || guard.hp <= 0) {
+      gate.cleared = true;
+      addLog("關卡「" + gate.name + "」守將敗退，通道開放！", gate.x, gate.y);
+    }
+  }
+
   for (const base of world.bases) {
     let blueCount = 0, redCount = 0;
     for (const u of world.units) {
@@ -377,22 +445,23 @@ function stepSimulation(dt) {
         else if (u.faction === "red") redCount++;
       }
     }
-    if (blueCount > 0 && redCount === 0 && base.faction !== "blue") {
-      base.hp = Math.max(0, base.hp - 18 * blueCount * scaledDt);
-      if (base.hp === 0) {
-        base.faction = "blue";
-        base.hp = 100;
-        addLog(`我方成功攻占「${base.name}」！`, base.x, base.y);
+    const commander = base.commanderUnitId ? world.units.find(u => u.id === base.commanderUnitId && u.hp > 0) : null;
+    if (blueCount > 0 && redCount === 0 && base.faction !== "blue" && !commander) {
+      base.captureProgress = Math.min(100, (base.captureProgress || 0) + 100 / (base.captureRequired || 12) * scaledDt);
+      if (base.captureProgress >= 100) {
+        base.faction = "blue"; base.hp = 100; base.captureProgress = 100;
+        addLog("我方完成佔領「" + base.name + "」！", base.x, base.y);
       }
-    } else if (redCount > 0 && blueCount === 0 && base.faction !== "red") {
-      base.hp = Math.max(0, base.hp - 16 * redCount * scaledDt);
-      if (base.hp === 0) {
-        base.faction = "red";
-        base.hp = 100;
-        addLog(`「${base.name}」被敵軍奪取！`, base.x, base.y);
+    } else if (redCount > 0 && blueCount === 0 && base.faction !== "red" && !commander) {
+      base.captureProgress = Math.min(100, (base.captureProgress || 0) + 100 / (base.captureRequired || 12) * scaledDt);
+      if (base.captureProgress >= 100) {
+        base.faction = "red"; base.hp = 100; base.captureProgress = 100;
+        addLog("敵軍完成佔領「" + base.name + "」！", base.x, base.y);
       }
+    } else if (blueCount > 0 && redCount > 0) {
+      // 交戰中佔領暫停。
     } else {
-      base.hp = Math.min(100, base.hp + 5 * scaledDt);
+      base.captureProgress = Math.max(0, (base.captureProgress || 0) - 2.5 * scaledDt);
     }
   }
 
@@ -1049,6 +1118,31 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
   // 不再額外疊畫寬版道路帶；SDF 本身已經生成完整的自然峽谷通行面。
   // 顯示路網時只保留後方細線作戰術參考，避免再次形成管狀外觀。
 
+  for (const gate of (world.gates || [])) {
+    targetCtx.save();
+    targetCtx.translate(gate.x, gate.y);
+    targetCtx.rotate(0.22);
+    targetCtx.fillStyle = gate.cleared ? "rgba(65,120,75,0.72)" : "rgba(105,48,37,0.94)";
+    targetCtx.strokeStyle = gate.cleared ? "#9bd4a0" : "#e9a17d";
+    targetCtx.lineWidth = 2;
+    targetCtx.fillRect(-18, -5, 36, 10);
+    targetCtx.strokeRect(-18, -5, 36, 10);
+    if (!gate.cleared) {
+      for (let x = -14; x <= 14; x += 9) { targetCtx.fillStyle = "#c9a77c"; targetCtx.fillRect(x - 2, -10, 4, 20); }
+      targetCtx.fillStyle = "#d84b42"; targetCtx.beginPath(); targetCtx.moveTo(0, -12); targetCtx.lineTo(15, -8); targetCtx.lineTo(0, -3); targetCtx.closePath(); targetCtx.fill();
+    } else { targetCtx.clearRect(-8, -7, 16, 14); }
+    targetCtx.restore();
+    targetCtx.save(); targetCtx.fillStyle = "#f1e7d0"; targetCtx.font = "bold 10px sans-serif"; targetCtx.textAlign = "center";
+    targetCtx.fillText(gate.cleared ? "已開通" : gate.name, gate.x, gate.y - 19); targetCtx.restore();
+  }
+  for (const base of world.bases) {
+    const guardAlive = base.commanderUnitId && world.units.some(u => u.id === base.commanderUnitId && u.hp > 0);
+    const p = base.captureProgress || 0;
+    if (guardAlive || p > 0) {
+      targetCtx.save(); targetCtx.strokeStyle = guardAlive ? "#f0a34a" : "#67d5a0"; targetCtx.lineWidth = 3;
+      targetCtx.beginPath(); targetCtx.arc(base.x, base.y, base.radius + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (guardAlive ? 1 : p / 100)); targetCtx.stroke(); targetCtx.restore();
+    }
+  }
   for (const base of world.bases) drawFortress(targetCtx, base);
 
   if (showCollision) {
@@ -1164,6 +1258,10 @@ function refreshInspector() {
   const fLabel = base.faction === "blue" ? "我方藍軍" : base.faction === "red" ? "敵方紅軍" : "中立據點";
   document.getElementById("insp-sub").textContent = `${fLabel} · 耐久 ${Math.round(base.hp)}%`;
   document.getElementById("insp-hp-bar").style.width = `${base.hp}%`;
+  const guard = base.commanderUnitId ? world.units.find(u => u.id === base.commanderUnitId && u.hp > 0) : null;
+  const captureInfo = document.getElementById("insp-capture");
+  if (captureInfo) captureInfo.textContent = guard ? "守將：" + guard.name + "（擊敗後才能佔領）" :
+    (base.faction === "blue" ? "我方已控制" : "佔領進度：" + Math.floor(base.captureProgress || 0) + "%");
 
   const nearby = world.units.filter(u => u.hp > 0 && Math.hypot(u.x - base.x, u.y - base.y) <= base.radius + 26);
   document.getElementById("insp-units").textContent = nearby.length ? `附近武將：${nearby.map(u => u.name).join("、")}` : "附近無武將駐守";
@@ -1288,6 +1386,7 @@ function loadStage(idx, overrideSeed = null) {
   const cfg = Object.assign({}, st);
   if (overrideSeed !== null) cfg.seed = overrideSeed;
   world = generateBattlefield(cfg);
+  setupBattleDefenses();
   terrainTextureCache = null;
   terrainTextureSeed = null;
   terrainSdfCache = null;
