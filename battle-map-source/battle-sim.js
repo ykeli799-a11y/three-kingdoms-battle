@@ -481,32 +481,84 @@ function traceSmoothPath(targetCtx, pts) {
 
 function drawValleyRibbon(targetCtx, pts, scale = 1) {
   if (!pts || pts.length < 2) return;
-  const avg = pts.reduce((sum, p) => sum + p.r, 0) / pts.length;
+
+  // 以不規則面域呈現谷地，不再用多層 stroke 畫成一條圓管。
+  const makeBank = (factor, roughness, salt) => {
+    const left = [];
+    const right = [];
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const before = pts[Math.max(0, i - 1)];
+      const after = pts[Math.min(pts.length - 1, i + 1)];
+      const dx = after.x - before.x;
+      const dy = after.y - before.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      const along = hash2D(i, salt, world.seed + 1709) - 0.5;
+      const wave = Math.sin(i * 1.73 + salt) * 0.10;
+      const half = p.r * factor * scale * (1 + along * roughness + wave);
+      left.push({ x: p.x + nx * half, y: p.y + ny * half });
+      right.push({ x: p.x - nx * half, y: p.y - ny * half });
+    }
+    return left.concat(right.reverse());
+  };
+
+  const fillBank = (factor, roughness, color, salt) => {
+    const polygon = makeBank(factor, roughness, salt);
+    targetCtx.beginPath();
+    targetCtx.moveTo(polygon[0].x, polygon[0].y);
+    for (let i = 1; i < polygon.length; i++) {
+      targetCtx.lineTo(polygon[i].x, polygon[i].y);
+    }
+    targetCtx.closePath();
+    targetCtx.fillStyle = color;
+    targetCtx.fill();
+  };
+
   targetCtx.save();
-  targetCtx.lineCap = "round";
   targetCtx.lineJoin = "round";
-  traceSmoothPath(targetCtx, pts);
-  targetCtx.strokeStyle = "rgba(5, 7, 5, 0.88)";
-  targetCtx.lineWidth = avg * 2.35 * scale;
-  targetCtx.shadowColor = "rgba(0,0,0,0.9)";
-  targetCtx.shadowBlur = 13;
-  targetCtx.stroke();
+  targetCtx.lineCap = "round";
+
+  // 最外層是受侵蝕的谷地緩坡，邊緣帶有地表色，不使用描邊。
+  targetCtx.shadowColor = "rgba(0,0,0,0.62)";
+  targetCtx.shadowBlur = 12;
+  fillBank(2.55, 0.34, "rgba(12,15,10,0.78)", 11);
   targetCtx.shadowBlur = 0;
-  traceSmoothPath(targetCtx, pts);
-  targetCtx.strokeStyle = "#817b6b";
-  targetCtx.lineWidth = avg * 1.88 * scale;
-  targetCtx.stroke();
-  traceSmoothPath(targetCtx, pts);
-  targetCtx.strokeStyle = "#e4decb";
-  targetCtx.lineWidth = avg * 1.48 * scale;
-  targetCtx.stroke();
-  traceSmoothPath(targetCtx, pts);
-  targetCtx.strokeStyle = "rgba(255,248,224,0.28)";
-  targetCtx.lineWidth = Math.max(1.2, avg * 0.18 * scale);
-  targetCtx.stroke();
+
+  // 土石坡面與裸露土壤逐層收窄，讓路面融入山谷。
+  fillBank(2.05, 0.29, "rgba(67,62,47,0.78)", 23);
+  fillBank(1.62, 0.24, "rgba(111,96,69,0.78)", 37);
+  fillBank(1.22, 0.20, "rgba(151,132,96,0.76)", 51);
+
+  // 路面不是單色線：加入柔和的橫向明暗漸層。
+  const first = pts[0], last = pts[pts.length - 1];
+  const roadGrad = targetCtx.createLinearGradient(first.x, first.y, last.x, last.y);
+  roadGrad.addColorStop(0, "rgba(119,105,78,0.70)");
+  roadGrad.addColorStop(0.48, "rgba(164,145,108,0.78)");
+  roadGrad.addColorStop(1, "rgba(105,94,72,0.70)");
+  fillBank(0.92, 0.17, roadGrad, 67);
+
+  // 稀疏碎石沿谷底散落，避免形成整齊的中線。
+  for (let i = 1; i < pts.length - 1; i++) {
+    const p = pts[i];
+    const chance = hash2D(i, 83, world.seed + 2903);
+    if (chance < 0.42) continue;
+    const side = hash2D(i, 97, world.seed + 2903) > 0.5 ? 1 : -1;
+    const before = pts[i - 1], after = pts[i + 1];
+    const dx = after.x - before.x, dy = after.y - before.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const offset = side * p.r * (0.28 + chance * 0.65);
+    const rx = p.x - dy / len * offset;
+    const ry = p.y + dx / len * offset;
+    const radius = 0.7 + chance * 1.5;
+    targetCtx.fillStyle = chance > 0.72 ? "rgba(205,190,151,0.30)" : "rgba(30,29,23,0.30)";
+    targetCtx.beginPath();
+    targetCtx.ellipse(rx, ry, radius * 1.5, radius, chance * 5, 0, Math.PI * 2);
+    targetCtx.fill();
+  }
   targetCtx.restore();
 }
-
 function drawFortress(targetCtx, base) {
   const factionColor = base.faction === "blue" ? "#5d9cff" : base.faction === "red" ? "#ed7770" : "#c5bdab";
   const size = base.isHQ ? 19 : 13;
