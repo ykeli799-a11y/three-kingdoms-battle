@@ -1186,27 +1186,41 @@ document.getElementById("btn-speed").onclick = () => {
   document.getElementById("btn-speed").textContent = `${simSpeed}x`;
 };
 
-function regenerateFromTopControls() {
+function createDifferentSeed(previousSeed) {
+  const previous = Number(previousSeed) >>> 0;
+  let next = previous;
+  while (next === previous) {
+    next = Math.floor(10000 + Math.random() * 89999);
+  }
+  return next;
+}
+
+function regenerateFromTopControls(forceNewSeed = false) {
   const seedInput = document.getElementById("top-seed");
   const archetypeInput = document.getElementById("top-archetype");
   const entered = Number(seedInput.value);
-  const newSeed = Number.isFinite(entered) && entered !== 0 ? (entered >>> 0) : Math.floor(10000 + Math.random() * 89999);
-  const selectedArchetype = archetypeInput.value;
-  saveData.stages[currentStageIdx].archetype = selectedArchetype;
-  if (saveData.stages[currentStageIdx]) {
-    saveData.stages[currentStageIdx].seed = newSeed;
+  const newSeed = forceNewSeed
+    ? createDifferentSeed(world.seed)
+    : (Number.isFinite(entered) && entered !== 0 ? (entered >>> 0) : createDifferentSeed(world.seed));
+  const selectedArchetype = archetypeInput.value || world.archetype;
+  const stage = saveData.stages[currentStageIdx];
+  if (stage) {
+    stage.archetype = selectedArchetype;
+    stage.seed = newSeed;
     persistSave();
   }
   loadStage(currentStageIdx, newSeed);
   updateTopBattlePower();
-  showToast(`已生成「${ARCHETYPES[selectedArchetype].label}」戰場 #${newSeed}`);
+  seedInput.value = String(world.seed);
+  showToast(`已重新生成「${(ARCHETYPES[selectedArchetype] || ARCHETYPES.north_south).label}」戰場 #${world.seed}`);
 }
 
-document.getElementById("btn-regen").onclick = () => {
-  document.getElementById("top-seed").value = String(Math.floor(10000 + Math.random() * 89999));
-  regenerateFromTopControls();
-};
-document.getElementById("btn-generate-seed").onclick = regenerateFromTopControls;
+document.getElementById("btn-regen").addEventListener("click", () => {
+  regenerateFromTopControls(true);
+});
+document.getElementById("btn-generate-seed").addEventListener("click", () => {
+  regenerateFromTopControls(false);
+});
 
 document.getElementById("btn-zoom-in").onclick = () => { cam.scale = Math.min(2.6, cam.scale * 1.18); };
 document.getElementById("btn-zoom-out").onclick = () => { cam.scale = Math.max(0.35, cam.scale / 1.18); };
