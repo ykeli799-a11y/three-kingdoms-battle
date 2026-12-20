@@ -1,0 +1,329 @@
+const MAP_W = 800;
+const MAP_H = 900;
+const GRID_COLS = 100;
+const GRID_ROWS = 115;
+const STORAGE_KEY = "dw_origins_tactical_campaign_v1";
+
+const ARCHETYPES = {
+  north_south: { label: "南北夾擊", blueY: [0.10, 0.24], redY: [0.76, 0.90] },
+  east_west: { label: "東西對峙", blueX: [0.12, 0.28], redX: [0.72, 0.88] },
+  central_basin: { label: "中央盆地", hubCenter: true },
+  multi_gorge: { label: "多路峽谷", lanes: 3 },
+  s_ridge: { label: "S形天險", winding: true }
+};
+
+const BASE_NAMES = [
+  "虎牢關", "汜水營", "洛陽北寨", "函谷隘口", "常山堡", "真定渡", "官渡糧倉", "白馬津",
+  "烏巢屯", "赤壁水寨", "濡須口", "合肥新城", "荊州南壘", "宛城哨站", "斜谷棧道", "劍閣關"
+];
+
+const DEFAULT_STAGES = [
+  { id: "stage_1", tag: "第1關", name: "虎牢關前哨戰", archetype: "north_south", seed: 10421, moraleBonus: 0 },
+  { id: "stage_2", tag: "第2關", name: "常山山地會戰", archetype: "s_ridge", seed: 20893, moraleBonus: 4 },
+  { id: "stage_3", tag: "第3關", name: "官渡糧道爭奪", archetype: "central_basin", seed: 31577, moraleBonus: 6 },
+  { id: "stage_4", tag: "第4關", name: "赤壁水陸連營", archetype: "multi_gorge", seed: 42919, moraleBonus: 8 },
+  { id: "custom_1", tag: "自訂", name: "自訂山谷奇襲戰", archetype: "east_west", seed: 55109, moraleBonus: 0, custom: true }
+];
+
+function createRng(seed) {
+  let a = (Number(seed) || 1337) >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function hash2D(ix, iy, seed) {
+  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
+  n = (n ^ (n >>> 13)) >>> 0;
+  n = Math.imul(n, 1274126177) >>> 0;
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+
+function valueNoise(x, y, seed) {
+  const ix = Math.floor(x);
+  const iy = Math.floor(y);
+  const fx = x - ix;
+  const fy = y - iy;
+  const ux = fx * fx * (3 - 2 * fx);
+  const uy = fy * fy * (3 - 2 * fy);
+  const a = hash2D(ix, iy, seed);
+  const b = hash2D(ix + 1, iy, seed);
+  const c = hash2D(ix, iy + 1, seed);
+  const d = hash2D(ix + 1, iy + 1, seed);
+  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
+}
+
+function fbm(x, y, seed, octaves = 3) {
+  let val = 0;
+  let amp = 0.5;
+  let freq = 1;
+  let norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    val += amp * valueNoise(x * freq, y * freq, seed + i * 97);
+    norm += amp;
+    amp *= 0.5;
+    freq *= 2.03;
+  }
+  return val / norm;
+}
+
+function distToSegment(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x1, py - y1);
+  let t = ((px - x1) * dx + (py - y1) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+}
+
+function buildOrganicPolyline(a, b, rng, radiusA, radiusB, deadEnd = false) {
+  const pts = [];
+  const segs = deadEnd ? 4 : 5;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    let x = a.x + dx * t;
+    let y = a.y + dy * t;
+    if (i > 0 && i < segs) {
+      const jitter = (rng() - 0.5) * Math.min(95, len * 0.28);
+      x += nx * jitter;
+      y += ny * jitter;
+    }
+    const r = radiusA + (radiusB - radiusA) * t + (rng() - 0.5) * 5;
+    pts.push({ x, y, r: Math.max(5, r) });
+  }
+  return pts;
+}
+
+function generateBattlefield(stageCfg) {
+  const rng = createRng(stageCfg.seed);
+  const arch = ARCHETYPES[stageCfg.archetype] || ARCHETYPES.north_south;
+  const baseCount = 9 + Math.floor(rng() * 5);
+
+  const bases = [];
+  const usedNames = new Set();
+  const pickName = () => {
+    for (let k = 0; k < 30; k++) {
+      const candidate = BASE_NAMES[Math.floor(rng() * BASE_NAMES.length)];
+      if (!usedNames.has(candidate)) {
+        usedNames.add(candidate);
+        return candidate;
+      }
+    }
+    return "山寨" + (bases.length + 1);
+  };
+
+  bases.push({
+    id: "b0",
+    name: "我方本陣",
+    x: 150 + rng() * (MAP_W - 300),
+    y: 110 + rng() * 95,
+    radius: 34,
+    faction: "blue",
+    isHQ: true,
+    hp: 100,
+    maxHp: 100,
+    captureProgress: 0
+  });
+
+  bases.push({
+    id: "b1",
+    name: "敵方大本營",
+    x: 150 + rng() * (MAP_W - 300),
+    y: MAP_H - 195 + rng() * 95,
+    radius: 38,
+    faction: "red",
+    isHQ: true,
+    hp: 100,
+    maxHp: 100,
+    captureProgress: 0
+  });
+
+  for (let i = 2; i < baseCount; i++) {
+    let bx = 95, by = 220, ok = false;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      bx = 95 + rng() * (MAP_W - 190);
+      by = 195 + rng() * (MAP_H - 350);
+      if (stageCfg.archetype === "s_ridge") {
+        const wave = Math.sin((by / MAP_H) * Math.PI * 2) * 140;
+        bx = Math.max(100, Math.min(MAP_W - 100, MAP_W * 0.5 + wave + (rng() - 0.5) * 180));
+      }
+      ok = bases.every(other => Math.hypot(other.x - bx, other.y - by) > 125);
+      if (ok) break;
+    }
+    let faction = "neutral";
+    if (by < 310 && rng() < 0.45) faction = "blue";
+    else if (by > MAP_H - 320 && rng() < 0.65) faction = "red";
+
+    bases.push({
+      id: "b" + i,
+      name: pickName(),
+      x: bx,
+      y: by,
+      radius: 22 + rng() * 11,
+      faction,
+      isHQ: false,
+      hp: 100,
+      maxHp: 100,
+      captureProgress: 0
+    });
+  }
+
+  const edges = [];
+  const connected = new Set([0]);
+  while (connected.size < bases.length) {
+    let bestDist = Infinity;
+    let bestU = 0, bestV = 1;
+    for (const u of connected) {
+      for (let v = 0; v < bases.length; v++) {
+        if (connected.has(v)) continue;
+        const d = Math.hypot(bases[u].x - bases[v].x, bases[u].y - bases[v].y) * (0.75 + rng() * 0.55);
+        if (d < bestDist) {
+          bestDist = d;
+          bestU = u;
+          bestV = v;
+        }
+      }
+    }
+    connected.add(bestV);
+    const rA = 8 + rng() * 11;
+    const rB = 8 + rng() * 11;
+    edges.push({
+      from: bases[bestU].id,
+      to: bases[bestV].id,
+      pts: buildOrganicPolyline(bases[bestU], bases[bestV], rng, rA, rB, false)
+    });
+  }
+
+  const extraLoops = 3 + Math.floor(rng() * 3);
+  for (let l = 0; l < extraLoops; l++) {
+    const u = Math.floor(rng() * bases.length);
+    const v = Math.floor(rng() * bases.length);
+    if (u === v) continue;
+    const exists = edges.some(e => (e.from === bases[u].id && e.to === bases[v].id) || (e.from === bases[v].id && e.to === bases[u].id));
+    if (!exists) {
+      edges.push({
+        from: bases[u].id,
+        to: bases[v].id,
+        pts: buildOrganicPolyline(bases[u], bases[v], rng, 7 + rng() * 9, 7 + rng() * 9, false)
+      });
+    }
+  }
+
+  const spurs = [];
+  const spurCount = 5 + Math.floor(rng() * 4);
+  for (let s = 0; s < spurCount; s++) {
+    const srcBase = bases[Math.floor(rng() * bases.length)];
+    const angle = rng() * Math.PI * 2;
+    const dist = 75 + rng() * 110;
+    const endPt = {
+      x: Math.max(60, Math.min(MAP_W - 60, srcBase.x + Math.cos(angle) * dist)),
+      y: Math.max(70, Math.min(MAP_H - 70, srcBase.y + Math.sin(angle) * dist))
+    };
+    spurs.push({
+      pts: buildOrganicPolyline(srcBase, endPt, rng, 10 + rng() * 8, 4 + rng() * 4, true)
+    });
+  }
+
+  const cellW = MAP_W / GRID_COLS;
+  const cellH = MAP_H / GRID_ROWS;
+  const walkableGrid = Array.from({ length: GRID_ROWS }, () => new Uint8Array(GRID_COLS));
+  const allPolylines = [...edges.map(e => e.pts), ...spurs.map(sp => sp.pts)];
+
+  for (let gy = 0; gy < GRID_ROWS; gy++) {
+    const wy = (gy + 0.5) * cellH;
+    for (let gx = 0; gx < GRID_COLS; gx++) {
+      const wx = (gx + 0.5) * cellW;
+      let minSigned = Infinity;
+
+      for (const b of bases) {
+        const d = Math.hypot(wx - b.x, wy - b.y) - (b.radius * 0.86);
+        if (d < minSigned) minSigned = d;
+      }
+
+      for (const poly of allPolylines) {
+        for (let i = 0; i < poly.length - 1; i++) {
+          const p1 = poly[i];
+          const p2 = poly[i + 1];
+          const segDist = distToSegment(wx, wy, p1.x, p1.y, p2.x, p2.y);
+          const avgR = ((p1.r + p2.r) * 0.5) * 0.82;
+          const d = segDist - avgR;
+          if (d < minSigned) minSigned = d;
+        }
+      }
+
+      const n = fbm(gx * 0.11, gy * 0.11, stageCfg.seed, 3);
+      const erosion = (n - 0.5) * 26;
+      walkableGrid[gy][gx] = (minSigned + erosion) <= 0 ? 1 : 0;
+    }
+  }
+
+  for (const b of bases) {
+    const cgx = Math.max(1, Math.min(GRID_COLS - 2, Math.floor(b.x / cellW)));
+    const cgy = Math.max(1, Math.min(GRID_ROWS - 2, Math.floor(b.y / cellH)));
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        walkableGrid[cgy + dy][cgx + dx] = 1;
+      }
+    }
+  }
+
+  const navNodes = [];
+  const baseNodeIndex = {};
+  bases.forEach((b, idx) => {
+    baseNodeIndex[b.id] = navNodes.length;
+    navNodes.push({ id: "n_b_" + idx, x: b.x, y: b.y, baseId: b.id, adj: [] });
+  });
+
+  edges.forEach((e, eIdx) => {
+    let prevIdx = baseNodeIndex[e.from];
+    for (let p = 1; p < e.pts.length - 1; p++) {
+      const pt = e.pts[p];
+      const nIdx = navNodes.length;
+      navNodes.push({ id: `n_e_${eIdx}_${p}`, x: pt.x, y: pt.y, adj: [] });
+      const cost = Math.hypot(navNodes[prevIdx].x - pt.x, navNodes[prevIdx].y - pt.y);
+      navNodes[prevIdx].adj.push({ to: nIdx, cost });
+      navNodes[nIdx].adj.push({ to: prevIdx, cost });
+      prevIdx = nIdx;
+    }
+    const endIdx = baseNodeIndex[e.to];
+    const cost = Math.hypot(navNodes[prevIdx].x - navNodes[endIdx].x, navNodes[prevIdx].y - navNodes[endIdx].y);
+    navNodes[prevIdx].adj.push({ to: endIdx, cost });
+    navNodes[endIdx].adj.push({ to: prevIdx, cost });
+  });
+
+  const units = [
+    { id: "u_player", name: "玩家主將", faction: "blue", isPlayer: true, x: bases[0].x, y: bases[0].y + 12, hp: 150, maxHp: 150, atk: 26, speed: 78, path: [], targetBaseId: null, clashTimer: 0 },
+    { id: "u_ally_1", name: "關平", faction: "blue", isPlayer: false, x: bases[0].x - 20, y: bases[0].y + 6, hp: 110, maxHp: 110, atk: 17, speed: 58, path: [], targetBaseId: null, clashTimer: 0 },
+    { id: "u_ally_2", name: "張苞", faction: "blue", isPlayer: false, x: bases[0].x + 20, y: bases[0].y + 6, hp: 110, maxHp: 110, atk: 17, speed: 58, path: [], targetBaseId: null, clashTimer: 0 },
+    { id: "u_enemy_boss", name: "呂布", faction: "red", isBoss: true, x: bases[1].x, y: bases[1].y - 10, hp: 180, maxHp: 180, atk: 24, speed: 54, path: [], targetBaseId: null, clashTimer: 0 },
+    { id: "u_enemy_1", name: "高順", faction: "red", isBoss: false, x: bases[1].x - 24, y: bases[1].y - 18, hp: 105, maxHp: 105, atk: 15, speed: 52, path: [], targetBaseId: null, clashTimer: 0 },
+    { id: "u_enemy_2", name: "張遼", faction: "red", isBoss: false, x: bases[1].x + 24, y: bases[1].y - 18, hp: 115, maxHp: 115, atk: 17, speed: 56, path: [], targetBaseId: null, clashTimer: 0 }
+  ];
+
+  return {
+    seed: stageCfg.seed,
+    archetype: stageCfg.archetype,
+    archetypeLabel: arch.label,
+    moraleBonus: stageCfg.moraleBonus || 0,
+    bases,
+    edges,
+    spurs,
+    walkableGrid,
+    navNodes,
+    units,
+    objectiveBaseId: bases[1].id,
+    battleTime: 0,
+    status: "playing"
+  };
+}
