@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>真三國無雙：起源 戰術地形與戰役系統</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="top-bar">
+      <div class="top-row">
+        <div class="stage-info">
+          <span class="stage-badge" id="stage-tag">第1關</span>
+          <span class="stage-title" id="stage-name">虎牢關前哨戰</span>
+        </div>
+        <div class="btn-group">
+          <button class="primary" id="btn-campaign">戰役關卡</button>
+          <button id="btn-pause">⏸ 暫停</button>
+          <button id="btn-speed">1x</button>
+          <button id="btn-regen">↻ 重生</button>
+        </div>
+      </div>
+      <div class="morale-wrap">
+        <span class="morale-label-blue" id="morale-blue-text">我方士氣 50%</span>
+        <div class="morale-bar">
+          <div class="morale-blue" id="morale-blue-bar" style="width:50%"></div>
+          <div class="morale-red" id="morale-red-bar" style="width:50%"></div>
+        </div>
+        <span class="morale-label-red" id="morale-red-text">敵方 50%</span>
+      </div>
+    </div>
+
+    <div id="viewport">
+      <canvas id="map-canvas"></canvas>
+
+      <div class="floating-card" id="inspector-card">
+        <div class="inspector-title">
+          <span id="insp-title">據點詳情</span>
+          <button id="insp-close" style="padding:2px 6px;font-size:11px;">✕</button>
+        </div>
+        <div id="insp-sub" style="color:var(--text-muted);font-size:11px;"></div>
+        <div class="hp-bar"><div class="hp-fill" id="insp-hp-bar" style="width:100%"></div></div>
+        <div id="insp-units" style="font-size:11px;color:#cbd5e1;margin-top:4px;"></div>
+        <div class="action-stack" id="insp-actions"></div>
+        <div class="faction-row" id="insp-factions">
+          <button data-faction="blue" style="padding:4px;font-size:11px;color:#93c5fd;">藍軍</button>
+          <button data-faction="neutral" style="padding:4px;font-size:11px;color:#d1d5db;">中立</button>
+          <button data-faction="red" style="padding:4px;font-size:11px;color:#fca5a5;">紅軍</button>
+        </div>
+      </div>
+
+      <div class="floating-card" id="bottom-left-panel">
+        <div class="panel-header" id="toggle-panel-btn">
+          <span>圖層與匯出</span>
+          <span id="panel-arrow">▾</span>
+        </div>
+        <div class="panel-body" id="panel-body">
+          <label class="check-item"><input type="checkbox" id="chk-cliff" checked /> 顯示深色山崖背景</label>
+          <label class="check-item"><input type="checkbox" id="chk-collision" /> 顯示可通行碰撞遮罩</label>
+          <label class="check-item"><input type="checkbox" id="chk-roads" checked /> 顯示路網與行軍線</label>
+          <label class="check-item"><input type="checkbox" id="chk-transparent-png" /> 匯出 PNG 透明去背</label>
+          <div class="export-grid">
+            <button id="btn-export-png">匯出 PNG</button>
+            <button id="btn-export-json">匯出 JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="zoom-controls">
+        <button id="btn-zoom-in">+</button>
+        <button id="btn-zoom-out">−</button>
+        <button id="btn-zoom-reset">⌖</button>
+      </div>
+    </div>
+
+    <div id="battle-log">
+      <div class="log-bar" id="log-toggle">
+        <span style="color:var(--accent-gold);font-weight:700;">[戰報]</span>
+        <span class="log-latest" id="log-latest">戰局展開，沿山徑進軍奪取據點！</span>
+        <span id="log-arrow">▴</span>
+      </div>
+      <div id="log-history"></div>
+    </div>
+  </div>
+
+  <div id="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong style="font-size:15px;color:var(--accent-gold);">戰役關卡與自訂地形</strong>
+        <button id="btn-close-modal">關閉</button>
+      </div>
+      <div id="stage-list"></div>
+      <div style="border-top:1px solid rgba(255,255,255,0.14);padding-top:10px;margin-top:8px;">
+        <div style="font-weight:700;font-size:13px;color:#a5f3fc;">建立 / 覆蓋自訂關卡</div>
+        <div class="form-row">
+          <label>關卡名稱</label>
+          <input type="text" id="custom-name" value="自訂山谷奇襲戰" />
+        </div>
+        <div class="form-row">
+          <label>戰場原型</label>
+          <select id="custom-archetype">
+            <option value="north_south">南北夾擊</option>
+            <option value="east_west">東西對峙</option>
+            <option value="central_basin">中央盆地</option>
+            <option value="multi_gorge">多路峽谷</option>
+            <option value="s_ridge">S形天險</option>
+          </select>
+        </div>
+        <div class="form-row">
+          <label>種子碼（留空則隨機）</label>
+          <input type="text" id="custom-seed" placeholder="例如 202612" />
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="primary" id="btn-save-custom" style="flex:1;">生成並存入自訂關卡</button>
+          <button id="btn-reset-save">清除存檔</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="map-generator.js"></script>
+  <script src="battle-sim.js"></script>
+</body>
+</html>
