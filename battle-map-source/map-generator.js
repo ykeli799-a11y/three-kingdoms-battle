@@ -321,6 +321,15 @@ function generateBattlefield(stageCfg) {
     seed: stageCfg.seed,
     archetype: stageCfg.archetype,
     archetypeLabel: arch.label,
+    terrainConfig: {
+      generator: "mulberry32-value-noise-fbm-sdf",
+      seed: stageCfg.seed,
+      width: MAP_W,
+      height: MAP_H,
+      gridCols: GRID_COLS,
+      gridRows: GRID_ROWS,
+      erosionStrength: 26
+    },
     moraleBonus: stageCfg.moraleBonus || 0,
     bases,
     edges,
