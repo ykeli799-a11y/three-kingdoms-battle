@@ -600,19 +600,43 @@ function getTerrainSdfTexture() {
     maxY: base.y + (base.radius || 26) + 24
   }));
 
+  // 空間分桶：每個 SDF 像素只檢查附近的路段與據點，避免手機重生時
+  // 對全圖每一個像素反覆掃描所有折線段。
+  const binSize = 64;
+  const binCols = Math.ceil(MAP_W / binSize);
+  const binRows = Math.ceil(MAP_H / binSize);
+  const segmentBins = Array.from({ length: binCols * binRows }, () => []);
+  const baseBins = Array.from({ length: binCols * binRows }, () => []);
+  const addToBins = (item, bins, minX, minY, maxX, maxY) => {
+    const x0 = Math.max(0, Math.min(binCols - 1, Math.floor(minX / binSize)));
+    const y0 = Math.max(0, Math.min(binRows - 1, Math.floor(minY / binSize)));
+    const x1 = Math.max(0, Math.min(binCols - 1, Math.floor(maxX / binSize)));
+    const y1 = Math.max(0, Math.min(binRows - 1, Math.floor(maxY / binSize)));
+    for (let by = y0; by <= y1; by++) {
+      for (let bx = x0; bx <= x1; bx++) bins[by * binCols + bx].push(item);
+    }
+  };
+  segments.forEach((seg, index) => addToBins(index, segmentBins, seg.minX, seg.minY, seg.maxX, seg.maxY));
+  baseShapes.forEach((base, index) => addToBins(index, baseBins, base.minX, base.minY, base.maxX, base.maxY));
+
   for (let y = 0; y < height; y++) {
     const wy = y * MAP_H / height;
     for (let x = 0; x < width; x++) {
       const wx = x * MAP_W / width;
       let minDistance = 9999;
+      const binX = Math.min(binCols - 1, Math.floor(wx / binSize));
+      const binY = Math.min(binRows - 1, Math.floor(wy / binSize));
+      const binIndex = binY * binCols + binX;
 
-      for (const base of baseShapes) {
+      for (const baseIndex of baseBins[binIndex]) {
+        const base = baseShapes[baseIndex];
         if (wx < base.minX || wx > base.maxX || wy < base.minY || wy > base.maxY) continue;
         const d = Math.hypot(wx - base.x, wy - base.y) - base.radius;
         if (d < minDistance) minDistance = d;
       }
 
-      for (const seg of segments) {
+      for (const segmentIndex of segmentBins[binIndex]) {
+        const seg = segments[segmentIndex];
         if (wx < seg.minX || wx > seg.maxX || wy < seg.minY || wy > seg.maxY) continue;
         let t = ((wx - seg.x0) * seg.dx + (wy - seg.y0) * seg.dy) / seg.lenSq;
         t = Math.max(0, Math.min(1, t));
@@ -621,7 +645,8 @@ function getTerrainSdfTexture() {
         if (d < minDistance) minDistance = d;
       }
 
-      // 原始 FractalNoise2D 回傳 -1..1；目前 fbm 回傳 0..1，故減去 0.5 等價轉換。
+      // 三層不同尺度侵蝕：大尺度切出峽谷輪廓，中尺度形成岩壁凹凸，
+      // 高頻細節打碎過度平滑的邊緣；振幅保持在道路寬度可承受範圍。
       const erosion =
         (fbm(wx * 0.025, wy * 0.025, world.seed + 77, 3) - 0.5) * 18 +
         (fbm(wx * 0.088, wy * 0.088, world.seed + 179, 2) - 0.5) * 7 +
@@ -632,14 +657,16 @@ function getTerrainSdfTexture() {
 
       const p = index * 4;
       const grain = (fbm(wx * 0.45, wy * 0.45, world.seed + 997, 2) - 0.5) * 14;
-
       if (distance <= 0) {
+        const contour = Math.sin(distance * 0.65) > 0.72 ? -8 : 0;
         if (distance > -2.3) {
           data[p] = 179 + grain; data[p + 1] = 173 + grain; data[p + 2] = 160 + grain;
         } else if (distance > -6.5) {
           data[p] = 212 + grain * 0.8; data[p + 1] = 207 + grain * 0.8; data[p + 2] = 195 + grain * 0.8;
         } else {
-          data[p] = 229 + grain * 0.6; data[p + 1] = 224 + grain * 0.6; data[p + 2] = 214 + grain * 0.6;
+          data[p] = 229 + grain * 0.6 + contour;
+          data[p + 1] = 224 + grain * 0.6 + contour;
+          data[p + 2] = 214 + grain * 0.6 + contour;
         }
         data[p + 3] = 255;
       } else if (distance < 10.5) {
