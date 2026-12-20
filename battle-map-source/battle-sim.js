@@ -559,6 +559,8 @@ let terrainSdfSeed = null;
 function getTerrainSdfTexture() {
   if (terrainSdfCache && terrainSdfSeed === world.seed) return terrainSdfCache;
 
+  // 與原始生成器一致：所有距離、半徑、侵蝕幅度都使用世界座標(px)，
+  // 最後才縮小到 400x450 紋理，避免噪聲侵蝕比例錯誤。
   const width = 400;
   const height = 450;
   const tex = document.createElement("canvas");
@@ -567,6 +569,7 @@ function getTerrainSdfTexture() {
   const tctx = tex.getContext("2d");
   const image = tctx.createImageData(width, height);
   const data = image.data;
+  const sdf = new Float32Array(width * height);
   const segments = [];
 
   for (const route of [...world.edges.map(edge => edge.pts), ...world.spurs.map(spur => spur.pts)]) {
@@ -575,73 +578,92 @@ function getTerrainSdfTexture() {
       const b = route[i + 1];
       const pad = Math.max(a.r, b.r) + 30;
       segments.push({
-        x0: a.x * width / MAP_W,
-        y0: a.y * height / MAP_H,
-        x1: b.x * width / MAP_W,
-        y1: b.y * height / MAP_H,
-        r0: a.r * width / MAP_W,
-        r1: b.r * width / MAP_W,
-        minX: Math.min(a.x, b.x) * width / MAP_W - pad,
-        maxX: Math.max(a.x, b.x) * width / MAP_W + pad,
-        minY: Math.min(a.y, b.y) * height / MAP_H - pad,
-        maxY: Math.max(a.y, b.y) * height / MAP_H + pad
+        x0: a.x, y0: a.y, x1: b.x, y1: b.y,
+        r0: a.r, r1: b.r,
+        dx: b.x - a.x, dy: b.y - a.y,
+        lenSq: (b.x - a.x) ** 2 + (b.y - a.y) ** 2 || 1,
+        minX: Math.min(a.x, b.x) - pad,
+        maxX: Math.max(a.x, b.x) + pad,
+        minY: Math.min(a.y, b.y) - pad,
+        maxY: Math.max(a.y, b.y) + pad
       });
     }
   }
 
   const baseShapes = world.bases.map(base => ({
-    x: base.x * width / MAP_W,
-    y: base.y * height / MAP_H,
-    radius: (base.radius || 26) * width / MAP_W
+    x: base.x,
+    y: base.y,
+    radius: base.radius || 26,
+    minX: base.x - (base.radius || 26) - 24,
+    maxX: base.x + (base.radius || 26) + 24,
+    minY: base.y - (base.radius || 26) - 24,
+    maxY: base.y + (base.radius || 26) + 24
   }));
 
   for (let y = 0; y < height; y++) {
+    const wy = y * MAP_H / height;
     for (let x = 0; x < width; x++) {
       const wx = x * MAP_W / width;
-      const wy = y * MAP_H / height;
       let minDistance = 9999;
 
       for (const base of baseShapes) {
-        const d = Math.hypot(x - base.x, y - base.y) - base.radius;
+        if (wx < base.minX || wx > base.maxX || wy < base.minY || wy > base.maxY) continue;
+        const d = Math.hypot(wx - base.x, wy - base.y) - base.radius;
         if (d < minDistance) minDistance = d;
       }
 
       for (const seg of segments) {
-        if (x < seg.minX || x > seg.maxX || y < seg.minY || y > seg.maxY) continue;
-        const dx = seg.x1 - seg.x0;
-        const dy = seg.y1 - seg.y0;
-        const lengthSq = dx * dx + dy * dy || 1;
-        let t = ((x - seg.x0) * dx + (y - seg.y0) * dy) / lengthSq;
+        if (wx < seg.minX || wx > seg.maxX || wy < seg.minY || wy > seg.maxY) continue;
+        let t = ((wx - seg.x0) * seg.dx + (wy - seg.y0) * seg.dy) / seg.lenSq;
         t = Math.max(0, Math.min(1, t));
         const radius = seg.r0 + (seg.r1 - seg.r0) * t;
-        const d = Math.hypot(x - (seg.x0 + dx * t), y - (seg.y0 + dy * t)) - radius;
+        const d = Math.hypot(wx - (seg.x0 + t * seg.dx), wy - (seg.y0 + t * seg.dy)) - radius;
         if (d < minDistance) minDistance = d;
       }
 
-      // 低、中、高頻噪聲共同侵蝕邊界，形成自然毛邊。
+      // 原始 FractalNoise2D 回傳 -1..1；目前 fbm 回傳 0..1，故減去 0.5 等價轉換。
       const erosion =
         (fbm(wx * 0.025, wy * 0.025, world.seed + 77, 3) - 0.5) * 18 +
         (fbm(wx * 0.088, wy * 0.088, world.seed + 179, 2) - 0.5) * 7 +
         (fbm(wx * 0.24, wy * 0.24, world.seed + 281, 2) - 0.5) * 3;
       const distance = minDistance + erosion;
-      const p = (y * width + x) * 4;
-      const grain = (fbm(x * 0.45, y * 0.45, world.seed + 997, 2) - 0.5) * 14;
+      const index = y * width + x;
+      sdf[index] = distance;
+
+      const p = index * 4;
+      const grain = (fbm(wx * 0.45, wy * 0.45, world.seed + 997, 2) - 0.5) * 14;
 
       if (distance <= 0) {
         if (distance > -2.3) {
-          data[p] = 151 + grain; data[p + 1] = 145 + grain; data[p + 2] = 130 + grain;
+          data[p] = 179 + grain; data[p + 1] = 173 + grain; data[p + 2] = 160 + grain;
         } else if (distance > -6.5) {
-          data[p] = 183 + grain; data[p + 1] = 176 + grain; data[p + 2] = 159 + grain;
+          data[p] = 212 + grain * 0.8; data[p + 1] = 207 + grain * 0.8; data[p + 2] = 195 + grain * 0.8;
         } else {
-          data[p] = 198 + grain; data[p + 1] = 191 + grain; data[p + 2] = 173 + grain;
+          data[p] = 229 + grain * 0.6; data[p + 1] = 224 + grain * 0.6; data[p + 2] = 214 + grain * 0.6;
         }
-        data[p + 3] = 226;
+        data[p + 3] = 255;
       } else if (distance < 10.5) {
-        const alpha = Math.max(0, Math.round((1 - distance / 10.5) * 145));
-        data[p] = 8; data[p + 1] = 10; data[p + 2] = 7; data[p + 3] = alpha;
+        const alpha = Math.max(0, Math.round((1 - distance / 10.5) * 165));
+        data[p] = 14; data[p + 1] = 14; data[p + 2] = 10; data[p + 3] = alpha;
+      } else {
+        data[p + 3] = 0;
       }
     }
   }
+
+  // 重要：畫面上的可通行地形與戰鬥碰撞網格共用同一份 SDF，
+  // 不再讓「看得到的山徑」和「實際能走的格子」各自計算。
+  const nextGrid = Array.from({ length: GRID_ROWS }, () => new Uint8Array(GRID_COLS));
+  for (let gy = 0; gy < GRID_ROWS; gy++) {
+    const wy = (gy + 0.5) * MAP_H / GRID_ROWS;
+    const sy = Math.max(0, Math.min(height - 1, Math.floor(wy * height / MAP_H)));
+    for (let gx = 0; gx < GRID_COLS; gx++) {
+      const wx = (gx + 0.5) * MAP_W / GRID_COLS;
+      const sx = Math.max(0, Math.min(width - 1, Math.floor(wx * width / MAP_W)));
+      nextGrid[gy][gx] = sdf[sy * width + sx] <= 0 ? 1 : 0;
+    }
+  }
+  world.walkableGrid = nextGrid;
 
   tctx.putImageData(image, 0, 0);
   terrainSdfCache = tex;
@@ -868,9 +890,8 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
     targetCtx.clearRect(0, 0, MAP_W, MAP_H);
   }
 
-  // 山谷道路：平滑曲線、深色邊緣與砂岩色路面，不再呈現硬管狀線段。
-  for (const sp of world.spurs) drawValleyRibbon(targetCtx, sp.pts, 0.82);
-  for (const e of world.edges) drawValleyRibbon(targetCtx, e.pts, 0.92);
+  // 不再額外疊畫寬版道路帶；SDF 本身已經生成完整的自然峽谷通行面。
+  // 顯示路網時只保留後方細線作戰術參考，避免再次形成管狀外觀。
 
   for (const base of world.bases) drawFortress(targetCtx, base);
 
@@ -1117,6 +1138,8 @@ function loadStage(idx, overrideSeed = null) {
   terrainSdfSeed = null;
   selectedBaseId = null;
   logs = [];
+  // 先建立 SDF 並同步碰撞網格，再替武將計算初始行軍路徑。
+  getTerrainSdfTexture();
   refreshInspector();
   assignInitialOrders();
   updateMoraleAndVictory();
