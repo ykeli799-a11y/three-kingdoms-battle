@@ -415,6 +415,17 @@ function getTerrainTexture() {
   const img = tctx.createImageData(w, h);
   const heights = new Float32Array(w * h);
   const paths = [];
+  const ridgeSegments = [];
+  for (const ridge of (world.terrainRidges || [])) {
+    for (let i = 0; i < ridge.points.length - 1; i++) {
+      const p = ridge.points[i], q = ridge.points[i + 1];
+      ridgeSegments.push({
+        x1: p.x * w / MAP_W, y1: p.y * h / MAP_H,
+        x2: q.x * w / MAP_W, y2: q.y * h / MAP_H,
+        width: ridge.width * w / MAP_W, strength: ridge.strength
+      });
+    }
+  }
 
   for (const edge of world.edges) {
     for (let i = 0; i < edge.pts.length - 1; i++) {
@@ -446,10 +457,23 @@ function getTerrainTexture() {
       const detail = fbm(nx * 5.1, ny * 5.1, world.seed + 2201, 3);
 
       // 多尺度山體：寬廣高地 + 收窄山脊 + 破碎岩層。
-      let elevation = continental * 0.38 +
-        ridgeSharp * 0.39 +
-        folded * 0.16 +
-        detail * 0.07;
+      let elevation = continental * 0.28 +
+        ridgeSharp * 0.28 +
+        folded * 0.14 +
+        detail * 0.06;
+
+      // 山脊距離場形成連續山體主輪廓，肩坡向兩側谷地自然過渡。
+      let mountainMass = 0;
+      for (const ridge of ridgeSegments) {
+        const dx = ridge.x2 - ridge.x1, dy = ridge.y2 - ridge.y1;
+        const lenSq = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - ridge.x1) * dx + (y - ridge.y1) * dy) / lenSq));
+        const d = Math.hypot(x - (ridge.x1 + dx * t), y - (ridge.y1 + dy * t));
+        const core = Math.exp(-Math.pow(d / Math.max(2, ridge.width), 2) * 1.35);
+        const shoulder = Math.exp(-Math.pow(d / Math.max(3, ridge.width * 2.7), 2) * 0.72);
+        mountainMass = Math.max(mountainMass, (core * 0.72 + shoulder * 0.28) * ridge.strength);
+      }
+      elevation += mountainMass * 0.78;
 
       // 局部侵蝕切出不規則山坳，避免像棋盤或同心圓。
       const erosionNoise = fbm(nx * 2.7 + 41, ny * 2.7 - 19, world.seed + 2711, 3);
@@ -498,15 +522,15 @@ function getTerrainTexture() {
       const light = Math.max(0.43, Math.min(1.48, 1.02 - sx * 1.8 - sy * 2.0));
 
       // 高處偏冷灰岩，低處偏深褐土；陡坡額外顯出裸岩。
-      const normalized = Math.max(0, Math.min(1, (e - 0.22) * 1.65));
+      const normalized = Math.max(0, Math.min(1, (e - 0.30) * 1.95));
       const rockNoise = fbm(x * 0.105, y * 0.105, world.seed + 3011, 2);
       const strata = Math.pow(Math.max(0, 1 - Math.abs((e * 24 + rockNoise * 0.7) % 1 - 0.5) * 2), 9);
-      const cliff = Math.max(0, Math.min(1, (slope - 0.10) * 2.4));
+      const cliff = Math.max(0, Math.min(1, (slope - 0.075) * 3.1));
       const grain = (rockNoise - 0.5) * 13;
 
-      let r = 17 + normalized * 31 + cliff * 20 + strata * 8 + grain;
-      let g = 21 + normalized * 34 + cliff * 19 + strata * 7 + grain * 0.82;
-      let b = 17 + normalized * 29 + cliff * 16 + strata * 5 + grain * 0.58;
+      let r = 13 + normalized * 42 + cliff * 27 + strata * 10 + grain;
+      let g = 17 + normalized * 40 + cliff * 25 + strata * 9 + grain * 0.82;
+      let b = 14 + normalized * 35 + cliff * 22 + strata * 7 + grain * 0.58;
 
       // 山脊迎光面有灰褐色岩面，背光坡保持深色。
       const crest = Math.max(0, Math.min(1, (e - 0.58) * 2.5));
