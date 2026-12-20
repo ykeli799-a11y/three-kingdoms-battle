@@ -406,7 +406,7 @@ let terrainTextureSeed = null;
 function getTerrainTexture() {
   if (terrainTextureCache && terrainTextureSeed === world.seed) return terrainTextureCache;
 
-  // 先生成連續地形高度場，再依道路走廊壓低山谷；不再用純色背景襯托管狀連線。
+  // 以連續高度場建立山地：山脊、坡面、侵蝕溝與谷地先於道路存在。
   const tex = document.createElement("canvas");
   tex.width = 400;
   tex.height = 450;
@@ -415,27 +415,48 @@ function getTerrainTexture() {
   const img = tctx.createImageData(w, h);
   const heights = new Float32Array(w * h);
   const paths = [];
+
   for (const edge of world.edges) {
     for (let i = 0; i < edge.pts.length - 1; i++) {
       const p = edge.pts[i], q = edge.pts[i + 1];
-      paths.push([p.x * w / MAP_W, p.y * h / MAP_H, q.x * w / MAP_W, q.y * h / MAP_H, (p.r + q.r) * 0.5 * w / MAP_W]);
+      paths.push([
+        p.x * w / MAP_W, p.y * h / MAP_H,
+        q.x * w / MAP_W, q.y * h / MAP_H,
+        (p.r + q.r) * 0.5 * w / MAP_W
+      ]);
     }
   }
 
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      const wx = x / w * MAP_W, wy = y / h * MAP_H;
-      const warpX = (fbm(x * 0.012, y * 0.012, world.seed + 501, 3) - 0.5) * 58;
-      const warpY = (fbm(x * 0.012, y * 0.012, world.seed + 809, 3) - 0.5) * 58;
-      const nx = (wx + warpX) * 0.018;
-      const ny = (wy + warpY) * 0.018;
-      const broad = fbm(nx, ny, world.seed + 811, 5);
-      const ridgeNoise = fbm(nx * 0.72 + 21, ny * 0.72 - 13, world.seed + 1291, 4);
-      const detail = fbm(nx * 3.8, ny * 3.8, world.seed + 1877, 3);
-      // 山脊由多尺度高度場形成，絕非圓形節點或單純背景顆粒。
-      let elevation = broad * 0.58 + ridgeNoise * 0.27 + detail * 0.15;
-      elevation += Math.max(0, 0.48 - Math.abs(broad - 0.53)) * 0.32;
+      const wx = x / w * MAP_W;
+      const wy = y / h * MAP_H;
 
+      // 低頻扭曲讓山脈不呈現規則平行條紋。
+      const warpX = (fbm(x * 0.009, y * 0.009, world.seed + 501, 4) - 0.5) * 82;
+      const warpY = (fbm(x * 0.009, y * 0.009, world.seed + 809, 4) - 0.5) * 82;
+      const nx = (wx + warpX) * 0.014;
+      const ny = (wy + warpY) * 0.014;
+
+      const continental = fbm(nx, ny, world.seed + 811, 5);
+      const ridgeSource = fbm(nx * 0.82 + 17.3, ny * 0.82 - 9.7, world.seed + 1291, 5);
+      const ridge = 1 - Math.abs(ridgeSource * 2 - 1);
+      const ridgeSharp = Math.pow(Math.max(0, ridge), 1.65);
+      const folded = fbm(nx * 1.9 - 31, ny * 1.9 + 23, world.seed + 1877, 4);
+      const detail = fbm(nx * 5.1, ny * 5.1, world.seed + 2201, 3);
+
+      // 多尺度山體：寬廣高地 + 收窄山脊 + 破碎岩層。
+      let elevation = continental * 0.38 +
+        ridgeSharp * 0.39 +
+        folded * 0.16 +
+        detail * 0.07;
+
+      // 局部侵蝕切出不規則山坳，避免像棋盤或同心圓。
+      const erosionNoise = fbm(nx * 2.7 + 41, ny * 2.7 - 19, world.seed + 2711, 3);
+      const gullies = Math.pow(Math.max(0, 0.52 - erosionNoise), 2) * 0.62;
+      elevation -= gullies;
+
+      // 只把道路當作地形中的低谷切口，而不是把道路當成地形本身。
       let nearest = 1e6;
       let valleyWidth = 0;
       for (const seg of paths) {
@@ -443,10 +464,21 @@ function getTerrainTexture() {
         const ll = dx * dx + dy * dy || 1;
         const t = Math.max(0, Math.min(1, ((x - seg[0]) * dx + (y - seg[1]) * dy) / ll));
         const d = Math.hypot(x - (seg[0] + dx * t), y - (seg[1] + dy * t));
-        if (d < nearest) { nearest = d; valleyWidth = seg[4] * 0.72; }
+        if (d < nearest) {
+          nearest = d;
+          valleyWidth = seg[4] * 0.72;
+        }
       }
-      const valley = valleyWidth > 0 ? Math.exp(-Math.pow(nearest / Math.max(2, valleyWidth * 1.9), 2)) : 0;
-      elevation -= valley * 0.19;
+      const valley = valleyWidth > 0
+        ? Math.exp(-Math.pow(nearest / Math.max(2, valleyWidth * 2.15), 2))
+        : 0;
+      elevation -= valley * 0.23;
+
+      // 地圖外緣稍微抬高，形成自然山壁邊界而非平坦畫布邊。
+      const edgeDist = Math.min(wx, MAP_W - wx, wy, MAP_H - wy);
+      const rim = Math.max(0, 1 - edgeDist / 115);
+      elevation += rim * (0.08 + ridgeSharp * 0.08);
+
       heights[y * w + x] = elevation;
     }
   }
@@ -459,15 +491,33 @@ function getTerrainTexture() {
       const right = heights[y * w + Math.min(w - 1, x + 1)];
       const up = heights[Math.max(0, y - 1) * w + x];
       const down = heights[Math.min(h - 1, y + 1) * w + x];
-      const slopeX = right - left, slopeY = down - up;
-      const light = Math.max(0.58, Math.min(1.28, 0.92 - slopeX * 3.8 - slopeY * 4.6));
-      const contour = Math.pow(Math.max(0, 1 - Math.abs((e * 18) % 1 - 0.5) * 2), 8);
-      const rock = fbm(x * 0.16, y * 0.16, world.seed + 2201, 2);
-      const base = 19 + e * 25 + rock * 5 + contour * 4;
+
+      const sx = (right - left) * 2.8;
+      const sy = (down - up) * 3.4;
+      const slope = Math.hypot(sx, sy);
+      const light = Math.max(0.43, Math.min(1.48, 1.02 - sx * 1.8 - sy * 2.0));
+
+      // 高處偏冷灰岩，低處偏深褐土；陡坡額外顯出裸岩。
+      const normalized = Math.max(0, Math.min(1, (e - 0.22) * 1.65));
+      const rockNoise = fbm(x * 0.105, y * 0.105, world.seed + 3011, 2);
+      const strata = Math.pow(Math.max(0, 1 - Math.abs((e * 24 + rockNoise * 0.7) % 1 - 0.5) * 2), 9);
+      const cliff = Math.max(0, Math.min(1, (slope - 0.10) * 2.4));
+      const grain = (rockNoise - 0.5) * 13;
+
+      let r = 17 + normalized * 31 + cliff * 20 + strata * 8 + grain;
+      let g = 21 + normalized * 34 + cliff * 19 + strata * 7 + grain * 0.82;
+      let b = 17 + normalized * 29 + cliff * 16 + strata * 5 + grain * 0.58;
+
+      // 山脊迎光面有灰褐色岩面，背光坡保持深色。
+      const crest = Math.max(0, Math.min(1, (e - 0.58) * 2.5));
+      r += crest * 10;
+      g += crest * 9;
+      b += crest * 7;
+
       const p = i * 4;
-      img.data[p] = Math.max(8, Math.min(255, base * 0.92 * light));
-      img.data[p + 1] = Math.max(10, Math.min(255, (base + 3) * light));
-      img.data[p + 2] = Math.max(7, Math.min(255, (base - 4) * 0.78 * light));
+      img.data[p] = Math.max(5, Math.min(255, r * light));
+      img.data[p + 1] = Math.max(7, Math.min(255, g * light));
+      img.data[p + 2] = Math.max(5, Math.min(255, b * light));
       img.data[p + 3] = 255;
     }
   }
