@@ -388,90 +388,208 @@ function stepSimulation(dt) {
   if (selectedBaseId) refreshInspector();
 }
 
+let terrainTextureCache = null;
+let terrainTextureSeed = null;
+
+function getTerrainTexture() {
+  if (terrainTextureCache && terrainTextureSeed === world.seed) return terrainTextureCache;
+  const tex = document.createElement("canvas");
+  tex.width = 320;
+  tex.height = 360;
+  const tctx = tex.getContext("2d");
+  const img = tctx.createImageData(tex.width, tex.height);
+  for (let y = 0; y < tex.height; y++) {
+    for (let x = 0; x < tex.width; x++) {
+      const broad = fbm(x * 0.035, y * 0.035, world.seed + 811, 4);
+      const mid = fbm(x * 0.11, y * 0.11, world.seed + 1291, 3);
+      const fine = hash2D(x, y, world.seed + 1877);
+      const ridge = Math.max(0, 1 - Math.abs(broad - 0.53) * 7);
+      const v = Math.max(0, Math.min(1, broad * 0.54 + mid * 0.25 + fine * 0.13 + ridge * 0.08));
+      const i = (y * tex.width + x) * 4;
+      img.data[i] = 17 + v * 24;
+      img.data[i + 1] = 22 + v * 25;
+      img.data[i + 2] = 17 + v * 17;
+      img.data[i + 3] = 255;
+    }
+  }
+  tctx.putImageData(img, 0, 0);
+  terrainTextureCache = tex;
+  terrainTextureSeed = world.seed;
+  return tex;
+}
+
+function traceSmoothPath(targetCtx, pts) {
+  if (!pts || pts.length < 2) return;
+  targetCtx.beginPath();
+  targetCtx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+    const my = (pts[i].y + pts[i + 1].y) * 0.5;
+    targetCtx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+  }
+  const last = pts[pts.length - 1];
+  targetCtx.lineTo(last.x, last.y);
+}
+
+function drawValleyRibbon(targetCtx, pts, scale = 1) {
+  if (!pts || pts.length < 2) return;
+  const avg = pts.reduce((sum, p) => sum + p.r, 0) / pts.length;
+  targetCtx.save();
+  targetCtx.lineCap = "round";
+  targetCtx.lineJoin = "round";
+  traceSmoothPath(targetCtx, pts);
+  targetCtx.strokeStyle = "rgba(5, 7, 5, 0.88)";
+  targetCtx.lineWidth = avg * 2.35 * scale;
+  targetCtx.shadowColor = "rgba(0,0,0,0.9)";
+  targetCtx.shadowBlur = 13;
+  targetCtx.stroke();
+  targetCtx.shadowBlur = 0;
+  traceSmoothPath(targetCtx, pts);
+  targetCtx.strokeStyle = "#817b6b";
+  targetCtx.lineWidth = avg * 1.88 * scale;
+  targetCtx.stroke();
+  traceSmoothPath(targetCtx, pts);
+  targetCtx.strokeStyle = "#e4decb";
+  targetCtx.lineWidth = avg * 1.48 * scale;
+  targetCtx.stroke();
+  traceSmoothPath(targetCtx, pts);
+  targetCtx.strokeStyle = "rgba(255,248,224,0.28)";
+  targetCtx.lineWidth = Math.max(1.2, avg * 0.18 * scale);
+  targetCtx.stroke();
+  targetCtx.restore();
+}
+
+function drawFortress(targetCtx, base) {
+  const factionColor = base.faction === "blue" ? "#5d9cff" : base.faction === "red" ? "#ed7770" : "#c5bdab";
+  const size = base.isHQ ? 19 : 13;
+  const x = base.x;
+  const y = base.y;
+  targetCtx.save();
+
+  const glow = targetCtx.createRadialGradient(x, y, 2, x, y, base.isHQ ? 76 : 43);
+  if (base.faction === "blue") {
+    glow.addColorStop(0, "rgba(75,137,255,0.36)");
+    glow.addColorStop(1, "rgba(75,137,255,0)");
+  } else if (base.faction === "red") {
+    glow.addColorStop(0, "rgba(242,105,96,0.36)");
+    glow.addColorStop(1, "rgba(242,105,96,0)");
+  } else {
+    glow.addColorStop(0, "rgba(220,210,187,0.18)");
+    glow.addColorStop(1, "rgba(220,210,187,0)");
+  }
+  targetCtx.fillStyle = glow;
+  targetCtx.beginPath();
+  targetCtx.ellipse(x, y, base.isHQ ? 62 : 38, base.isHQ ? 48 : 30, -0.18, 0, Math.PI * 2);
+  targetCtx.fill();
+
+  // 不規則城寨腹地，取代原本的圓形據點。
+  const sides = 11;
+  targetCtx.beginPath();
+  for (let i = 0; i < sides; i++) {
+    const a = (i / sides) * Math.PI * 2;
+    const wobble = 0.82 + hash2D(i, Math.round(y), world.seed + Math.round(x)) * 0.36;
+    const rx = (base.isHQ ? 48 : 27) * wobble;
+    const ry = (base.isHQ ? 35 : 20) * wobble;
+    const px = x + Math.cos(a) * rx;
+    const py = y + Math.sin(a) * ry;
+    if (i === 0) targetCtx.moveTo(px, py);
+    else targetCtx.lineTo(px, py);
+  }
+  targetCtx.closePath();
+  targetCtx.fillStyle = base.faction === "blue" ? "rgba(100,145,255,0.20)" :
+    base.faction === "red" ? "rgba(242,112,104,0.20)" : "rgba(224,216,195,0.13)";
+  targetCtx.fill();
+  targetCtx.strokeStyle = factionColor;
+  targetCtx.lineWidth = base.isHQ ? 2 : 1.4;
+  targetCtx.stroke();
+
+  // 城門與城樓圖示。
+  targetCtx.translate(x, y);
+  targetCtx.fillStyle = "#e9e4d7";
+  targetCtx.strokeStyle = factionColor;
+  targetCtx.lineWidth = 2;
+  targetCtx.beginPath();
+  targetCtx.moveTo(-size * 0.72, -size * 0.48);
+  targetCtx.lineTo(-size * 0.72, size * 0.48);
+  targetCtx.lineTo(size * 0.72, size * 0.48);
+  targetCtx.lineTo(size * 0.72, -size * 0.48);
+  targetCtx.lineTo(size * 0.38, -size * 0.48);
+  targetCtx.lineTo(size * 0.38, -size * 0.82);
+  targetCtx.lineTo(0, -size * 0.82);
+  targetCtx.lineTo(0, -size * 0.48);
+  targetCtx.closePath();
+  targetCtx.fill();
+  targetCtx.stroke();
+  targetCtx.fillStyle = "#26302a";
+  targetCtx.fillRect(-size * 0.17, size * 0.05, size * 0.34, size * 0.43);
+  targetCtx.fillStyle = factionColor;
+  targetCtx.fillRect(-size * 0.12, -size * 1.12, size * 0.24, size * 0.42);
+  targetCtx.beginPath();
+  targetCtx.moveTo(size * 0.12, -size * 1.1);
+  targetCtx.lineTo(size * 0.72, -size * 0.92);
+  targetCtx.lineTo(size * 0.12, -size * 0.73);
+  targetCtx.closePath();
+  targetCtx.fill();
+  targetCtx.restore();
+
+  targetCtx.save();
+  targetCtx.font = base.isHQ ? "bold 12px sans-serif" : "bold 10px sans-serif";
+  targetCtx.textAlign = "center";
+  targetCtx.textBaseline = "top";
+  const labelY = y + (base.isHQ ? 25 : 18);
+  const width = targetCtx.measureText(base.name).width + 10;
+  targetCtx.fillStyle = "rgba(8,11,9,0.78)";
+  targetCtx.fillRect(x - width / 2, labelY, width, 15);
+  targetCtx.fillStyle = "#f2eee3";
+  targetCtx.fillText(base.name, x, labelY + 2);
+  targetCtx.restore();
+
+  if (world.objectiveBaseId === base.id) {
+    targetCtx.save();
+    targetCtx.strokeStyle = "#ff554b";
+    targetCtx.lineWidth = 3;
+    targetCtx.strokeRect(x - 48, y - 36, 96, 72);
+    targetCtx.restore();
+  }
+}
+
 function drawMap(targetCtx = ctx, transparentBg = false) {
   const showCliff = document.getElementById("chk-cliff").checked;
   const showCollision = document.getElementById("chk-collision").checked;
   const showRoads = document.getElementById("chk-roads").checked;
 
   if (!transparentBg) {
-    targetCtx.fillStyle = showCliff ? "#1a211b" : "#222923";
+    targetCtx.fillStyle = "#11150f";
     targetCtx.fillRect(0, 0, MAP_W, MAP_H);
+    if (showCliff) {
+      targetCtx.save();
+      targetCtx.imageSmoothingEnabled = true;
+      targetCtx.globalAlpha = 0.98;
+      targetCtx.drawImage(getTerrainTexture(), 0, 0, MAP_W, MAP_H);
+      targetCtx.restore();
+      // 細碎岩面顆粒，讓背景不再是平塗色塊。
+      targetCtx.save();
+      for (let i = 0; i < 1700; i++) {
+        const x = hash2D(i, 7, world.seed + 321) * MAP_W;
+        const y = hash2D(i, 19, world.seed + 654) * MAP_H;
+        const r = 0.35 + hash2D(i, 31, world.seed + 987) * 1.15;
+        const a = 0.035 + hash2D(i, 43, world.seed + 159) * 0.10;
+        targetCtx.fillStyle = "rgba(190,184,157," + a.toFixed(3) + ")";
+        targetCtx.beginPath();
+        targetCtx.ellipse(x, y, r * 1.8, r, hash2D(i, 53, world.seed) * 3.14, 0, Math.PI * 2);
+        targetCtx.fill();
+      }
+      targetCtx.restore();
+    }
   } else {
     targetCtx.clearRect(0, 0, MAP_W, MAP_H);
   }
 
-  for (const b of world.bases) {
-    const grad = targetCtx.createRadialGradient(b.x, b.y, b.radius * 0.2, b.x, b.y, b.radius * 2.5);
-    if (b.faction === "blue") {
-      grad.addColorStop(0, "rgba(59, 130, 246, 0.34)");
-      grad.addColorStop(1, "rgba(59, 130, 246, 0)");
-    } else if (b.faction === "red") {
-      grad.addColorStop(0, "rgba(239, 68, 68, 0.34)");
-      grad.addColorStop(1, "rgba(239, 68, 68, 0)");
-    } else {
-      grad.addColorStop(0, "rgba(214, 198, 165, 0.14)");
-      grad.addColorStop(1, "rgba(214, 198, 165, 0)");
-    }
-    targetCtx.fillStyle = grad;
-    targetCtx.beginPath();
-    targetCtx.arc(b.x, b.y, b.radius * 2.5, 0, Math.PI * 2);
-    targetCtx.fill();
-  }
+  // 山谷道路：平滑曲線、深色邊緣與砂岩色路面，不再呈現硬管狀線段。
+  for (const sp of world.spurs) drawValleyRibbon(targetCtx, sp.pts, 0.82);
+  for (const e of world.edges) drawValleyRibbon(targetCtx, e.pts, 0.92);
 
-  const drawPolylineRibbon = (pts, outerColor, innerColor, widthScale = 1.9) => {
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p1 = pts[i];
-      const p2 = pts[i + 1];
-      targetCtx.lineCap = "round";
-      targetCtx.strokeStyle = outerColor;
-      targetCtx.lineWidth = ((p1.r + p2.r) * 0.5) * widthScale;
-      targetCtx.beginPath();
-      targetCtx.moveTo(p1.x, p1.y);
-      targetCtx.lineTo(p2.x, p2.y);
-      targetCtx.stroke();
-
-      targetCtx.strokeStyle = innerColor;
-      targetCtx.lineWidth = ((p1.r + p2.r) * 0.5) * (widthScale * 0.68);
-      targetCtx.beginPath();
-      targetCtx.moveTo(p1.x, p1.y);
-      targetCtx.lineTo(p2.x, p2.y);
-      targetCtx.stroke();
-    }
-  };
-
-  for (const sp of world.spurs) {
-    drawPolylineRibbon(sp.pts, "#6b665c", "#dfd6c3", 1.55);
-  }
-  for (const e of world.edges) {
-    drawPolylineRibbon(e.pts, "#6e695f", "#e8e0cf", 1.75);
-  }
-
-  for (const b of world.bases) {
-    targetCtx.fillStyle = "#efe8d8";
-    targetCtx.beginPath();
-    targetCtx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
-    targetCtx.fill();
-
-    targetCtx.lineWidth = 2.5;
-    targetCtx.strokeStyle = b.faction === "blue" ? "#2563eb" : b.faction === "red" ? "#dc2626" : "#78716c";
-    targetCtx.stroke();
-
-    if (world.objectiveBaseId === b.id) {
-      targetCtx.save();
-      targetCtx.strokeStyle = "#facc15";
-      targetCtx.setLineDash([5, 4]);
-      targetCtx.lineWidth = 2;
-      targetCtx.beginPath();
-      targetCtx.arc(b.x, b.y, b.radius + 7, 0, Math.PI * 2);
-      targetCtx.stroke();
-      targetCtx.restore();
-    }
-
-    targetCtx.fillStyle = "#111827";
-    targetCtx.font = "bold 11px sans-serif";
-    targetCtx.textAlign = "center";
-    targetCtx.fillText(b.name, b.x, b.y + b.radius + 13);
-  }
+  for (const base of world.bases) drawFortress(targetCtx, base);
 
   if (showCollision) {
     const cellW = MAP_W / GRID_COLS;
@@ -479,7 +597,7 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
     for (let gy = 0; gy < GRID_ROWS; gy++) {
       for (let gx = 0; gx < GRID_COLS; gx++) {
         if (world.walkableGrid[gy][gx] === 1) {
-          targetCtx.fillStyle = "rgba(34, 197, 94, 0.24)";
+          targetCtx.fillStyle = "rgba(34,197,94,0.22)";
           targetCtx.fillRect(gx * cellW, gy * cellH, cellW + 0.4, cellH + 0.4);
         }
       }
@@ -488,19 +606,18 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
 
   if (showRoads) {
     targetCtx.save();
-    targetCtx.strokeStyle = "rgba(120, 113, 108, 0.35)";
+    targetCtx.strokeStyle = "rgba(22,20,16,0.42)";
     targetCtx.lineWidth = 1;
     for (const e of world.edges) {
-      targetCtx.beginPath();
-      e.pts.forEach((p, idx) => idx === 0 ? targetCtx.moveTo(p.x, p.y) : targetCtx.lineTo(p.x, p.y));
+      traceSmoothPath(targetCtx, e.pts);
       targetCtx.stroke();
     }
-
     for (const u of world.units) {
       if (u.hp <= 0 || !u.path || u.path.length === 0) continue;
-      targetCtx.strokeStyle = u.isPlayer ? "#22d3ee" : (u.faction === "blue" ? "rgba(96,165,250,0.65)" : "rgba(248,113,113,0.55)");
-      targetCtx.lineWidth = u.isPlayer ? 2.5 : 1.5;
-      targetCtx.setLineDash([5, 4]);
+      targetCtx.strokeStyle = u.isPlayer ? "#28e2e9" :
+        (u.faction === "blue" ? "rgba(96,165,250,0.78)" : "rgba(248,113,113,0.72)");
+      targetCtx.lineWidth = u.isPlayer ? 3 : 2;
+      targetCtx.setLineDash([7, 5]);
       targetCtx.beginPath();
       targetCtx.moveTo(u.x, u.y);
       for (const wp of u.path) targetCtx.lineTo(wp.x, wp.y);
@@ -523,7 +640,6 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
     if (u.hp <= 0) continue;
     targetCtx.save();
     targetCtx.translate(u.x, u.y);
-
     if (u.isPlayer) {
       targetCtx.fillStyle = "#22d3ee";
       targetCtx.strokeStyle = "#083344";
@@ -545,7 +661,6 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
       targetCtx.fill();
       targetCtx.stroke();
     }
-
     targetCtx.fillStyle = "#ffffff";
     targetCtx.font = "bold 10px sans-serif";
     targetCtx.textAlign = "center";
@@ -713,6 +828,8 @@ function loadStage(idx, overrideSeed = null) {
   const cfg = Object.assign({}, st);
   if (overrideSeed !== null) cfg.seed = overrideSeed;
   world = generateBattlefield(cfg);
+  terrainTextureCache = null;
+  terrainTextureSeed = null;
   selectedBaseId = null;
   logs = [];
   refreshInspector();
