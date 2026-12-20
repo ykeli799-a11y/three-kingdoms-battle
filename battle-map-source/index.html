@@ -21,6 +21,22 @@
           <button id="btn-regen">↻ 重生</button>
         </div>
       </div>
+      <div class="terrain-control-row">
+        <span class="power-chip" id="battle-power">戰力 0</span>
+        <label class="compact-field">原型
+          <select id="top-archetype">
+            <option value="north_south">南北夾擊</option>
+            <option value="east_west">東西對峙</option>
+            <option value="central_basin">中央盆地</option>
+            <option value="multi_gorge">多路峽谷</option>
+            <option value="s_ridge">S形天險</option>
+          </select>
+        </label>
+        <label class="compact-field seed-field">種子碼
+          <input id="top-seed" type="number" inputmode="numeric" value="10421" />
+        </label>
+        <button id="btn-generate-seed" class="primary">重新生成戰場</button>
+      </div>
       <div class="morale-wrap">
         <span class="morale-label-blue" id="morale-blue-text">我方士氣 50%</span>
         <div class="morale-bar">
@@ -121,6 +137,7 @@
 
   <div id="toast"></div>
 
+  <link rel="preload" as="script" href="map-generator.js" />
   <script src="map-generator.js"></script>
   <script src="battle-sim.js"></script>
 </body>
