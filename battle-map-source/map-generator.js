@@ -185,6 +185,29 @@ function generateBattlefield(stageCfg) {
     });
   }
 
+  // 獨立於道路網的連續山脈骨架，每次重生依 seed 改變。
+  const terrainRidges = [];
+  const ridgeCount = 5 + Math.floor(rng() * 3);
+  for (let ri = 0; ri < ridgeCount; ri++) {
+    const vertical = rng() < 0.5;
+    const points = [];
+    const phase = rng() * Math.PI * 2;
+    const span = vertical ? MAP_H : MAP_W;
+    const center = (vertical ? MAP_W : MAP_H) * (0.12 + rng() * 0.76);
+    const amplitude = 42 + rng() * 76;
+    const frequency = 0.7 + rng() * 1.2;
+    const width = 34 + rng() * 48;
+    for (let si = 0; si <= 18; si++) {
+      const t = si / 18;
+      const envelope = 0.58 + Math.sin(Math.PI * t) * 0.42;
+      const bend = Math.sin(t * Math.PI * 2 * frequency + phase) * amplitude +
+        Math.sin(t * Math.PI * 5.1 + phase * 1.7) * amplitude * 0.24;
+      const cross = center + bend * envelope + (rng() - 0.5) * 13;
+      points.push(vertical ? { x: cross, y: t * span } : { x: t * span, y: cross });
+    }
+    terrainRidges.push({ id: "ridge_" + ri, points, width, strength: 0.30 + rng() * 0.18 });
+  }
+
   const edges = [];
   const connected = new Set([0]);
   while (connected.size < bases.length) {
@@ -332,6 +355,7 @@ function generateBattlefield(stageCfg) {
     },
     moraleBonus: stageCfg.moraleBonus || 0,
     bases,
+    terrainRidges,
     edges,
     spurs,
     walkableGrid,
