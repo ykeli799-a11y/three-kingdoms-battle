@@ -233,6 +233,7 @@ function assignInitialOrders() {
   const blueBases = world.bases.filter(b => b.faction === "blue" || b.faction === "neutral");
 
   world.units.forEach((u, idx) => {
+    if (u.isGarrison || u.isGatekeeper) return;
     if (u.isPlayer) {
       const obj = world.bases.find(b => b.id === world.objectiveBaseId) || redBases[0];
       if (obj) commandUnitToBase(u, obj);
