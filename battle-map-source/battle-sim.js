@@ -246,6 +246,17 @@ function assignInitialOrders() {
   });
 }
 
+function updateTopBattlePower() {
+  const alive = world.units.filter(u => u.hp > 0);
+  const power = alive.reduce((sum, u) => sum + Math.round((u.atk || 0) * (u.hp / Math.max(1, u.maxHp))), 0);
+  const el = document.getElementById("battle-power");
+  if (el) el.textContent = `戰力 ${power}`;
+  const seed = document.getElementById("top-seed");
+  if (seed && document.activeElement !== seed) seed.value = String(world.seed);
+  const archetype = document.getElementById("top-archetype");
+  if (archetype && document.activeElement !== archetype) archetype.value = world.archetype;
+}
+
 function updateMoraleAndVictory() {
   let blueBases = 0, redBases = 0;
   for (const b of world.bases) {
@@ -261,6 +272,7 @@ function updateMoraleAndVictory() {
   blueMorale = Math.max(10, Math.min(90, blueMorale));
   const redMorale = 100 - blueMorale;
 
+  updateTopBattlePower();
   document.getElementById("morale-blue-text").textContent = `我方士氣 ${blueMorale}%`;
   document.getElementById("morale-red-text").textContent = `敵方 ${redMorale}%`;
   document.getElementById("morale-blue-bar").style.width = `${blueMorale}%`;
@@ -937,6 +949,7 @@ function loadStage(idx, overrideSeed = null) {
   updateMoraleAndVictory();
   document.getElementById("stage-tag").textContent = cfg.tag;
   document.getElementById("stage-name").textContent = `${cfg.name} (${world.archetypeLabel} #${world.seed})`;
+  updateTopBattlePower();
   addLog(`進入「${cfg.name}」，戰場原型：${world.archetypeLabel}。`);
 }
 
@@ -950,15 +963,27 @@ document.getElementById("btn-speed").onclick = () => {
   document.getElementById("btn-speed").textContent = `${simSpeed}x`;
 };
 
-document.getElementById("btn-regen").onclick = () => {
-  const newSeed = Math.floor(10000 + Math.random() * 89999);
+function regenerateFromTopControls() {
+  const seedInput = document.getElementById("top-seed");
+  const archetypeInput = document.getElementById("top-archetype");
+  const entered = Number(seedInput.value);
+  const newSeed = Number.isFinite(entered) && entered !== 0 ? (entered >>> 0) : Math.floor(10000 + Math.random() * 89999);
+  const selectedArchetype = archetypeInput.value;
+  saveData.stages[currentStageIdx].archetype = selectedArchetype;
   if (saveData.stages[currentStageIdx]) {
     saveData.stages[currentStageIdx].seed = newSeed;
     persistSave();
   }
   loadStage(currentStageIdx, newSeed);
-  showToast(`已生成全新戰場 #${newSeed}`);
+  updateTopBattlePower();
+  showToast(`已生成「${ARCHETYPES[selectedArchetype].label}」戰場 #${newSeed}`);
+}
+
+document.getElementById("btn-regen").onclick = () => {
+  document.getElementById("top-seed").value = String(Math.floor(10000 + Math.random() * 89999));
+  regenerateFromTopControls();
 };
+document.getElementById("btn-generate-seed").onclick = regenerateFromTopControls;
 
 document.getElementById("btn-zoom-in").onclick = () => { cam.scale = Math.min(2.6, cam.scale * 1.18); };
 document.getElementById("btn-zoom-out").onclick = () => { cam.scale = Math.max(0.35, cam.scale / 1.18); };
@@ -1000,7 +1025,10 @@ document.getElementById("btn-export-json").onclick = () => {
     gridCols: GRID_COLS,
     gridRows: GRID_ROWS,
     bases: world.bases,
-    edges: world.edges.map(e => ({ from: e.from, to: e.to })),
+    edges: world.edges.map(e => ({ from: e.from, to: e.to, pts: e.pts })),
+    spurs: world.spurs,
+    navNodes: world.navNodes,
+    terrainConfig: world.terrainConfig,
     units: world.units,
     walkableGrid: world.walkableGrid.map(row => Array.from(row))
   };
