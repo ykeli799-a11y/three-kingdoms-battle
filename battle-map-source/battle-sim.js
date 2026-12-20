@@ -393,25 +393,73 @@ let terrainTextureSeed = null;
 
 function getTerrainTexture() {
   if (terrainTextureCache && terrainTextureSeed === world.seed) return terrainTextureCache;
+
+  // 先生成連續地形高度場，再依道路走廊壓低山谷；不再用純色背景襯托管狀連線。
   const tex = document.createElement("canvas");
-  tex.width = 320;
-  tex.height = 360;
+  tex.width = 400;
+  tex.height = 450;
+  const w = tex.width, h = tex.height;
   const tctx = tex.getContext("2d");
-  const img = tctx.createImageData(tex.width, tex.height);
-  for (let y = 0; y < tex.height; y++) {
-    for (let x = 0; x < tex.width; x++) {
-      const broad = fbm(x * 0.035, y * 0.035, world.seed + 811, 4);
-      const mid = fbm(x * 0.11, y * 0.11, world.seed + 1291, 3);
-      const fine = hash2D(x, y, world.seed + 1877);
-      const ridge = Math.max(0, 1 - Math.abs(broad - 0.53) * 7);
-      const v = Math.max(0, Math.min(1, broad * 0.54 + mid * 0.25 + fine * 0.13 + ridge * 0.08));
-      const i = (y * tex.width + x) * 4;
-      img.data[i] = 17 + v * 24;
-      img.data[i + 1] = 22 + v * 25;
-      img.data[i + 2] = 17 + v * 17;
-      img.data[i + 3] = 255;
+  const img = tctx.createImageData(w, h);
+  const heights = new Float32Array(w * h);
+  const paths = [];
+  for (const edge of world.edges) {
+    for (let i = 0; i < edge.pts.length - 1; i++) {
+      const p = edge.pts[i], q = edge.pts[i + 1];
+      paths.push([p.x * w / MAP_W, p.y * h / MAP_H, q.x * w / MAP_W, q.y * h / MAP_H, (p.r + q.r) * 0.5 * w / MAP_W]);
     }
   }
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const wx = x / w * MAP_W, wy = y / h * MAP_H;
+      const warpX = (fbm(x * 0.012, y * 0.012, world.seed + 501, 3) - 0.5) * 58;
+      const warpY = (fbm(x * 0.012, y * 0.012, world.seed + 809, 3) - 0.5) * 58;
+      const nx = (wx + warpX) * 0.018;
+      const ny = (wy + warpY) * 0.018;
+      const broad = fbm(nx, ny, world.seed + 811, 5);
+      const ridgeNoise = fbm(nx * 0.72 + 21, ny * 0.72 - 13, world.seed + 1291, 4);
+      const detail = fbm(nx * 3.8, ny * 3.8, world.seed + 1877, 3);
+      // 山脊由多尺度高度場形成，絕非圓形節點或單純背景顆粒。
+      let elevation = broad * 0.58 + ridgeNoise * 0.27 + detail * 0.15;
+      elevation += Math.max(0, 0.48 - Math.abs(broad - 0.53)) * 0.32;
+
+      let nearest = 1e6;
+      let valleyWidth = 0;
+      for (const seg of paths) {
+        const dx = seg[2] - seg[0], dy = seg[3] - seg[1];
+        const ll = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - seg[0]) * dx + (y - seg[1]) * dy) / ll));
+        const d = Math.hypot(x - (seg[0] + dx * t), y - (seg[1] + dy * t));
+        if (d < nearest) { nearest = d; valleyWidth = seg[4] * 0.72; }
+      }
+      const valley = valleyWidth > 0 ? Math.exp(-Math.pow(nearest / Math.max(2, valleyWidth * 1.9), 2)) : 0;
+      elevation -= valley * 0.19;
+      heights[y * w + x] = elevation;
+    }
+  }
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const e = heights[i];
+      const left = heights[y * w + Math.max(0, x - 1)];
+      const right = heights[y * w + Math.min(w - 1, x + 1)];
+      const up = heights[Math.max(0, y - 1) * w + x];
+      const down = heights[Math.min(h - 1, y + 1) * w + x];
+      const slopeX = right - left, slopeY = down - up;
+      const light = Math.max(0.58, Math.min(1.28, 0.92 - slopeX * 3.8 - slopeY * 4.6));
+      const contour = Math.pow(Math.max(0, 1 - Math.abs((e * 18) % 1 - 0.5) * 2), 8);
+      const rock = fbm(x * 0.16, y * 0.16, world.seed + 2201, 2);
+      const base = 19 + e * 25 + rock * 5 + contour * 4;
+      const p = i * 4;
+      img.data[p] = Math.max(8, Math.min(255, base * 0.92 * light));
+      img.data[p + 1] = Math.max(10, Math.min(255, (base + 3) * light));
+      img.data[p + 2] = Math.max(7, Math.min(255, (base - 4) * 0.78 * light));
+      img.data[p + 3] = 255;
+    }
+  }
+
   tctx.putImageData(img, 0, 0);
   terrainTextureCache = tex;
   terrainTextureSeed = world.seed;
