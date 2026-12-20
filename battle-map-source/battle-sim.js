@@ -582,24 +582,23 @@ function drawValleyRibbon(targetCtx, pts, scale = 1) {
   targetCtx.lineJoin = "round";
   targetCtx.lineCap = "round";
 
-  // 最外層是受侵蝕的谷地緩坡，邊緣帶有地表色，不使用描邊。
-  targetCtx.shadowColor = "rgba(0,0,0,0.62)";
-  targetCtx.shadowBlur = 12;
-  fillBank(2.55, 0.34, "rgba(12,15,10,0.78)", 11);
+  // 谷地只保留窄幅侵蝕坡，不再形成粗大的連續管狀帶。
+  targetCtx.shadowColor = "rgba(0,0,0,0.48)";
+  targetCtx.shadowBlur = 9;
+  fillBank(1.62, 0.52, "rgba(9,12,9,0.48)", 11);
   targetCtx.shadowBlur = 0;
 
-  // 土石坡面與裸露土壤逐層收窄，讓路面融入山谷。
-  fillBank(2.05, 0.29, "rgba(67,62,47,0.78)", 23);
-  fillBank(1.62, 0.24, "rgba(111,96,69,0.78)", 37);
-  fillBank(1.22, 0.20, "rgba(151,132,96,0.76)", 51);
+  // 不規則裸土肩坡；兩側粗細起伏，融入周圍山體。
+  fillBank(1.20, 0.48, "rgba(72,65,48,0.54)", 23);
+  fillBank(0.82, 0.38, "rgba(112,96,67,0.52)", 37);
 
-  // 路面不是單色線：加入柔和的橫向明暗漸層。
+  // 真正可辨識的行軍小徑縮窄到谷底中央。
   const first = pts[0], last = pts[pts.length - 1];
   const roadGrad = targetCtx.createLinearGradient(first.x, first.y, last.x, last.y);
-  roadGrad.addColorStop(0, "rgba(119,105,78,0.70)");
-  roadGrad.addColorStop(0.48, "rgba(164,145,108,0.78)");
-  roadGrad.addColorStop(1, "rgba(105,94,72,0.70)");
-  fillBank(0.92, 0.17, roadGrad, 67);
+  roadGrad.addColorStop(0, "rgba(105,94,72,0.44)");
+  roadGrad.addColorStop(0.48, "rgba(151,132,96,0.52)");
+  roadGrad.addColorStop(1, "rgba(91,82,64,0.42)");
+  fillBank(0.48, 0.30, roadGrad, 67);
 
   // 稀疏碎石沿谷底散落，避免形成整齊的中線。
   for (let i = 1; i < pts.length - 1; i++) {
