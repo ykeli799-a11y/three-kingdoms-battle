@@ -82,25 +82,31 @@ function distToSegment(px, py, x1, y1, x2, y2) {
 }
 
 function buildOrganicPolyline(a, b, rng, radiusA, radiusB, deadEnd = false) {
+  // 以多層低頻彎曲建立山谷路線，避免五段折線造成的圓管感。
   const pts = [];
-  const segs = deadEnd ? 4 : 5;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const nx = -dy / len;
   const ny = dx / len;
+  const segs = deadEnd ? 9 : Math.max(12, Math.min(20, Math.round(len / 48)));
+  const phaseA = rng() * Math.PI * 2;
+  const phaseB = rng() * Math.PI * 2;
+  const phaseC = rng() * Math.PI * 2;
+  const amplitude = Math.min(92, Math.max(22, len * 0.17));
+  const rough = Array.from({ length: segs + 1 }, () => (rng() - 0.5) * amplitude * 0.42);
 
   for (let i = 0; i <= segs; i++) {
     const t = i / segs;
-    let x = a.x + dx * t;
-    let y = a.y + dy * t;
-    if (i > 0 && i < segs) {
-      const jitter = (rng() - 0.5) * Math.min(95, len * 0.28);
-      x += nx * jitter;
-      y += ny * jitter;
-    }
-    const r = radiusA + (radiusB - radiusA) * t + (rng() - 0.5) * 5;
-    pts.push({ x, y, r: Math.max(5, r) });
+    const envelope = Math.sin(Math.PI * t);
+    const wave = Math.sin(t * Math.PI * 2.1 + phaseA) * 0.48 +
+      Math.sin(t * Math.PI * 4.3 + phaseB) * 0.24 +
+      Math.sin(t * Math.PI * 6.7 + phaseC) * 0.12;
+    const x = a.x + dx * t + nx * (wave * amplitude + rough[i]) * envelope;
+    const y = a.y + dy * t + ny * (wave * amplitude + rough[i]) * envelope;
+    const taper = radiusA + (radiusB - radiusA) * t;
+    const bank = 0.86 + Math.sin(t * Math.PI * 3 + phaseB) * 0.12 + rng() * 0.16;
+    pts.push({ x, y, r: Math.max(5, taper * bank) });
   }
   return pts;
 }
