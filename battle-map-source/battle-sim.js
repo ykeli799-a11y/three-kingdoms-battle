@@ -218,8 +218,10 @@ function commandUnitToBase(unit, base) {
   if (unit.hp <= 0) return;
   unit.targetBaseId = base.id;
   unit.path = computeRoadPath(unit.x, unit.y, base.x, base.y);
-  selectedUnitId = unit.id;
-  updateCommandHint(`命令：${unit.name} 前往「${base.name}」`);
+  if (unit.faction === "blue") {
+    selectedUnitId = unit.id;
+    updateCommandHint(`命令：${unit.name} 前往「${base.name}」`);
+  }
 }
 
 function commandUnitToPoint(unit, wx, wy) {
