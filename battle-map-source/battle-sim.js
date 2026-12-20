@@ -23,6 +23,7 @@ let world = generateBattlefield(saveData.stages[0]);
 let paused = false;
 let simSpeed = 1;
 let selectedBaseId = null;
+let selectedUnitId = null;
 let logs = [];
 let invalidClickMarker = null;
 let clashEffects = [];
@@ -39,6 +40,13 @@ function showToast(msg) {
   el.style.display = "block";
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => { el.style.display = "none"; }, 1800);
+}
+
+function updateCommandHint(message = null) {
+  const el = document.getElementById("command-hint");
+  if (!el) return;
+  const unit = selectedUnitId ? world.units.find(u => u.id === selectedUnitId && u.hp > 0) : null;
+  el.textContent = message || (unit ? `已選：${unit.name}｜點地圖或據點下令` : "指揮：先點選藍軍部隊，再點目的地");
 }
 
 function addLog(text, focusX = null, focusY = null) {
@@ -210,6 +218,8 @@ function commandUnitToBase(unit, base) {
   if (unit.hp <= 0) return;
   unit.targetBaseId = base.id;
   unit.path = computeRoadPath(unit.x, unit.y, base.x, base.y);
+  selectedUnitId = unit.id;
+  updateCommandHint(`命令：${unit.name} 前往「${base.name}」`);
 }
 
 function commandUnitToPoint(unit, wx, wy) {
@@ -226,25 +236,19 @@ function commandUnitToPoint(unit, wx, wy) {
   }
   unit.targetBaseId = null;
   unit.path = computeRoadPath(unit.x, unit.y, snap.x, snap.y);
+  selectedUnitId = unit.id;
+  updateCommandHint(`命令：${unit.name} 前往指定位置`);
 }
 
 function assignInitialOrders() {
-  const redBases = world.bases.filter(b => b.faction === "red" || b.faction === "neutral");
   const blueBases = world.bases.filter(b => b.faction === "blue" || b.faction === "neutral");
-
   world.units.forEach((u, idx) => {
-    if (u.isGarrison || u.isGatekeeper) return;
-    if (u.isPlayer) {
-      const obj = world.bases.find(b => b.id === world.objectiveBaseId) || redBases[0];
-      if (obj) commandUnitToBase(u, obj);
-    } else if (u.faction === "blue") {
-      const target = redBases[idx % Math.max(1, redBases.length)] || world.bases[1];
-      if (target) commandUnitToBase(u, target);
-    } else if (u.faction === "red") {
-      const target = blueBases[idx % Math.max(1, blueBases.length)] || world.bases[0];
-      if (target) commandUnitToBase(u, target);
-    }
+    if (u.isGarrison || u.isGatekeeper || u.faction !== "red") return;
+    const target = blueBases[idx % Math.max(1, blueBases.length)] || world.bases[0];
+    if (target) commandUnitToBase(u, target);
   });
+  selectedUnitId = null;
+  updateCommandHint("指揮：先點選藍軍部隊，再點目的地");
 }
 
 function updateTopBattlePower() {
@@ -397,7 +401,7 @@ function stepSimulation(dt) {
           u.path = computeRoadPath(u.x, u.y, wp.x, wp.y);
         }
       }
-    } else if (!u.isPlayer && !u.isGarrison && !u.isGatekeeper) {
+    } else if (u.faction === "red" && !u.isGarrison && !u.isGatekeeper) {
       const candidates = world.bases.filter(b => b.faction !== u.faction);
       if (candidates.length > 0) {
         const pick = candidates[Math.floor(Math.random() * candidates.length)];
@@ -1195,6 +1199,17 @@ function drawMap(targetCtx = ctx, transparentBg = false) {
     if (u.hp <= 0) continue;
     targetCtx.save();
     targetCtx.translate(u.x, u.y);
+    if (u.id === selectedUnitId) {
+      targetCtx.strokeStyle = "#facc15";
+      targetCtx.lineWidth = 3;
+      targetCtx.beginPath();
+      targetCtx.arc(0, 0, 16, 0, Math.PI * 2);
+      targetCtx.stroke();
+      targetCtx.fillStyle = "#facc15";
+      targetCtx.font = "bold 9px sans-serif";
+      targetCtx.textAlign = "center";
+      targetCtx.fillText("已選", 0, 23);
+    }
     if (u.isPlayer) {
       targetCtx.fillStyle = "#22d3ee";
       targetCtx.strokeStyle = "#083344";
@@ -1272,24 +1287,16 @@ function refreshInspector() {
 
   const marchBtn = document.createElement("button");
   marchBtn.className = "primary";
-  marchBtn.textContent = "➤ 玩家進軍此據點";
+  marchBtn.textContent = "➤ 命令所選部隊前往此據點";
   marchBtn.onclick = () => {
-    const player = world.units.find(u => u.isPlayer);
-    if (player) {
-      commandUnitToBase(player, base);
-      addLog(`玩家下令進軍「${base.name}」`, base.x, base.y);
-    }
+    const unit = selectedUnitId ? world.units.find(u => u.id === selectedUnitId && u.faction === "blue" && u.hp > 0) : null;
+    const commander = unit || world.units.find(u => u.isPlayer && u.hp > 0);
+    if (commander) {
+      commandUnitToBase(commander, base);
+      addLog(`${commander.name} 奉命前往「${base.name}」`, base.x, base.y);
+    } else showToast("請先選擇我方部隊");
   };
   actBox.appendChild(marchBtn);
-
-  const allyBtn = document.createElement("button");
-  allyBtn.textContent = "⚑ 派遣友軍前往";
-  allyBtn.onclick = () => {
-    const allies = world.units.filter(u => !u.isPlayer && u.faction === "blue" && u.hp > 0);
-    allies.forEach(a => commandUnitToBase(a, base));
-    addLog(`已派遣友軍前往「${base.name}」支援`, base.x, base.y);
-  };
-  actBox.appendChild(allyBtn);
 
   const objBtn = document.createElement("button");
   objBtn.textContent = world.objectiveBaseId === base.id ? "◎ 取消戰略目標" : "◎ 設為戰略目標";
@@ -1347,14 +1354,29 @@ window.addEventListener("pointerup", e => {
   if (movedDist < 8) {
     const rect = viewport.getBoundingClientRect();
     const wpt = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
-    const clickedBase = world.bases.find(b => Math.hypot(b.x - wpt.x, b.y - wpt.y) <= b.radius + 8);
-    if (clickedBase) {
-      selectedBaseId = clickedBase.id;
-      refreshInspector();
-    } else if (wpt.x >= 0 && wpt.y >= 0 && wpt.x <= MAP_W && wpt.y <= MAP_H) {
-      const player = world.units.find(u => u.isPlayer);
-      if (player) {
-        commandUnitToPoint(player, wpt.x, wpt.y);
+    const clickedUnit = world.units
+      .filter(u => u.hp > 0 && u.faction === "blue" && !u.isGarrison && !u.isGatekeeper)
+      .sort((a, b) => Math.hypot(a.x - wpt.x, a.y - wpt.y) - Math.hypot(b.x - wpt.x, b.y - wpt.y))
+      .find(u => Math.hypot(u.x - wpt.x, u.y - wpt.y) <= 19);
+    if (clickedUnit) {
+      selectedUnitId = clickedUnit.id;
+      selectedBaseId = null;
+      document.getElementById("inspector-card").style.display = "none";
+      updateCommandHint();
+      showToast(`已選擇 ${clickedUnit.name}，點選地圖下達行軍命令`);
+    } else {
+      const clickedBase = world.bases.find(b => Math.hypot(b.x - wpt.x, b.y - wpt.y) <= b.radius + 8);
+      if (clickedBase) {
+        selectedBaseId = clickedBase.id;
+        refreshInspector();
+      } else if (wpt.x >= 0 && wpt.y >= 0 && wpt.x <= MAP_W && wpt.y <= MAP_H) {
+        const selected = selectedUnitId ? world.units.find(u => u.id === selectedUnitId && u.hp > 0 && u.faction === "blue") : null;
+        if (selected) {
+          commandUnitToPoint(selected, wpt.x, wpt.y);
+          addLog(`${selected.name} 奉命向指定位置前進`, wpt.x, wpt.y);
+        } else {
+          showToast("請先點選一名藍軍部隊，再點選目的地");
+        }
       }
     }
   }
@@ -1393,6 +1415,7 @@ function loadStage(idx, overrideSeed = null) {
   terrainSdfCache = null;
   terrainSdfSeed = null;
   selectedBaseId = null;
+  selectedUnitId = null;
   logs = [];
   // 先建立 SDF 並同步碰撞網格，再替武將計算初始行軍路徑。
   getTerrainSdfTexture();
@@ -1402,6 +1425,7 @@ function loadStage(idx, overrideSeed = null) {
   document.getElementById("stage-tag").textContent = cfg.tag;
   document.getElementById("stage-name").textContent = `${cfg.name} (${world.archetypeLabel} #${world.seed})`;
   updateTopBattlePower();
+  updateCommandHint("指揮：先點選藍軍部隊，再點目的地");
   addLog(`進入「${cfg.name}」，戰場原型：${world.archetypeLabel}。`);
 }
 
