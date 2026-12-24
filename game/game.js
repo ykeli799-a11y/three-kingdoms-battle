@@ -9,6 +9,7 @@ import { saveGame, loadGame, exportGameSave, importGameSave } from "../src/syste
 import { validateWorldMap } from "../src/map/geography.js";
 import { createTestScenarioState, TEST_SCENARIO_METADATA } from "./scenario-test.js";
 import { loadSan11Generals, renderPersonnelView } from "./personnel.js";
+import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 
 const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
@@ -24,6 +25,7 @@ let san11Generals = [];
 let selectedGeneralId = null;
 
 function number(value) { return new Intl.NumberFormat("zh-TW").format(value == null ? 0 : value); }
+function htmlEscape(value) { return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll(String.fromCharCode(34), "&quot;").replaceAll(String.fromCharCode(39), "&#39;"); }
 function setMessage(message) { $("message-log").textContent = message; }
 function cityForNode(nodeId) {
   const cityId = CITY_BY_NODE.get(nodeId);
@@ -138,10 +140,29 @@ function renderCityPanel(city, node) {
     return;
   }
   if (currentView === "情報") {
+    const cityHistory = SCENARIO_190_HISTORY.cityNotes[city.id];
+    const events = SCENARIO_190_HISTORY.events.map((event) =>
+      '<article class="history-event"><small>' + htmlEscape(event.date) + '</small><strong>' +
+      htmlEscape(event.title) + '</strong><p>' + htmlEscape(event.summary) + '</p></article>'
+    ).join("");
+    const leaders = SCENARIO_190_HISTORY.coalitionLeaders.map((leader) =>
+      '<div class="history-leader"><strong>' + htmlEscape(leader.name) + '</strong><span>' +
+      htmlEscape(leader.office) + '</span><small>' + htmlEscape(leader.deployment) + '</small></div>'
+    ).join("");
+    const sources = SCENARIO_190_HISTORY.sources.map((source) =>
+      '<div class="history-source"><a href="' + htmlEscape(source.url) +
+      '" target="_blank" rel="noopener noreferrer">' + htmlEscape(source.title) + '</a></div>'
+    ).join("");
     $("detail-content").innerHTML = cityStats +
-      '<div class="section-title">地理與史料</div><div class="notice">' + (node.coordinateBasis || "") + '</div>' +
-      '<div class="order-item"><span>地理可信度</span><strong>' + node.confidence + '</strong></div>' +
-      '<div class="order-item"><span>資料性質</span><strong>' + node.evidenceType + '</strong></div>';
+      '<div class="section-title">本城史事</div><div class="notice"><strong>' +
+      htmlEscape(cityHistory ? cityHistory.title : "史料待補") + '</strong><p>' +
+      htmlEscape(cityHistory ? cityHistory.text : "目前沒有足夠資料確認此地在190年的政治與軍事歸屬。") +
+      '</p></div><div class="section-title">初平元年大事紀</div>' + events +
+      '<div class="section-title">關東討董聯軍・各部駐地</div><div class="notice">以下是史料記載的職銜與駐地，不等同於本地圖城池的勢力歸屬；地圖尚未涵蓋的地點只以文字標示。</div>' +
+      leaders + '<div class="section-title">史料出處</div>' + sources + '<div class="section-title">地理考證</div><div class="notice">' +
+      htmlEscape(node.coordinateBasis || "") + '</div><div class="order-item"><span>地理可信度</span><strong>' +
+      htmlEscape(node.confidence) + '</strong></div><div class="order-item"><span>資料性質</span><strong>' +
+      htmlEscape(node.evidenceType) + '</strong></div>';
     return;
   }
   $("detail-content").innerHTML = cityStats +

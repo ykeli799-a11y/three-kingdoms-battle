@@ -10,6 +10,7 @@ import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js
 import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { createSaveEnvelope, importGameSave } from "../src/systems/save-system.js";
 import { createTestScenarioState, TEST_SCENARIO_METADATA } from "../game/scenario-test.js";
+import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
   const state = createTestScenarioState();
@@ -64,4 +65,23 @@ test("game stylesheet has balanced CSS blocks and functions", () => {
   const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
   assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length);
   assert.equal((css.match(/\(/g) || []).length, (css.match(/\)/g) || []).length);
+});
+
+test("190 CE historical chronicle records coalition events without inventing city ownership", () => {
+  assert.equal(SCENARIO_190_HISTORY.year, 190);
+  assert.equal(SCENARIO_190_HISTORY.events.length, 3);
+  assert.ok(SCENARIO_190_HISTORY.coalitionLeaders.some((leader) => leader.name === "張邈" && leader.office === "陳留太守"));
+  assert.ok(SCENARIO_190_HISTORY.coalitionLeaders.some((leader) => leader.name === "袁紹" && leader.deployment === "屯河內"));
+  assert.match(SCENARIO_190_HISTORY.cityNotes.city_luoyang.text, /留屯洛陽/);
+  assert.match(SCENARIO_190_HISTORY.cityNotes.city_chenliu.text, /不能因此直接推定/);
+  for (const note of Object.values(SCENARIO_190_HISTORY.cityNotes)) {
+    assert.equal(Object.hasOwn(note, "ownerFactionId"), false);
+    assert.equal(Object.hasOwn(note, "factionId"), false);
+  }
+  for (const event of SCENARIO_190_HISTORY.events) {
+    assert.ok(event.sourceIds.length > 0);
+    for (const sourceId of event.sourceIds) {
+      assert.ok(SCENARIO_190_HISTORY.sources.some((source) => source.id === sourceId));
+    }
+  }
 });
