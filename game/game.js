@@ -71,11 +71,24 @@ function renderMap() {
       class: "map-node " + typeClass + (selectedNodeId === node.id ? " selected" : ""),
       tabindex: "0", role: "button", "aria-label": node.name
     });
-    group.append(svgElement("circle", { r: node.type === "city" ? 17 : 13, class: "node-ring" }));
+    group.append(svgElement("circle", { r: node.type === "city" ? 22 : 17, class: "node-ring" }));
     if (node.type === "city") {
-      group.append(svgElement("rect", { x: -7, y: -7, width: 14, height: 14, rx: 2, class: "node-dot" }));
+      const factionId = city?.ownerFactionId || "neutral";
+      const factionPalette = ["#a64f3e", "#526f83", "#8a7042", "#667a50", "#80618a", "#4c7774"];
+      let factionHash = 0;
+      for (let i = 0; i < factionId.length; i += 1) factionHash = (factionHash * 31 + factionId.charCodeAt(i)) >>> 0;
+      const bannerColor = city?.ownerFactionId ? factionPalette[factionHash % factionPalette.length] : "#8c8a7a";
+      group.append(svgElement("circle", { r: 15, class: "city-medallion" }));
+      group.append(svgElement("path", { d: "M-12 7 V-5 H-8 V-9 H-3 V-5 H2 V-9 H7 V-5 H12 V7 Z", class: "city-wall" }));
+      group.append(svgElement("path", { d: "M-3 7 V1 Q0 -4 3 1 V7 Z", class: "city-gate" }));
+      group.append(svgElement("path", { d: "M11 -14 V-29", class: "city-banner-pole" }));
+      group.append(svgElement("path", { d: "M12 -28 L27 -25 L22 -19 L12 -20 Z", fill: bannerColor, class: "city-banner" }));
+    } else if (node.type === "pass") {
+      group.append(svgElement("circle", { r: 11, class: "pass-medallion" }));
+      group.append(svgElement("path", { d: "M-9 7 L-5 -5 L0 1 L5 -9 L10 7 Z M-3 7 V3 Q0 -1 3 3 V7", class: "pass-symbol" }));
     } else {
-      group.append(svgElement("rect", { x: -6, y: -6, width: 12, height: 12, rx: node.type === "pass" ? 1 : 6, class: "node-dot" }));
+      group.append(svgElement("circle", { r: 10, class: "crossing-medallion" }));
+      group.append(svgElement("path", { d: "M-9 -2 Q-5 -6 0 -2 T9 -2 M-9 4 Q-5 0 0 4 T9 4", class: "crossing-symbol" }));
     }
     const labelOffset = node.id === "node_zhongmu" ? { x: -62, y: -12 } : node.id === "crossing_guandu" ? { x: 18, y: 24 } : { x: 18, y: -9 };
     const label = svgElement("text", labelOffset);
@@ -98,8 +111,10 @@ function renderMap() {
       class: "army-map-marker",
       "aria-label": "軍隊 " + army.id
     });
-    group.append(svgElement("path", { d: "M0 -9 L8 -4 L8 5 L0 10 L-8 5 L-8 -4 Z", class: army.factionId === state.playerFactionId ? "army-marker-player" : "army-marker-enemy" }));
-    const label = svgElement("text", { x: 12, y: 4 });
+    group.append(svgElement("path", { d: "M0 11 V-13", class: "army-banner-pole" }));
+    group.append(svgElement("path", { d: "M1 -12 L18 -9 L13 -2 L1 -4 Z", class: army.factionId === state.playerFactionId ? "army-marker-player" : "army-marker-enemy" }));
+    group.append(svgElement("circle", { cx: "0", cy: "12", r: "3", class: "army-marker-base" }));
+    const label = svgElement("text", { x: 20, y: 0 });
     label.textContent = number(Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0)) + "軍";
     group.append(label);
     svg.append(group);
