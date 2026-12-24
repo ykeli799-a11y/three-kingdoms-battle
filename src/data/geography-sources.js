@@ -130,7 +130,7 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     publisher: "高德地圖",
     sourceType: "modern_coordinate_reference",
     notes: "官渡橋村代表點，用作官渡渡口/戰場走廊的近似座標，不是古渡口的考古測量點。"
-  },,
+  },
   {
     sourceId: "yingchuan_commandery_dila",
     title: "中央研究院地名規範資料庫：潁川郡（東漢郡級行政中心）",
