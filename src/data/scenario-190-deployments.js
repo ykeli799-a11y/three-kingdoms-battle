@@ -56,7 +56,7 @@ export const SCENARIO_190_DEPLOYMENT_LOCATIONS = Object.freeze([
     id: "loc_ye",
     name: "鄴",
     kind: "county_seat",
-    coordinates: Object.freeze({ lat: 36.2849, lon: 114.3969 }),
+    coordinates: Object.freeze({ lat: 36.2752, lon: 114.3892 }),
     coordinateConfidence: "medium",
     coordinateNote: "以鄴城歷史地名代表點定位；用於標示韓馥留鄴，不代表營帳或城牆精確測量點。",
     sourceIds: Object.freeze(["ye_county_dila"])
@@ -128,7 +128,7 @@ export const SCENARIO_190_COALITION_DEPLOYMENTS = Object.freeze([
     administrativeBaseLocationId: "loc_ye",
     deploymentLocationId: "loc_ye",
     deploymentLabel: "留鄴",
-    role: "administrative_and_military_base",
+    role: "administrative_base",
     sourceIds: Object.freeze(["sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
   }),
   Object.freeze({
