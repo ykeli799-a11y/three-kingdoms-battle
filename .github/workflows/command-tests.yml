@@ -6,6 +6,8 @@ on:
       - "src/systems/command-system.js"
       - "src/systems/economy-system.js"
       - "src/systems/movement-system.js"
+      - "src/systems/military-system.js"
+      - "src/data/military-rules.js"
       - "tests/command-system.test.js"
       - ".github/workflows/command-tests.yml"
   push:
