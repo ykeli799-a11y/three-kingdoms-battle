@@ -149,13 +149,17 @@ function renderCityPanel(city, node) {
       '<div class="history-leader"><strong>' + htmlEscape(leader.name) + '</strong><span>' +
       htmlEscape(leader.office) + '</span><small>' + htmlEscape(leader.deployment) + '</small></div>'
     ).join("");
+    const sources = SCENARIO_190_HISTORY.sources.map((source) =>
+      '<div class="history-source"><a href="' + htmlEscape(source.url) +
+      '" target="_blank" rel="noopener noreferrer">' + htmlEscape(source.title) + '</a></div>'
+    ).join("");
     $("detail-content").innerHTML = cityStats +
       '<div class="section-title">本城史事</div><div class="notice"><strong>' +
       htmlEscape(cityHistory ? cityHistory.title : "史料待補") + '</strong><p>' +
       htmlEscape(cityHistory ? cityHistory.text : "目前沒有足夠資料確認此地在190年的政治與軍事歸屬。") +
       '</p></div><div class="section-title">初平元年大事紀</div>' + events +
       '<div class="section-title">關東討董聯軍・各部駐地</div><div class="notice">以下是史料記載的職銜與駐地，不等同於本地圖城池的勢力歸屬；地圖尚未涵蓋的地點只以文字標示。</div>' +
-      leaders + '<div class="section-title">地理考證</div><div class="notice">' +
+      leaders + '<div class="section-title">史料出處</div>' + sources + '<div class="section-title">地理考證</div><div class="notice">' +
       htmlEscape(node.coordinateBasis || "") + '</div><div class="order-item"><span>地理可信度</span><strong>' +
       htmlEscape(node.confidence) + '</strong></div><div class="order-item"><span>資料性質</span><strong>' +
       htmlEscape(node.evidenceType) + '</strong></div>';
