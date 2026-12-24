@@ -37,6 +37,42 @@ export const SCENARIO_190_DEPLOYMENT_SOURCES = Object.freeze([
     type: "historical_place_authority"
   }),
   Object.freeze({
+    id: "yingchuan_commandery_dila",
+    title: "中央研究院地名規範資料庫：潁川郡（東漢行政中心）",
+    url: "https://authority.dila.edu.tw/place/search.php?code=PL000000024924",
+    type: "historical_place_authority"
+  }),
+  Object.freeze({
+    id: "hou_hanshu_yingchuan",
+    title: "《後漢書·郡國志》：潁川郡縣名",
+    url: "https://zh.wikisource.org/zh-hant/後漢書/卷110",
+    type: "primary_text"
+  }),
+  Object.freeze({
+    id: "luyang_chgis",
+    title: "CHGIS：魯陽縣（東漢南陽郡）",
+    url: "https://tgaz.fudan.edu.cn/tgaz/placename/hvd_82971",
+    type: "historical_place_authority"
+  }),
+  Object.freeze({
+    id: "wan_city_chgis",
+    title: "CHGIS：宛縣（南陽郡治，西漢至新莽地名記錄）",
+    url: "https://tgaz.fudan.edu.cn/tgaz/placename/hvd_82610",
+    type: "historical_place_authority"
+  }),
+  Object.freeze({
+    id: "wan_city_hubei_culture",
+    title: "湖北省文化和旅遊廳：鄂謝七代故都南陽（宛城）",
+    url: "https://wlt.hubei.gov.cn/bmdt/ztzl/zshb/201912/t20191226_1799409.shtml",
+    type: "official_heritage_record"
+  }),
+  Object.freeze({
+    id: "wan_city_site_coordinate",
+    title: "宛城遺址（漢代南陽郡治）座標參照",
+    url: "https://zh.wikipedia.org/wiki/宛城遗址",
+    type: "coordinate_reference"
+  }),
+  Object.freeze({
     id: "nanpi_chgis",
     title: "CHGIS：南皮縣（東漢勃海郡治）",
     url: "https://tgaz.fudan.edu.cn/tgaz/placename/hvd_87076",
@@ -86,13 +122,33 @@ export const SCENARIO_190_DEPLOYMENT_LOCATIONS = Object.freeze([
     sourceIds: Object.freeze(["suanzao_county_dila", "sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
   }),
   Object.freeze({
+    id: "loc_yingchuan_yangzhai",
+    name: "潁川郡治・陽翟",
+    kind: "commandery_seat_reference",
+    coordinates: Object.freeze({ lat: 34.1617, lon: 113.4762 }),
+    coordinateDatum: "GRS67",
+    coordinateConfidence: "medium",
+    coordinateNote: "中研院地名規範資料庫標示此處為東漢（24–220）潁川郡級行政中心，位置在今河南禹州一帶；《後漢書·郡國志》列陽翟為潁川郡首縣。座標原始基準為GRS67，僅作郡治區域代表點。孔伷屯潁川是郡域級駐軍記載，並未因此推定其軍營位於陽翟。",
+    sourceIds: Object.freeze(["yingchuan_commandery_dila", "hou_hanshu_yingchuan"])
+  }),
+  Object.freeze({
+    id: "loc_nanyang_wan",
+    name: "南陽郡治・宛城",
+    kind: "historical_city_reference",
+    coordinates: Object.freeze({ lat: 33.01398, lon: 112.55283 }),
+    coordinateDatum: "WGS84",
+    coordinateConfidence: "low",
+    coordinateNote: "漢代宛城遺址位於今南陽市宛城區，為南陽郡治宛縣；湖北省文化和旅遊廳資料記載東漢27年起南陽為別都。座標採漢宛城遺址公開代表點，僅作低可信度遺址區域定位，不代表190年城牆邊界或精確城門位置。CHGIS所引宛縣座標記錄止於新莽前後，故不將該筆年代直接冒充190年座標證據。",
+    sourceIds: Object.freeze(["wan_city_chgis", "wan_city_hubei_culture", "wan_city_site_coordinate"])
+  }),
+  Object.freeze({
     id: "loc_luyang",
-    name: "魯陽",
+    name: "魯陽縣域・袁術屯駐參照",
     kind: "military_gathering_area",
-    coordinates: null,
-    coordinateConfidence: "unresolved",
-    coordinateNote: "史料明載袁術屯魯陽；本資料尚未取得足以支持地圖定位的東漢縣治座標，暫不繪製地圖點。",
-    sourceIds: Object.freeze(["sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
+    coordinates: Object.freeze({ lat: 33.73712, lon: 112.90194 }),
+    coordinateConfidence: "low",
+    coordinateNote: "CHGIS魯陽縣條目涵蓋東漢（23–264），並引《後漢書志》南陽郡領魯陽，定位於今河南魯山一帶。此點僅作魯陽縣域低可信度代表位置；歷代城址在附近有移動，不能視為東漢城牆精確座標，更不代表袁術軍營的實際位置。",
+    sourceIds: Object.freeze(["luyang_chgis", "sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
   }),
   Object.freeze({
     id: "loc_yingchuan",

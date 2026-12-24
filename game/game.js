@@ -20,7 +20,7 @@ const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
 const NODE_BY_ID = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, node]));
 const CITY_BY_NODE = new Map(WORLD_GEOGRAPHY_190.nodes.filter((node) => node.cityId).map((node) => [node.id, node.cityId]));
-const MAP_BOUNDS = { local: { minLon: 112.45, maxLon: 114.65, minLat: 33.88, maxLat: 34.92 }, overview: { minLon: 112.1, maxLon: 117.2, minLat: 33.5, maxLat: 38.7 } };
+const MAP_BOUNDS = { local: { minLon: 112.45, maxLon: 114.65, minLat: 33.88, maxLat: 34.92 }, overview: { minLon: 111.9, maxLon: 117.2, minLat: 32.6, maxLat: 38.7 } };
 const DEPLOYMENT_LOCATION_BY_ID = new Map(SCENARIO_190_DEPLOYMENT_LOCATIONS.map((location) => [location.id, location]));
 const STORAGE = window.localStorage;
 let state = null;
@@ -137,7 +137,7 @@ function renderMap() {
       label.textContent = location.name;
       group.append(label);
       const kind = svgElement("text", { x: 14, y: 10, class: "node-kind" });
-      kind.textContent = location.id === "loc_nanpi" ? "行政根據地" : location.id === "loc_suanzao" ? "聯軍會師區・低可信度" : "歷史駐地";
+      kind.textContent = location.id === "loc_nanpi" ? "行政根據地" : location.id === "loc_suanzao" ? "聯軍會師區・低可信度" : location.id === "loc_luyang" ? "魯陽縣域・低可信度" : location.id === "loc_yingchuan_yangzhai" ? "東漢郡治參照・非軍營" : location.id === "loc_nanyang_wan" ? "漢代郡治遺址參照" : "歷史駐地";
       group.append(kind);
       group.addEventListener("click", () => selectNode(location.id));
       group.addEventListener("keydown", (event) => {
@@ -404,7 +404,8 @@ function renderDeploymentLocation(location) {
   ).join("");
   const coordinates = location.coordinates
     ? '<div class="order-item"><span>緯度</span><strong>' + location.coordinates.lat.toFixed(4) +
-      '</strong></div><div class="order-item"><span>經度</span><strong>' + location.coordinates.lon.toFixed(4) + '</strong></div>'
+      '</strong></div><div class="order-item"><span>經度</span><strong>' + location.coordinates.lon.toFixed(4) + '</strong></div>' +
+      (location.coordinateDatum ? '<div class="order-item"><span>座標基準</span><strong>' + htmlEscape(location.coordinateDatum) + '</strong></div>' : '')
     : '<div class="notice warning">目前沒有足夠可靠的座標，暫不放置地圖標記。</div>';
   $("detail-content").innerHTML =
     '<div class="city-title">' + htmlEscape(location.name) + '</div>' +
