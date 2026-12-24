@@ -268,6 +268,11 @@ function makePersonnelState() {
   const cityEnemy = makeCity("city_enemy", {
     ownerFactionId: "faction_enemy",
     governorGeneralId: null,
+    generalIds: ["general_enemy"]
+  });
+  const cityEnemyB = makeCity("city_enemy_b", {
+    ownerFactionId: "faction_enemy",
+    governorGeneralId: null,
     generalIds: []
   });
   const general = (id, overrides = {}) => ({
@@ -277,10 +282,15 @@ function makePersonnelState() {
     location: { type: "city", id: "city_a" }, traits: [], ...overrides
   });
   return {
+    playerFactionId: "faction_a",
     cities: [cityA, cityB, cityEnemy, cityEnemyB],
     generals: [
       general("general_old", { officeId: "governor", status: "assigned" }),
-      general("general_new")
+      general("general_new"),
+      general("general_enemy", {
+        factionId: "faction_enemy",
+        location: { type: "city", id: "city_enemy" }
+      })
     ]
   };
 }
