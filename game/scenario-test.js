@@ -13,7 +13,8 @@ const CITY_TEST_VALUES = {
   city_luoyang: { population: 85000, publicOrder: 72, gold: 8000, food: 12000, agriculture: 58, commerce: 65, garrison: { infantry: 6000, cavalry: 1200 }, fortification: 65, ownerFactionId: "faction_player" },
   city_chenliu: { population: 76000, publicOrder: 68, gold: 5200, food: 8500, agriculture: 55, commerce: 48, garrison: { infantry: 3500, cavalry: 500 }, fortification: 45, ownerFactionId: null },
   city_xu: { population: 61000, publicOrder: 75, gold: 4300, food: 9200, agriculture: 63, commerce: 42, garrison: { infantry: 2800, cavalry: 300 }, fortification: 40, ownerFactionId: null },
-  city_zhongmu: { population: 49000, publicOrder: 70, gold: 3600, food: 7000, agriculture: 51, commerce: 39, garrison: { infantry: 1800, cavalry: 200 }, fortification: 35, ownerFactionId: null }
+  city_zhongmu: { population: 49000, publicOrder: 70, gold: 3600, food: 7000, agriculture: 51, commerce: 39, garrison: { infantry: 1800, cavalry: 200 }, fortification: 35, ownerFactionId: null },
+  city_ye: { population: 69000, publicOrder: 70, gold: 4800, food: 9000, agriculture: 61, commerce: 52, garrison: { infantry: 3000, cavalry: 500 }, fortification: 48, ownerFactionId: null }
 };
 
 export function createTestScenarioState() {
