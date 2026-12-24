@@ -4,7 +4,7 @@ import { calculateCityEconomy } from "./economy-system.js";
  * Plan one faction's deterministic quarterly governance orders.
  * The planner is pure: it never changes the supplied game state.
  */
-export function planFactionOrders(state, factionId, economyRules, developmentRules, aiRules) {
+export function planFactionOrders(state, factionId, economyRules, developmentRules, aiRules, militaryRules = null, movementRules = null, worldMap = null) {
   if (!state || !Array.isArray(state.cities) || !Array.isArray(state.factions)) {
     return { ok: false, error: "INVALID_AI_STATE", orders: [], decisions: [] };
   }
@@ -48,6 +48,82 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
           reason: "城池尚無太守，任命政治能力較高的在城武將",
           estimatedCost: { gold: 0, food: 0 }
         });
+      }
+    }
+
+    if (militaryRules?.schemaVersion === 1 && movementRules?.schemaVersion === 1 && worldMap &&
+        Array.isArray(city.generalIds) && Array.isArray(state.generals) && city.nodeId) {
+      const armyAlreadyAtCity = (state.armies || []).some((army) =>
+        army.factionId === factionId &&
+        army.currentNodeId === city.nodeId &&
+        !["destroyed", "disbanded"].includes(army.status)
+      );
+      if (!armyAlreadyAtCity) {
+        const appointedThisQuarter = candidates.find((candidate) =>
+          candidate.cityId === city.id && candidate.order.type === "APPOINT_GOVERNOR"
+        )?.order.generalId ?? null;
+        const availableOfficers = state.generals
+          .filter((general) =>
+            city.generalIds.includes(general.id) &&
+            general.id !== appointedThisQuarter &&
+            general.factionId === factionId &&
+            general.location?.type === "city" &&
+            general.location.id === city.id &&
+            general.status === "available" &&
+            Number.isSafeInteger(general.stats?.leadership)
+          )
+          .sort((left, right) =>
+            (right.stats.leadership - left.stats.leadership) ||
+            ((right.stats.war ?? 0) - (left.stats.war ?? 0)) ||
+            left.id.localeCompare(right.id)
+          );
+        const commander = availableOfficers[0];
+        if (commander) {
+          const officeBonus = commander.officeId
+            ? (militaryRules.officeTroopLimitBonus?.[commander.officeId] ?? 0)
+            : 0;
+          const commandLimit = commander.stats.leadership * militaryRules.troopsPerLeadershipPoint + officeBonus;
+          const infantry = city.garrison?.infantry ?? 0;
+          const cavalry = city.garrison?.cavalry ?? 0;
+          let troopCount = Math.min(
+            aiRules.armyMaxTroops,
+            commandLimit,
+            infantry + cavalry
+          );
+          const availableFood = Math.max(0, city.food - aiRules.armyFoodReserve);
+          const foodDays = Math.min(aiRules.armyFoodDays, movementRules.daysPerTurn);
+          const foodRate = movementRules.foodPer1000TroopsPerDay;
+          while (troopCount >= aiRules.armyMinimumTroops &&
+            Math.ceil(troopCount / 1000 * foodRate) * foodDays > availableFood) {
+            troopCount -= 100;
+          }
+          if (troopCount >= aiRules.armyMinimumTroops) {
+            const infantryCount = Math.min(infantry, troopCount);
+            const cavalryCount = Math.min(cavalry, troopCount - infantryCount);
+            const troopAllocation = {};
+            if (infantryCount > 0) troopAllocation.infantry = infantryCount;
+            if (cavalryCount > 0) troopAllocation.cavalry = cavalryCount;
+            const actualTroops = infantryCount + cavalryCount;
+            const foodToLoad = Math.ceil(actualTroops / 1000 * foodRate) * foodDays;
+            const deputies = availableOfficers.slice(1, 3).map((general) => general.id);
+            candidates.push({
+              priority: 85,
+              cityId: city.id,
+              order: {
+                type: "CREATE_ARMY",
+                armyId: "army_ai_" + factionId + "_" + city.id + "_" + (state.turn?.turnNumber ?? 1),
+                cityId: city.id,
+                commanderGeneralId: commander.id,
+                deputyGeneralIds: deputies,
+                troopAllocation,
+                foodToLoad
+              },
+              reason: "依現有駐軍、將領統率與糧食儲備編成出征軍",
+              estimatedCost: { gold: 0, food: foodToLoad },
+              troopCount: actualTroops
+            });
+          }
+        }
       }
     }
 
