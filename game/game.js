@@ -13,6 +13,7 @@ import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 import { SCENARIO_190_COALITION_DEPLOYMENTS, SCENARIO_190_DEPLOYMENT_LOCATIONS } from "../src/data/scenario-190-deployments.js";
 import { BATTLE_INTEGRATION_RULES_V1 } from "../src/data/battle-integration-rules.js";
 import { resolvePendingStrategicBattle } from "../src/systems/strategic-encounter-system.js";
+import { resolvePendingSiege } from "../src/systems/siege-system.js";
 
 const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
@@ -201,6 +202,15 @@ function renderCityPanel(city, node) {
         htmlEscape(army.status || "駐紮") + '｜士氣 ' + number(army.morale) + '</small><p>' + htmlEscape(troops) +
         '</p><small>軍糧 ' + number(army.food) + '｜位置 ' + htmlEscape(NODE_BY_ID.get(army.currentNodeId)?.name || army.currentNodeId) + '</small></div>';
     }).join("") || '<div class="notice">目前本城尚無出征軍隊。</div>';
+    const sieges = (state.pendingSieges ?? []).filter((siege) => siege.cityId === city.id);
+    const siegeRows = sieges.map((siege) => {
+      const besieger = (state.armies ?? []).find((army) => army.id === siege.attackerArmyId);
+      const canCommand = siege.attackerFactionId === state.playerFactionId;
+      return '<div class="battle-card siege-card"><strong>圍城進行中｜' + (canCommand ? "我方攻城" : "敵軍圍城") + '</strong>' +
+        '<p>' + htmlEscape(generalName(besieger?.commanderGeneralId)) + '之軍｜圍城進度 ' + number(siege.progress) + ' / 100</p>' +
+        '<small>已攻城 ' + number(siege.assaultCount) + ' 次；城防 ' + number(city.fortification) + '；守軍 ' + number(Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0)) + ' 人</small>' +
+        (canCommand ? '<div class="action-row"><button data-siege-action="assault" data-siege-id="' + htmlEscape(siege.id) + '">發動攻城</button><button data-siege-action="continue" data-siege-id="' + htmlEscape(siege.id) + '">持續圍困</button><button data-siege-action="withdraw" data-siege-id="' + htmlEscape(siege.id) + '">撤軍</button></div>' : '') + '</div>';
+    }).join("");
     const battles = (state.pendingBattles ?? []).filter((battle) => battle.locationNodeId === node.id);
     const battleRows = battles.map((battle) => {
       const attacker = (state.armies ?? []).find((army) => army.id === battle.attackerArmyId);
@@ -246,6 +256,7 @@ function renderCityPanel(city, node) {
       '<div class="order-item"><span>騎兵</span><strong>' + number(city.garrison && city.garrison.cavalry) + '</strong></div>' +
       createForm + (movementForm ? '<div class="section-title">行軍命令</div>' + movementForm : '') +
       '<div class="section-title">戰略軍隊</div>' + armyRows +
+      '<div class="section-title">攻城與圍困</div>' + (siegeRows || '<div class="notice">本城目前沒有圍城。</div>') +
       '<div class="section-title">戰場接觸</div>' + (battleRows || '<div class="notice">本節點目前沒有待處理的敵軍遭遇。</div>');
     $("create-army-button")?.addEventListener("click", () => queueArmyCreation(city.id));
     document.querySelectorAll("[data-queue-move]").forEach((button) => {
@@ -256,6 +267,9 @@ function renderCityPanel(city, node) {
     });
     document.querySelectorAll("[data-resolve-battle]").forEach((button) => {
       button.addEventListener("click", () => resolveBattle(button.dataset.resolveBattle));
+    });
+    document.querySelectorAll("[data-siege-action]").forEach((button) => {
+      button.addEventListener("click", () => resolveSiege(button.dataset.siegeId, button.dataset.siegeAction));
     });
     return;
   }
@@ -396,6 +410,17 @@ function resolveBattle(battleId) {
   render();
 }
 
+function resolveSiege(siegeId, action) {
+  const result = resolvePendingSiege(state, siegeId, action, BATTLE_INTEGRATION_RULES_V1);
+  if (!result.ok) { setMessage("攻城處理失敗：" + result.error); return; }
+  state = result.state;
+  render();
+  const captured = result.outcome === "captured" || result.outcome === "captured_by_starvation";
+  const message = action === "assault" ? "攻城戰結束。" : action === "continue" ? "圍困已推進一季。" : "軍隊已撤出圍城。";
+  setMessage(message + (captured ? "城池已陷落，勢力歸屬與守將狀態已更新。" :
+    result.outcome === "assault_repulsed" ? "攻方受挫，守軍仍守住城池。" :
+    result.outcome === "assault_success_defenders_hold" ? "攻方取得優勢，但守軍仍在，圍城繼續。" : ""));
+}
 function render() {
   if (!state) {
     setMessage("正在載入初平元年劇本與三國志11武將資料……");
