@@ -202,7 +202,7 @@ test("AI sends a capable stationed army toward the nearest viable hostile city b
     actorFactionId: "faction_ai", worldMap: WORLD_GEOGRAPHY_190,
     movementRules: MOVEMENT_RULES_V1
   });
-  assert.equal(execution.ok, true);
+  assert.equal(execution.ok, true, JSON.stringify(execution));
   assert.equal(execution.state.armies[0].status, "marching");
   assert.equal(execution.state.armies[0].destinationNodeId, "node_chenliu");
 });
