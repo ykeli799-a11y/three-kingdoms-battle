@@ -6,6 +6,7 @@ import { advanceArmiesForTurn } from "./movement-system.js";
 import { executeTurnOrders } from "./command-system.js";
 import { planFactionOrders } from "./faction-ai-system.js";
 import { FACTION_AI_RULES_V1 } from "../data/faction-ai-rules.js";
+import { detectStrategicEncounters } from "./strategic-encounter-system.js";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
@@ -206,6 +207,16 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
     armyReports = movementResult.reports;
   }
 
+  const encounterScan = detectStrategicEncounters(
+    projectedArmies,
+    worldMap,
+    preparedState.pendingBattles ?? state.pendingBattles ?? [],
+    state.turn.turnNumber
+  );
+  if (!encounterScan.ok) {
+    return { ok: false, error: "STRATEGIC_ENCOUNTER_SCAN_FAILED" };
+  }
+
   const warnings = [
     ...cityPreviews.flatMap((preview) =>
       preview.warnings.map((warning) => ({
@@ -238,6 +249,8 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
     commandResults: commandResult.results,
     aiCommandResults,
     aiFactionReports,
+    pendingBattles: encounterScan.pendingBattles,
+    newBattles: encounterScan.created,
     warnings
   };
 }
@@ -287,6 +300,8 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
     turn: nextTurn
   };
   if (Array.isArray(preview.preparedState.armies)) nextState.armies = preview.armies;
+  nextState.pendingBattles = preview.pendingBattles;
+  nextState.battleHistory = [...(preview.preparedState.battleHistory ?? state.battleHistory ?? [])];
 
   return {
     ok: true,
@@ -299,6 +314,8 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
       cities: reportCities,
       armyCount: preview.armies.length,
       armies: preview.armyReports,
+      newBattles: preview.newBattles,
+      pendingBattleCount: preview.pendingBattles.length,
       commandCount: preview.commandResults.length,
       commands: preview.commandResults,
       aiCommandCount: preview.aiCommandResults.length,
