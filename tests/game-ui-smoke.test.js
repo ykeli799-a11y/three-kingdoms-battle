@@ -14,6 +14,7 @@ import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 import { SCENARIO_190_DEPLOYMENT_LOCATIONS, SCENARIO_190_COALITION_DEPLOYMENTS } from "../src/data/scenario-190-deployments.js";
 import { loadSan11Generals, renderPersonnelView } from "../game/personnel.js";
 import { createScenario190State, SCENARIO_190_METADATA } from "../game/scenario-190.js";
+import { SCENARIO_190_ROSTER_ASSIGNMENTS } from "../src/data/scenario-190-rosters.js";
 import { normalizeGeneralRecords } from "../src/data/generals.js";
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
@@ -186,7 +187,8 @@ test("190 CE playable scenario assigns only historically supported local rulers 
   const database = [
     makeScenarioGeneral("general_san11_0494", "董卓"),
     makeScenarioGeneral("general_san11_0431", "張邈"),
-    makeScenarioGeneral("general_san11_0121", "韓馥")
+    makeScenarioGeneral("general_san11_0121", "韓馥"),
+    ...SCENARIO_190_ROSTER_ASSIGNMENTS.map((entry) => makeScenarioGeneral(entry.id, entry.sourceName))
   ];
   const state = createScenario190State(database, "faction_zhang_miao");
   assert.equal(SCENARIO_190_METADATA.year, 190);

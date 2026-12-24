@@ -405,7 +405,8 @@ function makeTurnPreview() {
         ? "徵募步兵 " + number(order.count) + " 人"
         : order.type === "DEVELOP_AGRICULTURE" ? "開發農業"
         : order.type === "DEVELOP_COMMERCE" ? "發展商業"
-        : order.type === "RESTORE_PUBLIC_ORDER" ? "恢復民心" : order.type;
+        : order.type === "RESTORE_PUBLIC_ORDER" ? "恢復民心"
+        : order.type === "APPOINT_GOVERNOR" ? "任命太守：" + generalName(order.generalId) : order.type;
       return '<div class="report-city">' + htmlEscape(city?.name || decision.cityId) + '：' + action +
         '<br><small>' + htmlEscape(decision.reason) + '</small></div>';
     }).join("");

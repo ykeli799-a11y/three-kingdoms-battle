@@ -24,6 +24,33 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
     const economy = calculateCityEconomy(city, economyRules);
     if (!economy.ok) return { ok: false, error: "INVALID_AI_CITY_ECONOMY", cityId: city.id, orders: [], decisions: economy.details };
 
+    if (!city.governorGeneralId && Array.isArray(city.generalIds) && Array.isArray(state.generals)) {
+      const governorCandidates = state.generals
+        .filter((general) =>
+          city.generalIds.includes(general.id) &&
+          general.factionId === factionId &&
+          general.location?.type === "city" &&
+          general.location.id === city.id &&
+          general.status === "available" &&
+          !general.isRuler
+        )
+        .sort((left, right) =>
+          (right.stats?.politics ?? 0) - (left.stats?.politics ?? 0) ||
+          (right.stats?.leadership ?? 0) - (left.stats?.leadership ?? 0) ||
+          left.id.localeCompare(right.id)
+        );
+      if (governorCandidates.length > 0) {
+        const governor = governorCandidates[0];
+        candidates.push({
+          priority: 90,
+          cityId: city.id,
+          order: { type: "APPOINT_GOVERNOR", cityId: city.id, generalId: governor.id },
+          reason: "城池尚無太守，任命政治能力較高的在城武將",
+          estimatedCost: { gold: 0, food: 0 }
+        });
+      }
+    }
+
     const garrison = Object.values(city.garrison || {}).reduce((sum, count) => sum + count, 0);
     const targetGarrison = Math.floor(city.population * aiRules.targetGarrisonPopulationRate);
     const recruitment = aiRules.maxRecruitmentPerCity;
