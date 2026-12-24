@@ -11,7 +11,7 @@ import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { createSaveEnvelope, importGameSave } from "../src/systems/save-system.js";
 import { createTestScenarioState, TEST_SCENARIO_METADATA } from "../game/scenario-test.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
-import { loadSan11Generals } from "../game/personnel.js";
+import { loadSan11Generals, renderPersonnelView } from "../game/personnel.js";
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
   const state = createTestScenarioState();
@@ -116,4 +116,54 @@ test("personnel browser loads normalized San11 records with stable ids and prese
   assert.equal(generals[0].stats.charisma, 53);
   assert.equal(generals[0].portraitId, "ic_g_yujin");
   assert.equal(generals[0].source.recordId, "7");
+});
+
+
+test("personnel view shows city roster and wires governor and transfer commands", () => {
+  const handlers = {};
+  const elements = {
+    "#general-search": { value: "", addEventListener(type, callback) { handlers["search:" + type] = callback; }, focus() {}, setSelectionRange() {} },
+    "#appoint-governor": { addEventListener(type, callback) { handlers["appoint:" + type] = callback; } },
+    "#move-general": { addEventListener(type, callback) { handlers["move:" + type] = callback; } },
+    "#general-destination": { value: "city_b" },
+    "#move-general-here": { addEventListener(type, callback) { handlers["move-here:" + type] = callback; } }
+  };
+  const root = {
+    innerHTML: "",
+    querySelector(selector) { return elements[selector] || null; },
+    querySelectorAll() { return []; }
+  };
+  const general = {
+    id: "general_san11_0007",
+    name: "于禁",
+    stats: { leadership: 84, war: 78, intelligence: 70, politics: 57, charisma: 53 },
+    source: { recordId: "7" },
+    portraitId: "ic_g_yujin",
+    biography: "原始列傳"
+  };
+  const city = {
+    id: "city_a", name: "雒陽", ownerFactionId: "faction_a",
+    governorGeneralId: null, generalIds: [general.id]
+  };
+  const gameState = {
+    cities: [city, { id: "city_b", name: "陳留", ownerFactionId: "faction_a", generalIds: [] }],
+    generals: [{
+      ...general, factionId: "faction_a", status: "available",
+      location: { type: "city", id: "city_a" }, officeId: null
+    }]
+  };
+  const appointed = [];
+  const moved = [];
+  renderPersonnelView(
+    root, [general], general.id, city, () => {},
+    gameState,
+    (...args) => appointed.push(args),
+    (...args) => moved.push(args)
+  );
+  assert.match(root.innerHTML, /本城在籍武將（1）/);
+  assert.match(root.innerHTML, /任命為本城太守/);
+  handlers["appoint:click"]();
+  assert.deepEqual(appointed, [["city_a", general.id]]);
+  handlers["move:click"]();
+  assert.deepEqual(moved, [[general.id, "city_a", "city_b"]]);
 });
