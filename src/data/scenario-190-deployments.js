@@ -31,6 +31,12 @@ export const SCENARIO_190_DEPLOYMENT_SOURCES = Object.freeze([
     type: "historical_place_authority"
   }),
   Object.freeze({
+    id: "suanzao_county_dila",
+    title: "中央研究院地名規範資料庫：酸棗",
+    url: "https://authority.dila.edu.tw/place/search.php?code=PL000000024321",
+    type: "historical_place_authority"
+  }),
+  Object.freeze({
     id: "nanpi_chgis",
     title: "CHGIS：南皮縣（東漢勃海郡治）",
     url: "https://tgaz.fudan.edu.cn/tgaz/placename/hvd_87076",
@@ -74,10 +80,10 @@ export const SCENARIO_190_DEPLOYMENT_LOCATIONS = Object.freeze([
     id: "loc_suanzao",
     name: "酸棗",
     kind: "military_gathering_area",
-    coordinates: null,
-    coordinateConfidence: "unresolved",
-    coordinateNote: "史料明載多部聯軍屯酸棗，但漢代酸棗故城的現代定位仍有方位與遷治爭議；暫不提供地圖座標。",
-    sourceIds: Object.freeze(["sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
+    coordinates: Object.freeze({ lat: 35.1501, lon: 114.1072 }),
+    coordinateConfidence: "low",
+    coordinateNote: "依中研院地名規範資料庫酸棗條目所列代表點定位；條目註記酸棗縣秦置、漢屬陳留郡，並指向今延津西南。該座標為歷史地名代表點（原資料採GRS67），僅作低可信度區域定位，不代表東漢城牆或190年聯軍營帳的精確位置。",
+    sourceIds: Object.freeze(["suanzao_county_dila", "sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
   }),
   Object.freeze({
     id: "loc_luyang",
