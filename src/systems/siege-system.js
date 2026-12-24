@@ -105,8 +105,12 @@ export function resolvePendingSiege(state, siegeId, action, rules = BATTLE_INTEG
     return { ok: true, state: { ...state, armies, pendingSieges: state.pendingSieges.filter((item) => item.id !== siege.id) }, outcome: "withdrawn" };
   }
   if (action === "continue") {
+    if (siege.lastContinuedTurn === (state.turn?.turnNumber ?? siege.startedTurn)) {
+      return { ok: false, error: "SIEGE_ALREADY_ADVANCED_THIS_TURN" };
+    }
     const foodCost = Math.max(1, Math.ceil(total(city.garrison) / 1000) * 120);
-    const hasFood = (city.food ?? 0) >= foodCost;
+    const availableFood = Math.max(0, city.food ?? 0);
+    const hasFood = availableFood >= foodCost;
     const nextGarrison = cloneTroops(city.garrison);
     let attrition = 0;
     if (!hasFood) {
@@ -116,8 +120,8 @@ export function resolvePendingSiege(state, siegeId, action, rules = BATTLE_INTEG
         attrition += lost;
       }
     }
-    const nextCity = { ...city, food: Math.max(0, (city.food ?? 0) - (hasFood ? foodCost : 0)), garrison: nextGarrison };
-    const nextSiege = { ...siege, progress: siege.progress + (hasFood ? 8 : 15), lastAction: "continue", lastAttrition: attrition };
+    const nextCity = { ...city, food: Math.max(0, availableFood - Math.min(availableFood, foodCost)), garrison: nextGarrison };
+    const nextSiege = { ...siege, progress: siege.progress + (hasFood ? 8 : 15), lastAction: "continue", lastAttrition: attrition, lastContinuedTurn: state.turn?.turnNumber ?? siege.startedTurn };
     let nextState = {
       ...state,
       cities: state.cities.map((item) => item.id === city.id ? nextCity : item),
