@@ -1,4 +1,5 @@
 import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
+import { SCENARIO_190_ROSTER_ASSIGNMENTS } from "../src/data/scenario-190-rosters.js";
 
 export const SCENARIO_190_METADATA = Object.freeze({
   id: "scenario_190_anti_dong_zhuo_local",
@@ -90,23 +91,29 @@ export function createScenario190State(generalDatabase, playerFactionId = "facti
 
   const generalById = new Map(generalDatabase.map((general) => [general.id, general]));
   const generals = [];
+  const rosterIdsByFaction = new Map(SCENARIO_190_FACTIONS.map((faction) => [faction.id, [faction.rulerGeneralId]]));
   const factions = SCENARIO_190_FACTIONS.map((faction) => {
     const sourceGeneral = generalById.get(faction.rulerGeneralId);
     if (!sourceGeneral) throw new Error("SCENARIO_GENERAL_NOT_FOUND:" + faction.rulerGeneralId);
     const officeId = faction.id === "faction_zhang_miao" ? "governor" : null;
-    generals.push(makeScenarioGeneral(
-      sourceGeneral,
-      faction.id,
-      faction.capitalCityId,
-      officeId,
-      true
-    ));
-    return {
-      ...faction,
-      sourceIds: [...faction.sourceIds],
-      generalIds: [faction.rulerGeneralId]
-    };
+    generals.push(makeScenarioGeneral(sourceGeneral, faction.id, faction.capitalCityId, officeId, true));
+    return { ...faction, sourceIds: [...faction.sourceIds], generalIds: rosterIdsByFaction.get(faction.id) };
   });
+
+  for (const assignment of SCENARIO_190_ROSTER_ASSIGNMENTS) {
+    const sourceGeneral = generalById.get(assignment.id);
+    if (!sourceGeneral) throw new Error("SCENARIO_GENERAL_NOT_FOUND:" + assignment.id);
+    if (!rosterIdsByFaction.has(assignment.factionId)) throw new Error("SCENARIO_ROSTER_FACTION_NOT_FOUND:" + assignment.factionId);
+    if (!CITY_BALANCE[assignment.cityId] || CITY_BALANCE[assignment.cityId].ownerFactionId !== assignment.factionId) {
+      throw new Error("SCENARIO_ROSTER_CITY_NOT_CONTROLLED:" + assignment.cityId);
+    }
+    generals.push({
+      ...makeScenarioGeneral(sourceGeneral, assignment.factionId, assignment.cityId, null, false),
+      historicalAffiliation: { evidence: assignment.evidence, confidence: assignment.confidence, sourceDataset: assignment.sourceDataset },
+      scenarioPlacement: assignment.placementType
+    });
+    rosterIdsByFaction.get(assignment.factionId).push(assignment.id);
+  }
 
   const cities = WORLD_GEOGRAPHY_190.nodes
     .filter((node) => node.type === "city" && node.cityId)
