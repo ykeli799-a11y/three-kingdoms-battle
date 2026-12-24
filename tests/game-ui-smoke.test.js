@@ -47,6 +47,6 @@ test("scenario round-trips through the versioned save envelope", () => {
 
 test("game stylesheet has balanced CSS blocks and functions", () => {
   const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
-  assert.equal((css.match(/\\{/g) || []).length, (css.match(/\\}/g) || []).length);
-  assert.equal((css.match(/\\(/g) || []).length, (css.match(/\\)/g) || []).length);
+  assert.equal((css.match(/\{/g) || []).length, (css.match(/\}/g) || []).length);
+  assert.equal((css.match(/\(/g) || []).length, (css.match(/\)/g) || []).length);
 });
