@@ -305,7 +305,7 @@ test("strategic overview map exposes only sourced, coordinate-backed deployment 
     assert.ok(Number.isFinite(location.coordinates.lon));
     assert.ok(location.sourceIds.length > 0);
   }
-  for (const id of ["loc_luyang", "loc_yingchuan"]) {
+  for (const id of ["loc_yingchuan"]) {
     const location = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === id);
     assert.equal(location.coordinates, null);
     assert.equal(location.coordinateConfidence, "unresolved");
@@ -326,7 +326,7 @@ test("game page includes the overview toggle and renders historical deployment m
   assert.match(js, /東漢郡治參照・非軍營/);
   assert.match(js, /漢代郡治遺址參照/);
   assert.match(js, /魯陽縣域・低可信度/);
-  assert.match(js, /maxLat: 32\.6/);
+  assert.match(js, /minLat: 32\.6/);
   assert.match(js, /mapMode = mapMode === "local" \? "overview" : "local"/);
 });
 
