@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
@@ -43,7 +44,6 @@ test("scenario round-trips through the versioned save envelope", () => {
   assert.equal(loaded.ok, true);
   assert.deepEqual(loaded.state, state);
 });
-import { readFileSync } from "node:fs";
 
 test("game stylesheet has balanced CSS blocks and functions", () => {
   const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
