@@ -146,13 +146,13 @@ test("one invalid city aborts the entire settlement without partial changes", ()
   assert.deepEqual(state, before);
 });
 
-test("rejects pending orders until a command resolver is available", () => {
+test("rejects unsupported pending orders instead of silently dropping them", () => {
   const state = makeState();
-  state.turn.pendingOrders = [{ type: "MOVE_ARMY", armyId: "army_1" }];
+  state.turn.pendingOrders = [{ type: "DECLARE_WAR" }];
   const result = settleTurn(state, ECONOMY_RULES_V1);
   assert.equal(result.ok, false);
-  assert.equal(result.error, "INVALID_TURN_STATE");
-  assert.ok(result.details.some((message) => message.includes("Pending orders")));
+  assert.equal(result.error, "INVALID_COMMANDS");
+  assert.equal(result.commandError, "UNSUPPORTED_COMMAND");
 });
 
 test("rejects invalid phases and seasons", () => {
@@ -231,3 +231,76 @@ test("rejects a non-array army collection", () => {
   assert.equal(result.ok, false);
   assert.equal(result.error, "INVALID_TURN_STATE");
 });
+
+test("command preview executes recruitment without mutating the source state", () => {
+  const state = makeState();
+  state.turn.pendingOrders = [{
+    type: "RECRUIT_TROOPS", cityId: "city_a", troopType: "infantry", count: 100
+  }];
+  const before = structuredClone(state);
+  const result = previewSettlement(state, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.commandResults.length, 1);
+  assert.equal(result.preparedState.cities[0].population, 99900);
+  assert.equal(result.preparedState.cities[0].garrison.infantry, 3100);
+  assert.equal(result.cities[0].calculation.garrisonCount, 3100);
+  assert.deepEqual(state, before);
+});
+
+test("confirmed turn commits recruitment before the same turn economy calculation", () => {
+  const state = makeState();
+  state.turn.pendingOrders = [{
+    type: "RECRUIT_TROOPS", cityId: "city_a", troopType: "infantry", count: 100
+  }];
+  const result = settleTurn(state, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.state.cities[0].population, 99900);
+  assert.equal(result.state.cities[0].garrison.infantry, 3100);
+  assert.equal(result.state.cities[0].gold, 1383);
+  assert.equal(result.state.cities[0].food, 1138);
+  assert.equal(result.state.turn.pendingOrders.length, 0);
+  assert.equal(result.report.commandCount, 1);
+  assert.deepEqual(state.turn.pendingOrders, [{
+    type: "RECRUIT_TROOPS", cityId: "city_a", troopType: "infantry", count: 100
+  }]);
+});
+
+test("move command starts marching and advances during the same quarterly settlement", () => {
+  const map = makeWorldMap();
+  const army = makeMarchingArmy(map);
+  army.status = "stationed";
+  army.currentNodeId = "city_a";
+  army.destinationNodeId = null;
+  army.routeNodeIds = [];
+  army.routeEdgeIds = [];
+  army.routeSegmentIndex = 0;
+  army.routeSegmentProgressKm = 0;
+  army.distanceTravelledKm = 0;
+  army.food = 100;
+  const state = makeState({ armies: [army] });
+  state.turn.pendingOrders = [{
+    type: "MOVE_ARMY", armyId: "army_1", destinationNodeId: "city_b"
+  }];
+  const result = settleTurn(state, ECONOMY_RULES_V1, map, MOVEMENT_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.state.armies[0].status, "arrived");
+  assert.equal(result.state.armies[0].currentNodeId, "city_b");
+  assert.equal(result.state.armies[0].food, 95);
+  assert.equal(result.report.commandCount, 1);
+  assert.equal(result.state.turn.pendingOrders.length, 0);
+});
+
+test("a failed queued command prevents all city, army and calendar settlement", () => {
+  const state = makeState();
+  state.turn.pendingOrders = [
+    { type: "RECRUIT_TROOPS", cityId: "city_a", troopType: "infantry", count: 100 },
+    { type: "UNSUPPORTED_TEST_COMMAND" }
+  ];
+  const before = structuredClone(state);
+  const result = settleTurn(state, ECONOMY_RULES_V1);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "INVALID_COMMANDS");
+  assert.equal(result.commandError, "UNSUPPORTED_COMMAND");
+  assert.deepEqual(state, before);
+});
+

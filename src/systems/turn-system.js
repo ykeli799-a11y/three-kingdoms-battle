@@ -3,6 +3,7 @@ import {
   settleCityEconomy
 } from "./economy-system.js";
 import { advanceArmiesForTurn } from "./movement-system.js";
+import { executeTurnOrders } from "./command-system.js";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
@@ -31,9 +32,6 @@ function validateTurnState(state) {
   }
   if (state.turn.pendingOrders !== undefined && !Array.isArray(state.turn.pendingOrders)) {
     errors.push("turn.pendingOrders must be an array when provided.");
-  }
-  if (Array.isArray(state.turn.pendingOrders) && state.turn.pendingOrders.length > 0) {
-    errors.push("Pending orders require a command resolver before this settlement can run.");
   }
   if (!Array.isArray(state.cities) || state.cities.length === 0) {
     errors.push("state.cities must be a non-empty array.");
@@ -68,8 +66,8 @@ export function getNextTurnDate(turn) {
 }
 
 /**
- * Preview city economy and army movement for the coming three-month turn.
- * This function never changes the supplied game state.
+ * Preview commands, city economy and army movement for the coming quarter.
+ * All projections are calculated on temporary data; the source state is untouched.
  */
 export function previewSettlement(state, economyRules, worldMap = null, movementRules = null) {
   const stateErrors = validateTurnState(state);
@@ -80,11 +78,28 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
   const nextDate = getNextTurnDate(state.turn);
   if (!nextDate.ok) return { ok: false, error: nextDate.error };
 
+  const commandResult = executeTurnOrders(
+    state,
+    state.turn.pendingOrders ?? [],
+    { economyRules, worldMap, movementRules }
+  );
+  if (!commandResult.ok) {
+    return {
+      ok: false,
+      error: "INVALID_COMMANDS",
+      commandError: commandResult.error,
+      failedCommandIndex: commandResult.failedCommandIndex,
+      failedCommand: commandResult.failedCommand,
+      details: commandResult.details ?? []
+    };
+  }
+  const preparedState = commandResult.state;
+
   const cityIds = new Set();
   const cityPreviews = [];
   const errors = [];
 
-  state.cities.forEach((city, index) => {
+  preparedState.cities.forEach((city, index) => {
     if (!isRecord(city) || typeof city.id !== "string" || city.id.trim().length === 0) {
       errors.push(`cities[${index}].id is required.`);
       return;
@@ -116,7 +131,7 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
     return { ok: false, error: "INVALID_CITY_DATA", details: errors };
   }
 
-  const armies = state.armies ?? [];
+  const armies = preparedState.armies ?? [];
   let projectedArmies = [];
   let armyReports = [];
   if (armies.length > 0) {
@@ -164,16 +179,17 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
       season: state.turn.season
     },
     to: nextDate,
+    preparedState,
     cities: cityPreviews,
     armies: projectedArmies,
     armyReports,
+    commandResults: commandResult.results,
     warnings
   };
 }
 
 /**
- * Atomically apply city economy, army movement and calendar advancement.
- * No input state is mutated; invalid data in any city or army aborts all changes.
+ * Atomically apply queued commands, city economy, army movement and calendar advancement.
  */
 export function settleTurn(state, economyRules, worldMap = null, movementRules = null) {
   const preview = previewSettlement(state, economyRules, worldMap, movementRules);
@@ -182,7 +198,7 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
   const settledCities = [];
   const reportCities = [];
 
-  for (const city of state.cities) {
+  for (const city of preview.preparedState.cities) {
     const result = settleCityEconomy(city, economyRules);
     if (!result.ok) {
       return {
@@ -212,11 +228,11 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
   };
 
   const nextState = {
-    ...state,
+    ...preview.preparedState,
     cities: settledCities,
     turn: nextTurn
   };
-  if (Array.isArray(state.armies)) nextState.armies = preview.armies;
+  if (Array.isArray(preview.preparedState.armies)) nextState.armies = preview.armies;
 
   return {
     ok: true,
@@ -229,6 +245,8 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
       cities: reportCities,
       armyCount: preview.armies.length,
       armies: preview.armyReports,
+      commandCount: preview.commandResults.length,
+      commands: preview.commandResults,
       warnings: preview.warnings
     }
   };
