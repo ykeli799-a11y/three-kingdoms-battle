@@ -1,0 +1,78 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { applyCityDevelopment, validateCityDevelopmentRules } from "../src/systems/city-development-system.js";
+import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js";
+import { executeTurnOrders } from "../src/systems/command-system.js";
+
+function makeCity(overrides = {}) {
+  return { id: "city_test", gold: 5000, agriculture: 40, commerce: 30, publicOrder: 70, fortification: 20, ...overrides };
+}
+
+test("development rules validate and all four city orders update their intended values", () => {
+  assert.equal(validateCityDevelopmentRules(CITY_DEVELOPMENT_RULES_V1).valid, true);
+  const cases = [
+    ["DEVELOP_AGRICULTURE", "agriculture", 45, 500],
+    ["DEVELOP_COMMERCE", "commerce", 35, 600],
+    ["RESTORE_PUBLIC_ORDER", "publicOrder", 80, 300],
+    ["UPGRADE_FORTIFICATION", "fortification", 25, 700]
+  ];
+  for (const [type, field, expected, cost] of cases) {
+    const result = applyCityDevelopment(makeCity(), { type, levels: 1 }, CITY_DEVELOPMENT_RULES_V1);
+    assert.equal(result.ok, true, type);
+    assert.equal(result.city[field], expected, type);
+    assert.equal(result.city.gold, 5000 - cost, type);
+    assert.equal(result.result.goldCost, cost, type);
+  }
+});
+
+test("development is atomic and does not mutate the source city", () => {
+  const city = makeCity();
+  const before = structuredClone(city);
+  const result = applyCityDevelopment(city, { type: "DEVELOP_AGRICULTURE", levels: 2 }, CITY_DEVELOPMENT_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.city.agriculture, 50);
+  assert.deepEqual(city, before);
+});
+
+test("rejects insufficient gold, cap overflow, invalid levels and unknown orders", () => {
+  assert.equal(
+    applyCityDevelopment(makeCity({ gold: 100 }), { type: "DEVELOP_COMMERCE", levels: 1 }, CITY_DEVELOPMENT_RULES_V1).error,
+    "INSUFFICIENT_GOLD"
+  );
+  assert.equal(
+    applyCityDevelopment(makeCity({ agriculture: 95 }), { type: "DEVELOP_AGRICULTURE", levels: 2 }, CITY_DEVELOPMENT_RULES_V1).error,
+    "DEVELOPMENT_CAP_REACHED"
+  );
+  assert.equal(
+    applyCityDevelopment(makeCity(), { type: "DEVELOP_AGRICULTURE", levels: 0 }, CITY_DEVELOPMENT_RULES_V1).error,
+    "INVALID_DEVELOPMENT_LEVELS"
+  );
+  assert.equal(
+    applyCityDevelopment(makeCity(), { type: "UNKNOWN", levels: 1 }, CITY_DEVELOPMENT_RULES_V1).error,
+    "UNSUPPORTED_DEVELOPMENT"
+  );
+});
+
+test("command executor applies development orders and rolls back the whole batch on failure", () => {
+  const state = { cities: [makeCity()] };
+  const context = { cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1 };
+  const result = executeTurnOrders(state, [
+    { type: "DEVELOP_AGRICULTURE", cityId: "city_test", levels: 1 },
+    { type: "RESTORE_PUBLIC_ORDER", cityId: "city_test", levels: 1 }
+  ], context);
+  assert.equal(result.ok, true);
+  assert.equal(result.state.cities[0].agriculture, 45);
+  assert.equal(result.state.cities[0].publicOrder, 80);
+  assert.equal(result.state.cities[0].gold, 4200);
+  assert.equal(state.cities[0].agriculture, 40);
+
+  const lowState = { cities: [makeCity({ gold: 2000 })] };
+  const failed = executeTurnOrders(lowState, [
+    { type: "DEVELOP_AGRICULTURE", cityId: "city_test", levels: 1 },
+    { type: "DEVELOP_COMMERCE", cityId: "city_test", levels: 3 }
+  ], context);
+  assert.equal(failed.ok, false);
+  assert.equal(failed.error, "INSUFFICIENT_GOLD");
+  assert.equal(lowState.cities[0].agriculture, 40);
+  assert.equal(lowState.cities[0].gold, 2000);
+});

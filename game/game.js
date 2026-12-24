@@ -2,6 +2,7 @@ import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
+import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js";
 import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { saveGame, loadGame, exportGameSave, importGameSave } from "../src/systems/save-system.js";
 import { validateWorldMap } from "../src/map/geography.js";
@@ -99,13 +100,20 @@ function renderCityPanel(city, node) {
     stat("人口", city.population) + stat("民心", city.publicOrder, " / 100") +
     stat("金錢", city.gold) + stat("糧食", city.food) +
     stat("農業", city.agriculture) + stat("商業", city.commerce) +
-    stat("駐軍", garrison, "人") + stat("步兵", city.garrison && city.garrison.infantry, "人") + '</div>';
+    stat("駐軍", garrison, "人") + stat("步兵", city.garrison && city.garrison.infantry, "人") + stat("城防", city.fortification, " / 100") + '</div>';
   if (currentView === "內政") {
     $("detail-content").innerHTML = cityStats +
       '<div class="section-title">內政指令</div>' +
-      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。季度結算會計算人口、駐軍耗糧與軍費。</div>' +
+      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。</div>' +
+      '<div class="section-title">城市建設</div>' +
+      '<div class="action-row"><button data-development="DEVELOP_AGRICULTURE" ' + (controlled ? "" : "disabled") + '>開發農業</button><button data-development="DEVELOP_COMMERCE" ' + (controlled ? "" : "disabled") + '>發展商業</button></div>' +
+      '<div class="action-row"><button data-development="RESTORE_PUBLIC_ORDER" ' + (controlled ? "" : "disabled") + '>恢復民心</button><button data-development="UPGRADE_FORTIFICATION" ' + (controlled ? "" : "disabled") + '>修築城防</button></div>' +
+      '<div class="section-title">軍事徵募</div>' +
       '<div class="field-row"><label for="recruit-count">徵募步兵數量</label><input id="recruit-count" type="number" min="100" max="2000" step="100" value="500"></div>' +
       '<div class="action-row"><button id="recruit-button" ' + (controlled ? "" : "disabled") + '>下達徵兵命令</button><button id="show-orders">查看待執行命令</button></div><div id="order-list"></div>';
+    document.querySelectorAll("[data-development]").forEach((button) => {
+      button.addEventListener("click", () => queueDevelopment(city.id, button.dataset.development));
+    });
     $("recruit-button").addEventListener("click", () => queueRecruitment(city.id));
     $("show-orders").addEventListener("click", showOrders);
     return;
@@ -166,15 +174,41 @@ function queueRecruitment(cityId) {
   setMessage("已下達徵兵命令：" + number(count) + "名步兵，將於季度結算時執行。");
   render();
 }
+function queueDevelopment(cityId, type) {
+  const labels = {
+    DEVELOP_AGRICULTURE: "開發農業",
+    DEVELOP_COMMERCE: "發展商業",
+    RESTORE_PUBLIC_ORDER: "恢復民心",
+    UPGRADE_FORTIFICATION: "修築城防"
+  };
+  if (!labels[type]) return;
+  state = {
+    ...state,
+    turn: {
+      ...state.turn,
+      pendingOrders: [...(state.turn.pendingOrders || []), { type, cityId, levels: 1 }]
+    }
+  };
+  setMessage("已下達命令：" + labels[type] + "。成本與效果將在季度預覽中顯示。");
+  render();
+}
 function showOrders() {
   const orders = state.turn.pendingOrders || [];
+  const labels = {
+    RECRUIT_TROOPS: "徵募步兵",
+    DEVELOP_AGRICULTURE: "開發農業",
+    DEVELOP_COMMERCE: "發展商業",
+    RESTORE_PUBLIC_ORDER: "恢復民心",
+    UPGRADE_FORTIFICATION: "修築城防"
+  };
   const html = orders.length ? orders.map((order) =>
-    '<div class="order-item"><span>' + (order.type === "RECRUIT_TROOPS" ? "徵募步兵" : order.type) + '</span><strong>' + number(order.count) + '人</strong></div>'
+    '<div class="order-item"><span>' + (labels[order.type] || order.type) + '</span><strong>' +
+    (order.type === "RECRUIT_TROOPS" ? number(order.count) + "人" : number(order.levels) + "級") + '</strong></div>'
   ).join("") : '<div class="notice">目前沒有待執行命令。</div>';
   $("detail-content").insertAdjacentHTML("beforeend", '<div class="section-title">待執行命令</div><div id="orders-live">' + html + '</div>');
 }
 function makeTurnPreview() {
-  const result = previewSettlement(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1);
+  const result = previewSettlement(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   if (!result.ok) { setMessage("季度預覽失敗：" + result.error + " " + (result.details || []).join(" ")); return; }
   pendingPreview = result;
   const rows = result.cities.map((entry) => {
@@ -184,9 +218,19 @@ function makeTurnPreview() {
       '<br>糧食：產出 ' + number(b.agricultureFoodProduction) + '－消耗 ' + number(b.foodConsumption) + '＝淨變化 ' + number(d.food) +
       '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
   }).join("");
-  const orders = result.commandResults.map((order) =>
-    '<div class="report-city">命令：徵兵 ' + number(order.troopsAdded) + ' 人，消耗金錢 ' + number(order.costs.gold) + '、糧食 ' + number(order.costs.food) + '。</div>'
-  ).join("");
+  const commandLabels = {
+    RECRUIT_TROOPS: "徵募步兵",
+    DEVELOP_AGRICULTURE: "開發農業",
+    DEVELOP_COMMERCE: "發展商業",
+    RESTORE_PUBLIC_ORDER: "恢復民心",
+    UPGRADE_FORTIFICATION: "修築城防"
+  };
+  const orders = result.commandResults.map((order) => {
+    if (order.type === "RECRUIT_TROOPS") {
+      return '<div class="report-city">命令：徵兵 ' + number(order.troopsAdded) + ' 人，消耗金錢 ' + number(order.costs.gold) + '、糧食 ' + number(order.costs.food) + '。</div>';
+    }
+    return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) + '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
+  }).join("");
   $("turn-report").innerHTML =
     '<div class="notice">結算預覽不會修改目前存檔。確認後才會套用命令、城池收支與季度推進。</div>' +
     '<p>本季：' + result.from.year + '年 ' + SEASON_NAMES[result.from.season] + ' → 下一季：' + result.to.year + '年 ' + SEASON_NAMES[result.to.season] + '</p>' +
@@ -195,7 +239,7 @@ function makeTurnPreview() {
 }
 function confirmTurn() {
   if (!pendingPreview) return;
-  const result = settleTurn(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1);
+  const result = settleTurn(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   if (!result.ok) { setMessage("結算失敗：" + result.error); return; }
   state = result.state;
   pendingPreview = null;
