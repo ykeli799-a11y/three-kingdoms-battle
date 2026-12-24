@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   normalizeGeneralRecords,
   normalizeLegacyBattleGenerals
@@ -139,4 +140,18 @@ test("rejects malformed ability keys and source metadata", () => {
   });
   assert.ok(errors.some((error) => error.includes("not a supported ability key")));
   assert.ok(errors.some((error) => error.includes("source.datasetId is required")));
+});
+
+const SAN11_SOURCE_RECORDS = JSON.parse(
+  readFileSync(new URL("../data/san11/general.json", import.meta.url), "utf8")
+);
+
+test("normalizes all 670 existing San11 source records with stable unique ids", () => {
+  const result = normalizeGeneralRecords(SAN11_SOURCE_RECORDS);
+  assert.equal(result.length, 670);
+  assert.equal(new Set(result.map((general) => general.id)).size, 670);
+  assert.equal(result[0].source.datasetId, "koei_san_data_san11");
+  assert.equal(result[0].source.recordId, "1");
+  assert.equal(result[0].portraitId, "ic_g_ahuilan");
+  assert.ok(result.every((general) => general.stats.leadership >= 0 && general.stats.leadership <= 100));
 });
