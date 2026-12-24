@@ -16,10 +16,12 @@ const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
 const NODE_BY_ID = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, node]));
 const CITY_BY_NODE = new Map(WORLD_GEOGRAPHY_190.nodes.filter((node) => node.cityId).map((node) => [node.id, node.cityId]));
-const MAP_BOUNDS = { minLon: 112.45, maxLon: 114.65, minLat: 33.88, maxLat: 34.92 };
+const MAP_BOUNDS = { local: { minLon: 112.45, maxLon: 114.65, minLat: 33.88, maxLat: 34.92 }, overview: { minLon: 112.1, maxLon: 117.2, minLat: 33.5, maxLat: 38.7 } };
+const DEPLOYMENT_LOCATION_BY_ID = new Map(SCENARIO_190_DEPLOYMENT_LOCATIONS.map((location) => [location.id, location]));
 const STORAGE = window.localStorage;
 let state = null;
 let selectedNodeId = "node_luoyang";
+let mapMode = "local";
 let currentView = "內政";
 let pendingPreview = null;
 let san11Generals = [];
@@ -33,8 +35,9 @@ function cityForNode(nodeId) {
   return state.cities.find((city) => city.id === cityId) || null;
 }
 function position(node) {
-  const x = 55 + ((node.coordinates.lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)) * 890;
-  const y = 55 + ((MAP_BOUNDS.maxLat - node.coordinates.lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * 390;
+  const bounds = MAP_BOUNDS[mapMode];
+  const x = 55 + ((node.coordinates.lon - bounds.minLon) / (bounds.maxLon - bounds.minLon)) * 890;
+  const y = 55 + ((bounds.maxLat - node.coordinates.lat) / (bounds.maxLat - bounds.minLat)) * 390;
   return { x, y };
 }
 function svgElement(tag, attrs) {
@@ -84,13 +87,39 @@ function renderMap() {
     });
     svg.append(group);
   });
+  if (mapMode === "overview") {
+    SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates).forEach((location) => {
+      const p = position({ coordinates: location.coordinates });
+      const group = svgElement("g", {
+        transform: "translate(" + p.x + " " + p.y + ")",
+        class: "map-node deployment-node " + (selectedNodeId === location.id ? "selected" : ""),
+        tabindex: "0", role: "button", "aria-label": location.name
+      });
+      group.append(svgElement("circle", { r: 14, class: "node-ring" }));
+      group.append(svgElement("path", { d: "M0 -9 L9 0 L0 9 L-9 0 Z", class: "deployment-dot" }));
+      const label = svgElement("text", { x: 14, y: -8 });
+      label.textContent = location.name;
+      group.append(label);
+      const kind = svgElement("text", { x: 14, y: 10, class: "node-kind" });
+      kind.textContent = location.id === "loc_nanpi" ? "行政根據地" : "歷史駐地";
+      group.append(kind);
+      group.addEventListener("click", () => selectNode(location.id));
+      group.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(location.id); }
+      });
+      svg.append(group);
+    });
+  }
+  $("map-mode-toggle").textContent = mapMode === "local" ? "天下概覽" : "中原細圖";
+  $("map-status").textContent = mapMode === "local" ? "中原細圖｜城池、關隘與道路" : "天下概覽｜顯示已考證座標的聯軍駐地";
 }
 function selectNode(nodeId) {
   selectedNodeId = nodeId;
   render();
   const node = NODE_BY_ID.get(nodeId);
-  $("map-status").textContent = node ? "目前選擇：" + node.name : "選擇地點";
-  setMessage("已選擇：" + (node ? node.name : nodeId));
+  const deployment = DEPLOYMENT_LOCATION_BY_ID.get(nodeId);
+  $("map-status").textContent = "目前選擇：" + (node?.name || deployment?.name || nodeId);
+  setMessage("已選擇：" + (node?.name || deployment?.name || nodeId));
 }
 function renderHeader() {
   $("turn-label").textContent = state.turn.year + "年　" + (SEASON_NAMES[state.turn.season] || state.turn.season);
@@ -217,6 +246,28 @@ function renderLandmark(node) {
     '<div class="section-title">相連道路</div>' +
     related.map((edge) => '<div class="order-item"><span>' + edge.routeKind + '</span><strong>' + edge.distanceKm + ' km</strong></div>').join("");
 }
+function renderDeploymentLocation(location) {
+  const leaders = SCENARIO_190_COALITION_DEPLOYMENTS.filter((leader) =>
+    leader.deploymentLocationId === location.id || leader.administrativeBaseLocationId === location.id
+  );
+  const people = leaders.map((leader) =>
+    '<div class="order-item"><span>' + htmlEscape(leader.generalName) + '</span><strong>' +
+    htmlEscape(leader.office || "聯軍將領") + '</strong></div>'
+  ).join("");
+  const coordinates = location.coordinates
+    ? '<div class="order-item"><span>緯度</span><strong>' + location.coordinates.lat.toFixed(4) +
+      '</strong></div><div class="order-item"><span>經度</span><strong>' + location.coordinates.lon.toFixed(4) + '</strong></div>'
+    : '<div class="notice warning">目前沒有足夠可靠的座標，暫不放置地圖標記。</div>';
+  $("detail-content").innerHTML =
+    '<div class="city-title">' + htmlEscape(location.name) + '</div>' +
+    '<div class="city-subtitle">初平元年・歷史地理參照</div>' +
+    '<div class="notice">' + htmlEscape(location.coordinateNote) + '</div>' +
+    '<div class="section-title">地理資料</div>' +
+    '<div class="order-item"><span>定位可信度</span><strong>' + htmlEscape(location.coordinateConfidence) + '</strong></div>' +
+    coordinates +
+    '<div class="section-title">相關諸侯</div>' + (people || '<div class="notice">目前沒有已確認的駐軍人物資料。</div>') +
+    '<div class="notice">地圖上的菱形標記代表歷史地名的參照位置，不代表軍隊營帳的精確座標，也不代表該城已成為可操作的勢力領地。</div>';
+}
 function render() {
   if (!state) {
     setMessage("正在載入初平元年劇本與三國志11武將資料……");
@@ -226,9 +277,12 @@ function render() {
   renderHeader();
   renderMap();
   const node = NODE_BY_ID.get(selectedNodeId);
+  const deployment = DEPLOYMENT_LOCATION_BY_ID.get(selectedNodeId);
   const city = cityForNode(selectedNodeId);
-  $("panel-view").textContent = city ? currentView : "地理資訊";
-  if (city) renderCityPanel(city, node); else renderLandmark(node);
+  $("panel-view").textContent = city ? currentView : deployment ? "歷史駐地" : "地理資訊";
+  if (city) renderCityPanel(city, node);
+  else if (deployment) renderDeploymentLocation(deployment);
+  else if (node) renderLandmark(node);
 }
 function queueRecruitment(cityId) {
   const count = Number($("recruit-count").value);
@@ -396,6 +450,11 @@ document.querySelectorAll(".nav-item").forEach((button) => button.addEventListen
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
   render();
 }));
+$("map-mode-toggle").addEventListener("click", () => {
+  mapMode = mapMode === "local" ? "overview" : "local";
+  if (mapMode === "local" && !NODE_BY_ID.has(selectedNodeId)) selectedNodeId = "node_luoyang";
+  render();
+});
 $("preview-turn").addEventListener("click", makeTurnPreview);
 $("confirm-turn").addEventListener("click", confirmTurn);
 $("cancel-turn").addEventListener("click", () => $("turn-dialog").close());
