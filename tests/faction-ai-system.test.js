@@ -95,7 +95,7 @@ test("AI appoints the most politically capable available officer as governor", (
   assert.equal(plan.orders[0].type, "APPOINT_GOVERNOR");
   assert.equal(plan.orders[0].generalId, "general_ai_high");
   const execution = executeTurnOrders(state, [plan.orders[0]], { actorFactionId: "faction_ai" });
-  assert.equal(execution.ok, true);
+  assert.equal(execution.ok, true, JSON.stringify(execution));
   assert.equal(execution.state.cities.find((item) => item.id === "city_ai").governorGeneralId, "general_ai_high");
   assert.equal(execution.state.generals.find((item) => item.id === "general_ai_high").officeId, "governor");
 });
