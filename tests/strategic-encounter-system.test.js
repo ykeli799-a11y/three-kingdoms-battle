@@ -58,3 +58,10 @@ test("resolves pending encounter, writes battle history, and preserves army troo
   }
   assert.equal(initial.armies[0].troops.infantry, 4000);
 });
+
+test("empty army lists remain valid during early-game settlements", () => {
+  const scan = detectStrategicEncounters([], null, [], 1);
+  assert.equal(scan.ok, true);
+  assert.deepEqual(scan.pendingBattles, []);
+  assert.deepEqual(scan.created, []);
+});
