@@ -356,12 +356,13 @@ test("game opens on a readable faction overview before city management", () => {
   const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
   assert.match(html, /data-view="天下"/);
   assert.match(html, /id="map-coverage"/);
-  assert.match(html, /顯示歷史駐地/);
+  assert.match(html, /切回中原局部/);
   assert.match(game, /let currentView = "天下"/);
+  assert.match(game, /let mapMode = "overview"/);
   assert.match(game, /function renderWorldOverview/);
   assert.match(game, /各方諸侯/);
   assert.match(game, /待處理野戰/);
-  assert.match(game, /非完整天下地圖/);
+  assert.match(game, /仍在擴充的東漢戰略區/);
   assert.match(game, /if \(currentView === "天下" && !deployment\) renderWorldOverview\(\)/);
   assert.match(game, /if \(CITY_BY_NODE\.has\(nodeId\) && currentView === "天下"\) currentView = "內政"/);
 });
