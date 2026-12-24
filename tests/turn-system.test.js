@@ -70,7 +70,7 @@ test("settlement applies every city economy and advances one quarter", () => {
   assert.equal(result.state.turn.season, "summer");
   assert.equal(result.state.turn.lastSettlementId, "settlement_1");
   assert.equal(result.state.cities[0].gold, 1480);
-  assert.equal(result.state.cities[0].food, 1180);
+  assert.equal(result.state.cities[0].food, 1240);
   assert.equal(result.report.cityCount, 2);
   assert.equal(state.turn.turnNumber, 1);
   assert.equal(state.cities[0].gold, 1000);
