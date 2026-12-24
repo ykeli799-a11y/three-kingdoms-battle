@@ -397,10 +397,24 @@ function makeTurnPreview() {
     }
     return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) + '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
   }).join("");
+  const aiRows = (result.aiFactionReports || []).map((report) => {
+    const decisions = report.decisions.map((decision) => {
+      const city = state.cities.find((item) => item.id === decision.cityId);
+      const order = decision.order;
+      const action = order.type === "RECRUIT_TROOPS"
+        ? "徵募步兵 " + number(order.count) + " 人"
+        : order.type === "DEVELOP_AGRICULTURE" ? "開發農業"
+        : order.type === "DEVELOP_COMMERCE" ? "發展商業"
+        : order.type === "RESTORE_PUBLIC_ORDER" ? "恢復民心" : order.type;
+      return '<div class="report-city">' + htmlEscape(city?.name || decision.cityId) + '：' + action +
+        '<br><small>' + htmlEscape(decision.reason) + '</small></div>';
+    }).join("");
+    return '<div class="section-title">電腦勢力｜' + htmlEscape(report.factionName) + '</div>' + decisions;
+  }).join("");
   $("turn-report").innerHTML =
-    '<div class="notice">結算預覽不會修改目前存檔。確認後才會套用命令、城池收支與季度推進。</div>' +
+    '<div class="notice">結算預覽不會修改目前存檔。確認後才會套用玩家命令、電腦勢力治理、城池收支與季度推進。</div>' +
     '<p>本季：' + result.from.year + '年 ' + SEASON_NAMES[result.from.season] + ' → 下一季：' + result.to.year + '年 ' + SEASON_NAMES[result.to.season] + '</p>' +
-    orders + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
+    orders + aiRows + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
   $("turn-dialog").showModal();
 }
 function confirmTurn() {
