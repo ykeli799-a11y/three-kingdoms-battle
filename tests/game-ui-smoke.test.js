@@ -253,3 +253,34 @@ test("personnel view never offers commands for an enemy city's officers", () => 
   assert.doesNotMatch(root.innerHTML, /id="appoint-governor"/);
   assert.doesNotMatch(root.innerHTML, /id="move-general-here"/);
 });
+
+
+test("key 190 CE leaders have Traditional Chinese display names and are searchable", () => {
+  const [zhangMiao] = normalizeGeneralRecords([{
+    id: 431, name: "张邈", command: 70, mforce: 54,
+    intelligence: 65, politics: 72, charm: 68, pic: "portrait_zhang_miao"
+  }]);
+  assert.equal(zhangMiao.name, "张邈");
+  assert.equal(zhangMiao.displayName, "張邈");
+  const elements = {
+    "#general-search": { value: "張邈", addEventListener() {}, focus() {}, setSelectionRange() {} }
+  };
+  const root = {
+    innerHTML: "",
+    querySelector(selector) { return elements[selector] || null; },
+    querySelectorAll() { return []; }
+  };
+  renderPersonnelView(root, [zhangMiao], zhangMiao.id, {
+    id: "city_chenliu", name: "陳留", ownerFactionId: "faction_zhang_miao",
+    generalIds: [zhangMiao.id], governorGeneralId: zhangMiao.id
+  }, () => {}, {
+    playerFactionId: "faction_zhang_miao",
+    cities: [],
+    generals: [{
+      ...zhangMiao, factionId: "faction_zhang_miao", status: "assigned",
+      officeId: "governor", location: { type: "city", id: "city_chenliu" }
+    }]
+  });
+  assert.match(root.innerHTML, /張邈/);
+  assert.match(root.innerHTML, /搜尋結果 1 名/);
+});
