@@ -13,7 +13,7 @@ test("playable geography has five city nodes, one pass, one crossing and a conne
   const cities = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city");
   const passes = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass");
   const crossings = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "river_crossing");
-  assert.equal(cities.length, 5);
+  assert.equal(cities.length, 7);
   assert.equal(passes.length, 1);
   assert.equal(crossings.length, 1);
 
@@ -104,3 +104,19 @@ test("Zhongmu and Guandu extend the route network without inventing a city at th
   assert.equal(guandu.confidence, "low");
 });
 
+
+test("Yangzhai and Wan expand the playable map into Yingchuan and Nanyang", () => {
+  const yangzhai = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_yangzhai");
+  const wan = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_wan");
+  assert.equal(yangzhai.cityId, "city_yangzhai");
+  assert.equal(yangzhai.name, "陽翟");
+  assert.equal(yangzhai.confidence, "low");
+  assert.ok(yangzhai.sourceRefs.some((source) => source.sourceId === "yingchuan_commandery_dila"));
+  assert.equal(wan.cityId, "city_wan");
+  assert.equal(wan.name, "宛");
+  assert.ok(wan.sourceRefs.some((source) => source.sourceId === "wan_city_archaeology_2024"));
+  const route = findRoute(WORLD_GEOGRAPHY_190, "node_chenliu", "node_wan");
+  assert.equal(route.ok, true);
+  assert.deepEqual(route.nodeIds, ["node_chenliu", "node_xu", "node_yangzhai", "node_wan"]);
+  assert.equal(route.distanceKm, 385);
+});
