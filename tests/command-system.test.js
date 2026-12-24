@@ -370,3 +370,28 @@ test("player cannot transfer officers between enemy cities", () => {
   assert.equal(result.ok, false);
   assert.equal(result.error, "CITY_NOT_CONTROLLED_BY_ACTOR");
 });
+
+test("player cannot form an army in an enemy city", () => {
+  const state = makeFormationState();
+  state.playerFactionId = "faction_player";
+  const result = executeTurnOrders(state, [{
+    type: "CREATE_ARMY", armyId: "enemy_city_army", cityId: "city_a",
+    commanderGeneralId: "general_main", deputyGeneralIds: [],
+    troopAllocation: { infantry: 1000 }, foodToLoad: 100
+  }], { worldMap: makeWorldMap(), militaryRules: MILITARY_RULES_V1 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "CITY_NOT_CONTROLLED_BY_ACTOR");
+});
+
+test("player cannot move an enemy army", () => {
+  const state = {
+    playerFactionId: "faction_player",
+    cities: [makeCity()],
+    armies: [makeArmy({ factionId: "faction_enemy" })]
+  };
+  const result = executeTurnOrders(state, [{
+    type: "MOVE_ARMY", armyId: "army_1", destinationNodeId: "city_b"
+  }], { worldMap: makeWorldMap(), movementRules: MOVEMENT_RULES_V1 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "ARMY_NOT_CONTROLLED_BY_ACTOR");
+});
