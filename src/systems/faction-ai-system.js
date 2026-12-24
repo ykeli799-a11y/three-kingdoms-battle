@@ -11,6 +11,9 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
   if (!factionId || !state.factions.some((faction) => faction.id === factionId)) {
     return { ok: false, error: "AI_FACTION_NOT_FOUND", orders: [], decisions: [] };
   }
+  if (factionId === state.playerFactionId) {
+    return { ok: true, factionId, orders: [], decisions: [], skipped: "PLAYER_CONTROLLED_FACTION" };
+  }
   if (aiRules?.schemaVersion !== 1 || developmentRules?.schemaVersion !== 1) {
     return { ok: false, error: "INVALID_AI_RULES", orders: [], decisions: [] };
   }
