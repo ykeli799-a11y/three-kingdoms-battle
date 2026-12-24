@@ -10,10 +10,12 @@ function nodeById(worldMap, id) {
  * Existing pending battle IDs are retained to avoid creating duplicate encounters.
  */
 export function detectStrategicEncounters(armies, worldMap, existingBattles = [], turnNumber = 1) {
-  if (!Array.isArray(armies) || !worldMap || !Array.isArray(worldMap.nodes)) {
+  if (!Array.isArray(armies)) return { ok: false, error: "INVALID_ENCOUNTER_SCAN_INPUT" };
+  const pending = [...(Array.isArray(existingBattles) ? existingBattles : [])];
+  if (armies.length === 0) return { ok: true, pendingBattles: pending, created: [] };
+  if (!worldMap || !Array.isArray(worldMap.nodes)) {
     return { ok: false, error: "INVALID_ENCOUNTER_SCAN_INPUT" };
   }
-  const pending = [...existingBattles];
   const existingPairs = new Set(pending.map((battle) =>
     [battle.attackerArmyId, battle.defenderArmyId].sort().join("|")
   ));
