@@ -1,0 +1,255 @@
+import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
+import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
+import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
+import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
+import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
+import { saveGame, loadGame, exportGameSave, importGameSave } from "../src/systems/save-system.js";
+import { validateWorldMap } from "../src/map/geography.js";
+import { createTestScenarioState, TEST_SCENARIO_METADATA } from "./scenario-test.js";
+
+const $ = (id) => document.getElementById(id);
+const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
+const NODE_BY_ID = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, node]));
+const CITY_BY_NODE = new Map(WORLD_GEOGRAPHY_190.nodes.filter((node) => node.cityId).map((node) => [node.id, node.cityId]));
+const MAP_BOUNDS = { minLon: 112.45, maxLon: 114.18, minLat: 33.88, maxLat: 34.92 };
+const STORAGE = window.localStorage;
+let state = createTestScenarioState();
+let selectedNodeId = "node_luoyang";
+let currentView = "內政";
+let pendingPreview = null;
+
+function number(value) { return new Intl.NumberFormat("zh-TW").format(value == null ? 0 : value); }
+function setMessage(message) { $("message-log").textContent = message; }
+function cityForNode(nodeId) {
+  const cityId = CITY_BY_NODE.get(nodeId);
+  return state.cities.find((city) => city.id === cityId) || null;
+}
+function position(node) {
+  const x = 55 + ((node.coordinates.lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)) * 890;
+  const y = 55 + ((MAP_BOUNDS.maxLat - node.coordinates.lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * 590;
+  return { x, y };
+}
+function svgElement(tag, attrs) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  Object.entries(attrs || {}).forEach(([key, value]) => el.setAttribute(key, String(value)));
+  return el;
+}
+function renderMap() {
+  const svg = $("world-map");
+  svg.replaceChildren();
+  const positions = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, position(node)]));
+  WORLD_GEOGRAPHY_190.edges.forEach((edge) => {
+    const a = positions.get(edge.from);
+    const b = positions.get(edge.to);
+    if (!a || !b) return;
+    svg.append(svgElement("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "map-road-under" }));
+    svg.append(svgElement("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "map-road" }));
+  });
+  WORLD_GEOGRAPHY_190.nodes.forEach((node) => {
+    const p = positions.get(node.id);
+    const city = node.cityId ? state.cities.find((item) => item.id === node.cityId) : null;
+    const typeClass = node.type === "city" ? (city && city.ownerFactionId ? "" : "city-neutral") : node.type === "pass" ? "pass" : "crossing";
+    const group = svgElement("g", {
+      transform: "translate(" + p.x + " " + p.y + ")",
+      class: "map-node " + typeClass + (selectedNodeId === node.id ? " selected" : ""),
+      tabindex: "0", role: "button", "aria-label": node.name
+    });
+    group.append(svgElement("circle", { r: node.type === "city" ? 17 : 13, class: "node-ring" }));
+    if (node.type === "city") {
+      group.append(svgElement("rect", { x: -7, y: -7, width: 14, height: 14, rx: 2, class: "node-dot" }));
+    } else {
+      group.append(svgElement("rect", { x: -6, y: -6, width: 12, height: 12, rx: node.type === "pass" ? 1 : 6, class: "node-dot" }));
+    }
+    const label = svgElement("text", { x: 18, y: -9 });
+    label.textContent = node.name;
+    group.append(label);
+    const kind = svgElement("text", { x: 18, y: 9, class: "node-kind" });
+    kind.textContent = node.type === "city" ? "城池" : node.type === "pass" ? "關隘" : "渡口";
+    group.append(kind);
+    group.addEventListener("click", () => selectNode(node.id));
+    group.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(node.id); }
+    });
+    svg.append(group);
+  });
+}
+function selectNode(nodeId) {
+  selectedNodeId = nodeId;
+  render();
+  const node = NODE_BY_ID.get(nodeId);
+  setMessage("已選擇：" + (node ? node.name : nodeId));
+}
+function renderHeader() {
+  $("turn-label").textContent = state.turn.year + "年　" + (SEASON_NAMES[state.turn.season] || state.turn.season);
+  $("scenario-name").textContent = TEST_SCENARIO_METADATA.name;
+}
+function stat(label, value, suffix) {
+  return '<div class="stat"><span>' + label + '</span><strong>' + number(value) + (suffix || "") + '</strong></div>';
+}
+function renderCityPanel(city, node) {
+  const controlled = city.ownerFactionId === TEST_SCENARIO_METADATA.playerFactionId;
+  const garrison = Object.values(city.garrison || {}).reduce((sum, count) => sum + count, 0);
+  const cityStats =
+    '<div class="city-title">' + city.name + '</div>' +
+    '<div class="city-subtitle">' + (node.historicalNotes || "中原地區城池") + '</div>' +
+    '<div class="owner-line">' + (controlled ? "玩家勢力・直轄城池" : "中立城池・尚未納入玩家勢力") + '</div>' +
+    '<div class="section-title">城池概況</div><div class="stat-grid">' +
+    stat("人口", city.population) + stat("民心", city.publicOrder, " / 100") +
+    stat("金錢", city.gold) + stat("糧食", city.food) +
+    stat("農業", city.agriculture) + stat("商業", city.commerce) +
+    stat("駐軍", garrison, "人") + stat("步兵", city.garrison && city.garrison.infantry, "人") + '</div>';
+  if (currentView === "內政") {
+    $("detail-content").innerHTML = cityStats +
+      '<div class="section-title">內政指令</div>' +
+      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。季度結算會計算人口、駐軍耗糧與軍費。</div>' +
+      '<div class="field-row"><label for="recruit-count">徵募步兵數量</label><input id="recruit-count" type="number" min="100" max="2000" step="100" value="500"></div>' +
+      '<div class="action-row"><button id="recruit-button" ' + (controlled ? "" : "disabled") + '>下達徵兵命令</button><button id="show-orders">查看待執行命令</button></div><div id="order-list"></div>';
+    $("recruit-button").addEventListener("click", () => queueRecruitment(city.id));
+    $("show-orders").addEventListener("click", showOrders);
+    return;
+  }
+  if (currentView === "人事") {
+    $("detail-content").innerHTML = cityStats +
+      '<div class="section-title">武將任用</div><div class="notice">武將資料正規化模組（T001）仍在協作工作線。此頁預留太守、武將名單、任命與登用操作；目前不提供虛構武將。</div>' +
+      '<div class="order-item"><span>在城武將</span><strong>' + (city.generalIds || []).length + ' 人</strong></div>';
+    return;
+  }
+  if (currentView === "軍事") {
+    $("detail-content").innerHTML = cityStats +
+      '<div class="section-title">軍事部署</div><div class="notice">現階段可檢視城池駐軍與徵兵。建立軍隊、配置主將與副將，需等待武將資料模組接入後開放。</div>' +
+      '<div class="order-item"><span>步兵</span><strong>' + number(city.garrison && city.garrison.infantry) + '</strong></div>' +
+      '<div class="order-item"><span>騎兵</span><strong>' + number(city.garrison && city.garrison.cavalry) + '</strong></div>';
+    return;
+  }
+  if (currentView === "情報") {
+    $("detail-content").innerHTML = cityStats +
+      '<div class="section-title">地理與史料</div><div class="notice">' + (node.coordinateBasis || "") + '</div>' +
+      '<div class="order-item"><span>地理可信度</span><strong>' + node.confidence + '</strong></div>' +
+      '<div class="order-item"><span>資料性質</span><strong>' + node.evidenceType + '</strong></div>';
+    return;
+  }
+  $("detail-content").innerHTML = cityStats +
+    '<div class="section-title">遊戲設定</div><div class="notice">本頁為獨立測試入口。所有城池資源與兵力皆為遊戲樣本，並非史實統計。</div>' +
+    '<button id="reset-game">重新開始測試劇本</button>';
+  $("reset-game").addEventListener("click", () => {
+    state = createTestScenarioState(); selectedNodeId = "node_luoyang"; currentView = "內政"; render(); setMessage("已重新開始測試劇本。");
+  });
+}
+function renderLandmark(node) {
+  const related = WORLD_GEOGRAPHY_190.edges.filter((edge) => edge.from === node.id || edge.to === node.id);
+  $("detail-content").innerHTML =
+    '<div class="city-title">' + node.name + '</div><div class="city-subtitle">' + (node.type === "pass" ? "戰略關隘" : "渡口／戰場走廊") + '</div>' +
+    '<div class="notice">' + (node.historicalNotes || "") + '</div><div class="section-title">地理資料</div>' +
+    '<div class="order-item"><span>可信度</span><strong>' + node.confidence + '</strong></div>' +
+    '<div class="order-item"><span>緯度</span><strong>' + node.coordinates.lat.toFixed(4) + '</strong></div>' +
+    '<div class="order-item"><span>經度</span><strong>' + node.coordinates.lon.toFixed(4) + '</strong></div>' +
+    '<div class="section-title">相連道路</div>' +
+    related.map((edge) => '<div class="order-item"><span>' + edge.routeKind + '</span><strong>' + edge.distanceKm + ' km</strong></div>').join("");
+}
+function render() {
+  renderHeader();
+  renderMap();
+  const node = NODE_BY_ID.get(selectedNodeId);
+  const city = cityForNode(selectedNodeId);
+  $("panel-view").textContent = city ? currentView : "地理資訊";
+  if (city) renderCityPanel(city, node); else renderLandmark(node);
+}
+function queueRecruitment(cityId) {
+  const count = Number($("recruit-count").value);
+  if (!Number.isSafeInteger(count) || count < 100 || count > 2000 || count % 100 !== 0) {
+    setMessage("徵兵數量須為100至2000之間的100倍數。"); return;
+  }
+  state = { ...state, turn: { ...state.turn, pendingOrders: [...(state.turn.pendingOrders || []), { type: "RECRUIT_TROOPS", cityId, troopType: "infantry", count }] } };
+  setMessage("已下達徵兵命令：" + number(count) + "名步兵，將於季度結算時執行。");
+  render();
+}
+function showOrders() {
+  const orders = state.turn.pendingOrders || [];
+  const html = orders.length ? orders.map((order) =>
+    '<div class="order-item"><span>' + (order.type === "RECRUIT_TROOPS" ? "徵募步兵" : order.type) + '</span><strong>' + number(order.count) + '人</strong></div>'
+  ).join("") : '<div class="notice">目前沒有待執行命令。</div>';
+  $("detail-content").insertAdjacentHTML("beforeend", '<div class="section-title">待執行命令</div><div id="orders-live">' + html + '</div>');
+}
+function makeTurnPreview() {
+  const result = previewSettlement(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1);
+  if (!result.ok) { setMessage("季度預覽失敗：" + result.error + " " + (result.details || []).join(" ")); return; }
+  pendingPreview = result;
+  const rows = result.cities.map((entry) => {
+    const city = state.cities.find((item) => item.id === entry.cityId);
+    const b = entry.calculation.breakdown, d = entry.calculation.delta;
+    return '<div class="report-city"><strong>' + (city ? city.name : entry.cityId) + '</strong><br>金錢：收入 ' + number(b.goldIncome) + '－支出 ' + number(b.goldExpense) + '＝淨變化 ' + number(d.gold) +
+      '<br>糧食：產出 ' + number(b.agricultureFoodProduction) + '－消耗 ' + number(b.foodConsumption) + '＝淨變化 ' + number(d.food) +
+      '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
+  }).join("");
+  const orders = result.commandResults.map((order) =>
+    '<div class="report-city">命令：徵兵 ' + number(order.troopsAdded) + ' 人，消耗金錢 ' + number(order.costs.gold) + '、糧食 ' + number(order.costs.food) + '。</div>'
+  ).join("");
+  $("turn-report").innerHTML =
+    '<div class="notice">結算預覽不會修改目前存檔。確認後才會套用命令、城池收支與季度推進。</div>' +
+    '<p>本季：' + result.from.year + '年 ' + SEASON_NAMES[result.from.season] + ' → 下一季：' + result.to.year + '年 ' + SEASON_NAMES[result.to.season] + '</p>' +
+    orders + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
+  $("turn-dialog").showModal();
+}
+function confirmTurn() {
+  if (!pendingPreview) return;
+  const result = settleTurn(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1);
+  if (!result.ok) { setMessage("結算失敗：" + result.error); return; }
+  state = result.state;
+  pendingPreview = null;
+  $("turn-dialog").close();
+  render();
+  setMessage("季度結算完成：" + state.turn.year + "年" + SEASON_NAMES[state.turn.season] + "。已處理 " + result.report.cityCount + " 座城池。");
+}
+function save() {
+  const result = saveGame(STORAGE, "manual", state, { gameVersion: "0.1.0" });
+  $("save-status").textContent = result.ok ? "已存檔 " + new Date(result.savedAt).toLocaleTimeString("zh-TW") : "存檔失敗：" + result.error;
+  setMessage(result.ok ? "本機存檔完成。" : "存檔失敗：" + result.error);
+}
+function load() {
+  const result = loadGame(STORAGE, "manual");
+  if (!result.ok) { setMessage("讀檔失敗：" + result.error); return; }
+  state = result.state; selectedNodeId = "node_luoyang"; currentView = "內政"; render(); setMessage("已載入本機存檔。");
+}
+function downloadJson(raw) {
+  const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = "three-kingdoms-" + state.turn.year + "-turn-" + state.turn.turnNumber + ".json";
+  document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+}
+function exportSave() {
+  const result = exportGameSave(state, { slotId: "manual", gameVersion: "0.1.0" });
+  if (!result.ok) { setMessage("匯出失敗：" + result.error); return; }
+  downloadJson(result.raw); setMessage("已匯出 JSON 存檔檔案。");
+}
+async function importSave(file) {
+  try {
+    const raw = await file.text();
+    const result = importGameSave(raw);
+    if (!result.ok) { setMessage("匯入失敗：" + result.error); return; }
+    state = result.state; selectedNodeId = "node_luoyang"; currentView = "內政"; render();
+    setMessage("匯入成功。請確認劇本與存檔版本後繼續遊玩。");
+  } catch { setMessage("無法讀取匯入檔案。"); }
+}
+
+document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
+  currentView = button.dataset.view;
+  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
+  render();
+}));
+$("preview-turn").addEventListener("click", makeTurnPreview);
+$("confirm-turn").addEventListener("click", confirmTurn);
+$("cancel-turn").addEventListener("click", () => $("turn-dialog").close());
+$("close-dialog").addEventListener("click", () => $("turn-dialog").close());
+$("save-game").addEventListener("click", save);
+$("load-game").addEventListener("click", load);
+$("export-game").addEventListener("click", exportSave);
+$("import-game").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", (event) => {
+  const file = event.target.files && event.target.files[0];
+  if (file) importSave(file);
+  event.target.value = "";
+});
+const mapCheck = validateWorldMap(WORLD_GEOGRAPHY_190);
+if (!mapCheck.valid) setMessage("地圖資料錯誤：" + mapCheck.errors.join(" "));
+render();
