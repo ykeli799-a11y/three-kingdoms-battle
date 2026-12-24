@@ -1,5 +1,6 @@
 import { calculateRecruitment } from "./economy-system.js";
 import { planArmyMovement } from "./movement-system.js";
+import { createArmy } from "./military-system.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -13,12 +14,24 @@ function cloneArmy(army) {
   return { ...army, ...(isRecord(army?.troops) ? { troops: { ...army.troops } } : {}) };
 }
 
+function cloneGeneral(general) {
+  return {
+    ...general,
+    ...(isRecord(general?.stats) ? { stats: { ...general.stats } } : {}),
+    ...(isRecord(general?.location) ? { location: { ...general.location } } : {}),
+    ...(Array.isArray(general?.traits) ? { traits: [...general.traits] } : {})
+  };
+}
+
 function validateState(state) {
   const errors = [];
   if (!isRecord(state)) return ["state must be an object."];
   if (!Array.isArray(state.cities)) errors.push("state.cities must be an array.");
   if (state.armies !== undefined && !Array.isArray(state.armies)) {
     errors.push("state.armies must be an array when provided.");
+  }
+  if (state.generals !== undefined && !Array.isArray(state.generals)) {
+    errors.push("state.generals must be an array when provided.");
   }
 
   if (Array.isArray(state.cities)) {
@@ -46,6 +59,19 @@ function validateState(state) {
       }
     }
   }
+
+  if (Array.isArray(state.generals)) {
+    const ids = new Set();
+    for (const [index, general] of state.generals.entries()) {
+      if (!isRecord(general) || typeof general.id !== "string" || general.id.trim().length === 0) {
+        errors.push(`generals[${index}].id is required.`);
+      } else if (ids.has(general.id)) {
+        errors.push(`Duplicate general id: ${general.id}.`);
+      } else {
+        ids.add(general.id);
+      }
+    }
+  }
   return errors;
 }
 
@@ -64,6 +90,8 @@ export function executeTurnOrders(state, commands, context = {}) {
 
   const cities = state.cities.map(cloneCity);
   const armies = (state.armies ?? []).map(cloneArmy);
+  let generals = (state.generals ?? []).map(cloneGeneral);
+  let hasCreatedArmy = false;
   const results = [];
 
   for (let index = 0; index < commands.length; index += 1) {
@@ -126,6 +154,73 @@ export function executeTurnOrders(state, commands, context = {}) {
       continue;
     }
 
+    if (command.type === "CREATE_ARMY") {
+      const cityIndex = cities.findIndex((city) => city.id === command.cityId);
+      if (cityIndex < 0) {
+        return {
+          ok: false,
+          error: "CITY_NOT_FOUND",
+          failedCommandIndex: index,
+          failedCommand: command
+        };
+      }
+      if (!Array.isArray(state.generals)) {
+        return {
+          ok: false,
+          error: "MISSING_GENERAL_DATA",
+          failedCommandIndex: index,
+          failedCommand: command
+        };
+      }
+      if (!context.worldMap || !context.militaryRules) {
+        return {
+          ok: false,
+          error: "MISSING_MILITARY_CONTEXT",
+          failedCommandIndex: index,
+          failedCommand: command
+        };
+      }
+
+      const formation = createArmy({
+        armyId: command.armyId,
+        city: cities[cityIndex],
+        generals,
+        commanderGeneralId: command.commanderGeneralId,
+        deputyGeneralIds: command.deputyGeneralIds ?? [],
+        troopAllocation: command.troopAllocation,
+        foodToLoad: command.foodToLoad,
+        worldMap: context.worldMap,
+        existingArmies: armies
+      }, context.militaryRules);
+
+      if (!formation.ok) {
+        return {
+          ok: false,
+          error: formation.error,
+          failedCommandIndex: index,
+          failedCommand: command,
+          details: formation.details ?? []
+        };
+      }
+
+      cities[cityIndex] = formation.city;
+      generals = formation.generals;
+      armies.push(formation.army);
+      hasCreatedArmy = true;
+      results.push({
+        commandIndex: index,
+        type: command.type,
+        armyId: formation.army.id,
+        cityId: command.cityId,
+        commanderGeneralId: formation.army.commanderGeneralId,
+        deputyGeneralIds: formation.army.deputyGeneralIds,
+        troopCount: formation.troopCount,
+        commandLimit: formation.commandLimit,
+        foodLoaded: formation.foodLoaded
+      });
+      continue;
+    }
+
     if (command.type === "MOVE_ARMY") {
       const armyIndex = armies.findIndex((army) => army.id === command.armyId);
       if (armyIndex < 0) {
@@ -182,7 +277,8 @@ export function executeTurnOrders(state, commands, context = {}) {
   }
 
   const nextState = { ...state, cities };
-  if (Array.isArray(state.armies)) nextState.armies = armies;
+  if (Array.isArray(state.armies) || hasCreatedArmy) nextState.armies = armies;
+  if (Array.isArray(state.generals) || hasCreatedArmy) nextState.generals = generals;
 
   return {
     ok: true,

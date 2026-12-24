@@ -7,6 +7,8 @@ on:
       - "src/systems/economy-system.js"
       - "src/systems/command-system.js"
       - "src/systems/movement-system.js"
+      - "src/systems/military-system.js"
+      - "src/data/military-rules.js"
       - "tests/turn-system.test.js"
       - ".github/workflows/turn-tests.yml"
   push:

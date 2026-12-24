@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { executeTurnOrders } from "../src/systems/command-system.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
+import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
 
 function makeCity(id = "city_a", overrides = {}) {
   return {
@@ -29,6 +30,35 @@ function makeWorldMap() {
       routeKind: "major_road", evidenceType: "gameplay_connection",
       confidence: "low", sourceRefs: sourceRefs()
     }]
+  };
+}
+
+
+function makeFormationCity() {
+  return makeCity("city_a", {
+    ownerFactionId: "faction_a",
+    governorGeneralId: null,
+    generalIds: ["general_main", "general_deputy"],
+    garrison: { infantry: 5000, cavalry: 1000 },
+    food: 5000
+  });
+}
+
+function makeGeneral(id, leadership = 80) {
+  return {
+    id, name: id, factionId: "faction_a",
+    stats: { leadership, war: 70, intelligence: 60, politics: 50, charisma: 50 },
+    officeId: null, loyalty: 90,
+    location: { type: "city", id: "city_a" },
+    status: "available", traits: []
+  };
+}
+
+function makeFormationState() {
+  return {
+    cities: [makeFormationCity()],
+    generals: [makeGeneral("general_main"), makeGeneral("general_deputy", 60)],
+    armies: []
   };
 }
 
@@ -138,3 +168,87 @@ test("command execution never mutates the source state", () => {
   }], { economyRules: ECONOMY_RULES_V1 });
   assert.deepEqual(state, before);
 });
+
+test("creates an army through the military formation service", () => {
+  const map = makeWorldMap();
+  const state = makeFormationState();
+  const result = executeTurnOrders(state, [{
+    type: "CREATE_ARMY",
+    armyId: "army_created",
+    cityId: "city_a",
+    commanderGeneralId: "general_main",
+    deputyGeneralIds: ["general_deputy"],
+    troopAllocation: { infantry: 3000 },
+    foodToLoad: 500
+  }], { worldMap: map, militaryRules: MILITARY_RULES_V1 });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.state.armies.length, 1);
+  assert.equal(result.state.armies[0].id, "army_created");
+  assert.equal(result.state.armies[0].commanderGeneralId, "general_main");
+  assert.deepEqual(result.state.armies[0].deputyGeneralIds, ["general_deputy"]);
+  assert.equal(result.state.cities[0].garrison.infantry, 2000);
+  assert.equal(result.state.cities[0].food, 4500);
+  assert.deepEqual(result.state.cities[0].generalIds, []);
+  assert.deepEqual(result.state.generals[0].location, { type: "army", id: "army_created" });
+  assert.equal(result.results[0].troopCount, 3000);
+  assert.equal(state.cities[0].garrison.infantry, 5000);
+  assert.equal(state.generals[0].location.type, "city");
+});
+
+test("creates and then moves the new army in the same command batch", () => {
+  const map = makeWorldMap();
+  const state = makeFormationState();
+  const result = executeTurnOrders(state, [
+    {
+      type: "CREATE_ARMY",
+      armyId: "army_created",
+      cityId: "city_a",
+      commanderGeneralId: "general_main",
+      deputyGeneralIds: ["general_deputy"],
+      troopAllocation: { infantry: 3000 },
+      foodToLoad: 500
+    },
+    { type: "MOVE_ARMY", armyId: "army_created", destinationNodeId: "city_b" }
+  ], { worldMap: map, militaryRules: MILITARY_RULES_V1, movementRules: MOVEMENT_RULES_V1 });
+  assert.equal(result.ok, true);
+  assert.equal(result.state.armies[0].status, "marching");
+  assert.deepEqual(result.state.armies[0].routeNodeIds, ["city_a", "city_b"]);
+  assert.equal(result.executedCount, 2);
+});
+
+test("army creation failure rolls back city, general and army state", () => {
+  const map = makeWorldMap();
+  const state = makeFormationState();
+  const before = structuredClone(state);
+  const result = executeTurnOrders(state, [{
+    type: "CREATE_ARMY",
+    armyId: "army_created",
+    cityId: "city_a",
+    commanderGeneralId: "general_main",
+    deputyGeneralIds: ["general_deputy"],
+    troopAllocation: { infantry: 9000 },
+    foodToLoad: 500
+  }], { worldMap: map, militaryRules: MILITARY_RULES_V1 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "INVALID_ARMY_FORMATION");
+  assert.equal("state" in result, false);
+  assert.deepEqual(state, before);
+});
+
+test("army creation requires general and military context", () => {
+  const state = makeFormationState();
+  const command = [{
+    type: "CREATE_ARMY", armyId: "army_created", cityId: "city_a",
+    commanderGeneralId: "general_main", deputyGeneralIds: [],
+    troopAllocation: { infantry: 1000 }, foodToLoad: 100
+  }];
+  const missingGenerals = executeTurnOrders({ cities: state.cities }, command, {
+    worldMap: makeWorldMap(), militaryRules: MILITARY_RULES_V1
+  });
+  assert.equal(missingGenerals.error, "MISSING_GENERAL_DATA");
+
+  const missingContext = executeTurnOrders(state, command, {});
+  assert.equal(missingContext.error, "MISSING_MILITARY_CONTEXT");
+});
+
