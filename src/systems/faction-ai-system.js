@@ -1,4 +1,5 @@
 import { calculateCityEconomy } from "./economy-system.js";
+import { findRoute } from "../map/geography.js";
 
 /**
  * Plan one faction's deterministic quarterly governance orders.
@@ -19,6 +20,51 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
   }
 
   const candidates = [];
+  if (movementRules?.schemaVersion === 1 && worldMap && Array.isArray(state.armies)) {
+    const hostileCities = state.cities.filter((city) => city.ownerFactionId && city.ownerFactionId !== factionId);
+    const busyArmyIds = new Set([
+      ...(state.pendingBattles ?? []).flatMap((battle) => [battle.attackerArmyId, battle.defenderArmyId]),
+      ...(state.pendingSieges ?? []).filter((siege) => siege.status === "active").map((siege) => siege.attackerArmyId)
+    ]);
+    for (const army of state.armies) {
+      if (army.factionId !== factionId || busyArmyIds.has(army.id) ||
+          !["stationed", "arrived", "retreating"].includes(army.status)) continue;
+      const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      if (troopCount <= 0) continue;
+      const commander = state.generals?.find((general) => general.id === army.commanderGeneralId);
+      const leadership = commander?.stats?.leadership ?? 50;
+      const war = commander?.stats?.war ?? 50;
+      const moraleFactor = 0.5 + (army.morale ?? 50) / 200;
+      const armyPower = troopCount * (1 + leadership / 200 + war / 400) * moraleFactor;
+      const targets = [];
+      for (const city of hostileCities) {
+        const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
+        if (!nodeId || nodeId === army.currentNodeId ||
+            (state.pendingSieges ?? []).some((siege) => siege.status === "active" && siege.cityId === city.id)) continue;
+        const route = findRoute(worldMap, army.currentNodeId, nodeId);
+        if (!route.ok) continue;
+        const defenderCount = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
+        const defensePower = defenderCount * (1 + (city.fortification ?? 0) / 150) *
+          (0.8 + (city.publicOrder ?? 60) / 500);
+        if (defenderCount > 0 && armyPower < defensePower * 0.85) continue;
+        const isCapital = state.factions.find((faction) => faction.id === city.ownerFactionId)?.capitalCityId === city.id;
+        const score = route.distanceKm + defensePower * 0.02 - (isCapital ? 80 : 0);
+        targets.push({ city, nodeId, score, distanceKm: route.distanceKm, defensePower });
+      }
+      targets.sort((left, right) => left.score - right.score || left.city.id.localeCompare(right.city.id));
+      const target = targets[0];
+      if (target) {
+        candidates.push({
+          priority: 96,
+          cityId: army.originCityId ?? army.id,
+          order: { type: "MOVE_ARMY", armyId: army.id, destinationNodeId: target.nodeId },
+          reason: "依道路距離、敵城守軍與城防評估可攻目標，向 " + target.city.name + " 推進",
+          estimatedCost: { gold: 0, food: 0 },
+          targetCityId: target.city.id
+        });
+      }
+    }
+  }
   for (const city of state.cities) {
     if (city.ownerFactionId !== factionId) continue;
     const economy = calculateCityEconomy(city, economyRules);
