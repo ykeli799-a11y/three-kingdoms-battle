@@ -4,6 +4,7 @@ import {
 } from "./economy-system.js";
 import { advanceArmiesForTurn } from "./movement-system.js";
 import { executeTurnOrders } from "./command-system.js";
+import { planFactionOrders } from "./faction-ai-system.js";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
@@ -93,7 +94,54 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
       details: commandResult.details ?? []
     };
   }
-  const preparedState = commandResult.state;
+  let preparedState = commandResult.state;
+  const aiFactionReports = [];
+  const aiCommandResults = [];
+  const factions = Array.isArray(preparedState.factions) ? preparedState.factions : [];
+  for (const faction of factions) {
+    if (!faction?.id || faction.id === preparedState.playerFactionId) continue;
+    const plan = planFactionOrders(
+      preparedState,
+      faction.id,
+      economyRules,
+      cityDevelopmentRules,
+      FACTION_AI_RULES_V1
+    );
+    if (!plan.ok) {
+      return {
+        ok: false,
+        error: "FACTION_AI_PLANNING_FAILED",
+        factionId: faction.id,
+        details: plan.decisions ?? [plan.error]
+      };
+    }
+    if (plan.orders.length === 0) continue;
+    const aiResult = executeTurnOrders(preparedState, plan.orders, {
+      economyRules,
+      worldMap,
+      movementRules,
+      militaryRules,
+      cityDevelopmentRules,
+      actorFactionId: faction.id
+    });
+    if (!aiResult.ok) {
+      return {
+        ok: false,
+        error: "FACTION_AI_EXECUTION_FAILED",
+        factionId: faction.id,
+        commandError: aiResult.error,
+        details: aiResult.details ?? []
+      };
+    }
+    preparedState = aiResult.state;
+    aiCommandResults.push(...aiResult.results.map((result) => ({ ...result, factionId: faction.id })));
+    aiFactionReports.push({
+      factionId: faction.id,
+      factionName: faction.name || faction.id,
+      decisions: plan.decisions,
+      results: aiResult.results
+    });
+  }
 
   const cityIds = new Set();
   const cityPreviews = [];
@@ -184,6 +232,8 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
     armies: projectedArmies,
     armyReports,
     commandResults: commandResult.results,
+    aiCommandResults,
+    aiFactionReports,
     warnings
   };
 }
@@ -247,6 +297,8 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
       armies: preview.armyReports,
       commandCount: preview.commandResults.length,
       commands: preview.commandResults,
+      aiCommandCount: preview.aiCommandResults.length,
+      aiFactions: preview.aiFactionReports,
       warnings: preview.warnings
     }
   };
