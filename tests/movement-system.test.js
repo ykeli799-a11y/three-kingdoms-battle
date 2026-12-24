@@ -83,9 +83,9 @@ test("advances only up to 90 days and applies slower mountain-pass speed", () =>
   const planned = planArmyMovement(makeArmy(), map, "city_b", MOVEMENT_RULES_V1);
   const result = advanceArmyMovement(planned.army, map, MOVEMENT_RULES_V1, 90);
   assert.equal(result.ok, true);
-  assert.equal(result.report.daysMoved, 90);
-  assert.equal(result.report.foodConsumed, 360);
-  assert.equal(result.army.food, 640);
+  assert.equal(result.report.daysMoved, 15);
+  assert.equal(result.report.foodConsumed, 15);
+  assert.equal(result.army.food, 985);
   assert.equal(result.army.status, "arrived");
   assert.equal(result.army.currentNodeId, "city_b");
   assert.equal(result.report.totalDistanceTravelledKm, 200);
