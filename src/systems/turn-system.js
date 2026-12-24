@@ -5,6 +5,7 @@ import {
 import { advanceArmiesForTurn } from "./movement-system.js";
 import { executeTurnOrders } from "./command-system.js";
 import { planFactionOrders } from "./faction-ai-system.js";
+import { FACTION_AI_RULES_V1 } from "../data/faction-ai-rules.js";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
