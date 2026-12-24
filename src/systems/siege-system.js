@@ -1,5 +1,6 @@
 import { createBattleEncounter, resolveBattleEncounter, applyBattleResultToArmies } from "./battle-integration-system.js";
 import { BATTLE_INTEGRATION_RULES_V1 } from "../data/battle-integration-rules.js";
+import { CITY_SIEGE_RULES_V1 } from "../data/city-siege-rules.js";
 
 const total = (troops) => Object.values(troops ?? {}).reduce((sum, count) => sum + count, 0);
 const cloneTroops = (troops) => Object.fromEntries(Object.entries(troops ?? {}).map(([kind, count]) => [kind, count]));
@@ -108,20 +109,20 @@ export function resolvePendingSiege(state, siegeId, action, rules = BATTLE_INTEG
     if (siege.lastContinuedTurn === (state.turn?.turnNumber ?? siege.startedTurn)) {
       return { ok: false, error: "SIEGE_ALREADY_ADVANCED_THIS_TURN" };
     }
-    const foodCost = Math.max(1, Math.ceil(total(city.garrison) / 1000) * 120);
+    const foodCost = Math.max(1, Math.ceil(total(city.garrison) / 1000) * CITY_SIEGE_RULES_V1.quarterlyFoodPerThousandGarrison);
     const availableFood = Math.max(0, city.food ?? 0);
     const hasFood = availableFood >= foodCost;
     const nextGarrison = cloneTroops(city.garrison);
     let attrition = 0;
     if (!hasFood) {
       for (const [kind, count] of Object.entries(nextGarrison)) {
-        const lost = Math.min(count, Math.ceil(count * 0.08));
+        const lost = Math.min(count, Math.ceil(count * CITY_SIEGE_RULES_V1.starvationLossRate));
         nextGarrison[kind] -= lost;
         attrition += lost;
       }
     }
     const nextCity = { ...city, food: Math.max(0, availableFood - Math.min(availableFood, foodCost)), garrison: nextGarrison };
-    const nextSiege = { ...siege, progress: siege.progress + (hasFood ? 8 : 15), lastAction: "continue", lastAttrition: attrition, lastContinuedTurn: state.turn?.turnNumber ?? siege.startedTurn };
+    const nextSiege = { ...siege, progress: siege.progress + (hasFood ? CITY_SIEGE_RULES_V1.suppliedProgressGain : CITY_SIEGE_RULES_V1.starvationProgressGain), lastAction: "continue", lastAttrition: attrition, lastContinuedTurn: state.turn?.turnNumber ?? siege.startedTurn };
     let nextState = {
       ...state,
       cities: state.cities.map((item) => item.id === city.id ? nextCity : item),
@@ -170,10 +171,10 @@ export function resolvePendingSiege(state, siegeId, action, rules = BATTLE_INTEG
   const defenderAfter = applied.armies.find((army) => army.id === defender.id);
   const nextCity = {
     ...city, garrison: cloneTroops(defenderAfter.troops),
-    fortification: Math.max(0, (city.fortification ?? 0) - 12),
-    food: Math.max(0, (city.food ?? 0) - Math.max(100, Math.ceil(total(defenderTroops) / 1000) * 80))
+    fortification: Math.max(0, (city.fortification ?? 0) - CITY_SIEGE_RULES_V1.assaultFortificationDamage),
+    food: Math.max(0, (city.food ?? 0) - Math.max(100, Math.ceil(total(defenderTroops) / 1000) * CITY_SIEGE_RULES_V1.assaultFoodCostPerThousandGarrison))
   };
-  const nextSiege = { ...siege, assaultCount: siege.assaultCount + 1, progress: Math.min(100, siege.progress + 20), lastAction: "assault" };
+  const nextSiege = { ...siege, assaultCount: siege.assaultCount + 1, progress: Math.min(100, siege.progress + CITY_SIEGE_RULES_V1.assaultProgressGain), lastAction: "assault" };
   let nextState = {
     ...state,
     cities: state.cities.map((item) => item.id === city.id ? nextCity : item),
