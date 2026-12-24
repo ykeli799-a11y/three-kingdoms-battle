@@ -7,7 +7,7 @@ import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js
 import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { saveGame, loadGame, exportGameSave, importGameSave } from "../src/systems/save-system.js";
 import { validateWorldMap } from "../src/map/geography.js";
-import { createTestScenarioState, TEST_SCENARIO_METADATA } from "./scenario-test.js";
+import { createScenario190State, SCENARIO_190_METADATA } from "./scenario-190.js";
 import { loadSan11Generals, renderPersonnelView } from "./personnel.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 
@@ -17,7 +17,7 @@ const NODE_BY_ID = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, nod
 const CITY_BY_NODE = new Map(WORLD_GEOGRAPHY_190.nodes.filter((node) => node.cityId).map((node) => [node.id, node.cityId]));
 const MAP_BOUNDS = { minLon: 112.45, maxLon: 114.65, minLat: 33.88, maxLat: 34.92 };
 const STORAGE = window.localStorage;
-let state = createTestScenarioState();
+let state = null;
 let selectedNodeId = "node_luoyang";
 let currentView = "內政";
 let pendingPreview = null;
@@ -56,7 +56,9 @@ function renderMap() {
   WORLD_GEOGRAPHY_190.nodes.forEach((node) => {
     const p = positions.get(node.id);
     const city = node.cityId ? state.cities.find((item) => item.id === node.cityId) : null;
-    const typeClass = node.type === "city" ? (city && city.ownerFactionId ? "" : "city-neutral") : node.type === "pass" ? "pass" : "crossing";
+    const isPlayerCity = Boolean(city && city.ownerFactionId === state.playerFactionId);
+    const isEnemyCity = Boolean(city && city.ownerFactionId && city.ownerFactionId !== state.playerFactionId);
+    const typeClass = node.type === "city" ? (isPlayerCity ? "city-player" : isEnemyCity ? "city-enemy" : "city-neutral") : node.type === "pass" ? "pass" : "crossing";
     const group = svgElement("g", {
       transform: "translate(" + p.x + " " + p.y + ")",
       class: "map-node " + typeClass + (selectedNodeId === node.id ? " selected" : ""),
@@ -91,18 +93,25 @@ function selectNode(nodeId) {
 }
 function renderHeader() {
   $("turn-label").textContent = state.turn.year + "年　" + (SEASON_NAMES[state.turn.season] || state.turn.season);
-  $("scenario-name").textContent = TEST_SCENARIO_METADATA.name;
+  $("scenario-name").textContent = state.scenarioName || SCENARIO_190_METADATA.name;
+  const faction = state.factions.find((item) => item.id === state.playerFactionId);
+  $("current-faction-name").textContent = faction ? faction.name : "未選擇勢力";
+  $("current-ruler-name").textContent = faction ? faction.rulerName : "未選擇君主";
 }
 function stat(label, value, suffix) {
   return '<div class="stat"><span>' + label + '</span><strong>' + number(value) + (suffix || "") + '</strong></div>';
 }
 function renderCityPanel(city, node) {
-  const controlled = city.ownerFactionId === TEST_SCENARIO_METADATA.playerFactionId;
+  const controlled = city.ownerFactionId === state.playerFactionId;
+  const ownerFaction = state.factions.find((item) => item.id === city.ownerFactionId);
+  const ownerLabel = ownerFaction
+    ? (controlled ? "我方勢力・" : "敵對勢力・") + ownerFaction.name
+    : "中立城池・190年實際控制歸屬待考";
   const garrison = Object.values(city.garrison || {}).reduce((sum, count) => sum + count, 0);
   const cityStats =
     '<div class="city-title">' + city.name + '</div>' +
     '<div class="city-subtitle">' + (node.historicalNotes || "中原地區城池") + '</div>' +
-    '<div class="owner-line">' + (controlled ? "玩家勢力・直轄城池" : "中立城池・尚未納入玩家勢力") + '</div>' +
+    '<div class="owner-line">' + htmlEscape(ownerLabel) + '</div>' +
     '<div class="section-title">城池概況</div><div class="stat-grid">' +
     stat("人口", city.population) + stat("民心", city.publicOrder, " / 100") +
     stat("金錢", city.gold) + stat("糧食", city.food) +
@@ -190,6 +199,10 @@ function renderLandmark(node) {
     related.map((edge) => '<div class="order-item"><span>' + edge.routeKind + '</span><strong>' + edge.distanceKm + ' km</strong></div>').join("");
 }
 function render() {
+  if (!state) {
+    setMessage("正在載入初平元年劇本與三國志11武將資料……");
+    return;
+  }
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === currentView));
   renderHeader();
   renderMap();
@@ -377,7 +390,29 @@ $("import-file").addEventListener("change", (event) => {
   if (file) importSave(file);
   event.target.value = "";
 });
-loadSan11Generals().then((records) => { san11Generals = records; if (currentView === "人事") render(); }).catch((error) => setMessage(error.message));
-const mapCheck = validateWorldMap(WORLD_GEOGRAPHY_190);
-if (!mapCheck.valid) setMessage("地圖資料錯誤：" + mapCheck.errors.join(" "));
-render();
+document.querySelectorAll("[data-start-faction]").forEach((button) => {
+  button.addEventListener("click", () => {
+    try {
+      state = createScenario190State(san11Generals, button.dataset.startFaction);
+      const capital = state.factions.find((faction) => faction.id === state.playerFactionId)?.capitalCityId;
+      const capitalNode = WORLD_GEOGRAPHY_190.nodes.find((node) => node.cityId === capital);
+      selectedNodeId = capitalNode ? capitalNode.id : "node_luoyang";
+      currentView = "內政";
+      render();
+      $("scenario-select-dialog").close();
+      const faction = state.factions.find((item) => item.id === state.playerFactionId);
+      setMessage("新局開始：你選擇了" + faction.name + "。本局起始資源與兵力採遊戲平衡值，非史實統計。");
+    } catch (error) {
+      setMessage("無法開始劇本：" + error.message);
+    }
+  });
+});
+loadSan11Generals().then((records) => {
+  san11Generals = records;
+  state = createScenario190State(records, "faction_dong_zhuo");
+  const mapCheck = validateWorldMap(WORLD_GEOGRAPHY_190);
+  if (!mapCheck.valid) setMessage("地圖資料錯誤：" + mapCheck.errors.join(" "));
+  render();
+  $("scenario-select-dialog").showModal();
+  setMessage("請選擇本局君主。初平元年正月，反董卓聯軍已經起兵。");
+}).catch((error) => setMessage("無法載入武將資料：" + error.message));
