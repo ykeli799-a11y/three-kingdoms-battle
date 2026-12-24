@@ -186,7 +186,8 @@ test("190 CE playable scenario assigns only historically supported local rulers 
   const database = [
     makeScenarioGeneral("general_san11_0494", "董卓"),
     makeScenarioGeneral("general_san11_0431", "張邈"),
-    makeScenarioGeneral("general_san11_0121", "韓馥")
+    makeScenarioGeneral("general_san11_0121", "韓馥"),
+    ...SCENARIO_190_ROSTER_ASSIGNMENTS.map((entry) => makeScenarioGeneral(entry.id, entry.sourceName))
   ];
   const state = createScenario190State(database, "faction_zhang_miao");
   assert.equal(SCENARIO_190_METADATA.year, 190);
