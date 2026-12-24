@@ -106,7 +106,10 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
       faction.id,
       economyRules,
       cityDevelopmentRules,
-      FACTION_AI_RULES_V1
+      FACTION_AI_RULES_V1,
+      militaryRules,
+      movementRules,
+      worldMap
     );
     if (!plan.ok) {
       return {
