@@ -2,6 +2,7 @@ import {
   calculateCityEconomy,
   settleCityEconomy
 } from "./economy-system.js";
+import { advanceArmiesForTurn } from "./movement-system.js";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
@@ -37,6 +38,9 @@ function validateTurnState(state) {
   if (!Array.isArray(state.cities) || state.cities.length === 0) {
     errors.push("state.cities must be a non-empty array.");
   }
+  if (state.armies !== undefined && !Array.isArray(state.armies)) {
+    errors.push("state.armies must be an array when provided.");
+  }
   return errors;
 }
 
@@ -44,9 +48,7 @@ function validateTurnState(state) {
  * Return the next quarter. One turn always represents three months.
  */
 export function getNextTurnDate(turn) {
-  if (!isRecord(turn)) {
-    return { ok: false, error: "INVALID_TURN" };
-  }
+  if (!isRecord(turn)) return { ok: false, error: "INVALID_TURN" };
   if (!Number.isSafeInteger(turn.turnNumber) || turn.turnNumber < 1) {
     return { ok: false, error: "INVALID_TURN_NUMBER" };
   }
@@ -54,9 +56,7 @@ export function getNextTurnDate(turn) {
     return { ok: false, error: "INVALID_YEAR" };
   }
   const seasonIndex = SEASONS.indexOf(turn.season);
-  if (seasonIndex < 0) {
-    return { ok: false, error: "INVALID_SEASON" };
-  }
+  if (seasonIndex < 0) return { ok: false, error: "INVALID_SEASON" };
 
   const isYearEnd = seasonIndex === SEASONS.length - 1;
   return {
@@ -68,19 +68,17 @@ export function getNextTurnDate(turn) {
 }
 
 /**
- * Preview all city economy calculations for the current three-month turn.
+ * Preview city economy and army movement for the coming three-month turn.
  * This function never changes the supplied game state.
  */
-export function previewSettlement(state, rules, worldMap = null, movementRules = null) {
+export function previewSettlement(state, economyRules, worldMap = null, movementRules = null) {
   const stateErrors = validateTurnState(state);
   if (stateErrors.length > 0) {
     return { ok: false, error: "INVALID_TURN_STATE", details: stateErrors };
   }
 
   const nextDate = getNextTurnDate(state.turn);
-  if (!nextDate.ok) {
-    return { ok: false, error: nextDate.error };
-  }
+  if (!nextDate.ok) return { ok: false, error: nextDate.error };
 
   const cityIds = new Set();
   const cityPreviews = [];
@@ -97,7 +95,7 @@ export function previewSettlement(state, rules, worldMap = null, movementRules =
     }
     cityIds.add(city.id);
 
-    const calculation = calculateCityEconomy(city, rules);
+    const calculation = calculateCityEconomy(city, economyRules);
     if (!calculation.ok) {
       errors.push(`City ${city.id} has invalid economy data.`);
       errors.push(...calculation.details);
@@ -118,15 +116,8 @@ export function previewSettlement(state, rules, worldMap = null, movementRules =
     return { ok: false, error: "INVALID_CITY_DATA", details: errors };
   }
 
-  const warnings = cityPreviews.flatMap((preview) =>
-    preview.warnings.map((warning) => ({
-      cityId: preview.cityId,
-      code: warning
-    }))
-  );
-
   const armies = state.armies ?? [];
-  let armyPreviews = [];
+  let projectedArmies = [];
   let armyReports = [];
   if (armies.length > 0) {
     if (!worldMap || !movementRules) {
@@ -144,9 +135,26 @@ export function previewSettlement(state, rules, worldMap = null, movementRules =
         details: movementResult.details ?? [movementResult.error]
       };
     }
-    armyPreviews = movementResult.armies;
+    projectedArmies = movementResult.armies;
     armyReports = movementResult.reports;
   }
+
+  const warnings = [
+    ...cityPreviews.flatMap((preview) =>
+      preview.warnings.map((warning) => ({
+        type: "CITY",
+        cityId: preview.cityId,
+        code: warning
+      }))
+    ),
+    ...armyReports
+      .filter((report) => report.status === "out_of_supply")
+      .map((report) => ({
+        type: "ARMY",
+        armyId: report.armyId,
+        code: "ARMY_OUT_OF_SUPPLY"
+      }))
+  ];
 
   return {
     ok: true,
@@ -157,24 +165,25 @@ export function previewSettlement(state, rules, worldMap = null, movementRules =
     },
     to: nextDate,
     cities: cityPreviews,
+    armies: projectedArmies,
+    armyReports,
     warnings
   };
 }
 
 /**
- * Apply the city-economy step to every city and advance the calendar.
- * The operation is atomic: invalid data in any city leaves the state untouched.
- * Army movement, AI orders and battle resolution are separate future steps.
+ * Atomically apply city economy, army movement and calendar advancement.
+ * No input state is mutated; invalid data in any city or army aborts all changes.
  */
-export function settleTurn(state, rules) {
-  const preview = previewSettlement(state, rules);
+export function settleTurn(state, economyRules, worldMap = null, movementRules = null) {
+  const preview = previewSettlement(state, economyRules, worldMap, movementRules);
   if (!preview.ok) return preview;
 
   const settledCities = [];
   const reportCities = [];
 
   for (const city of state.cities) {
-    const result = settleCityEconomy(city, rules);
+    const result = settleCityEconomy(city, economyRules);
     if (!result.ok) {
       return {
         ok: false,
@@ -202,19 +211,24 @@ export function settleTurn(state, rules) {
     lastSettlementId: settlementId
   };
 
+  const nextState = {
+    ...state,
+    cities: settledCities,
+    turn: nextTurn
+  };
+  if (Array.isArray(state.armies)) nextState.armies = preview.armies;
+
   return {
     ok: true,
-    state: {
-      ...state,
-      cities: settledCities,
-      turn: nextTurn
-    },
+    state: nextState,
     report: {
       settlementId,
       from: preview.from,
       to: preview.to,
       cityCount: settledCities.length,
       cities: reportCities,
+      armyCount: preview.armies.length,
+      armies: preview.armyReports,
       warnings: preview.warnings
     }
   };
