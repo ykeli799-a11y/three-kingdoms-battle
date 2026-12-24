@@ -98,7 +98,7 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
   let preparedState = commandResult.state;
   const aiFactionReports = [];
   const aiCommandResults = [];
-  const factions = Array.isArray(preparedState.factions) ? preparedState.factions : [];
+  const factions = cityDevelopmentRules && Array.isArray(preparedState.factions) ? preparedState.factions : [];
   for (const faction of factions) {
     if (!faction?.id || faction.id === preparedState.playerFactionId) continue;
     const plan = planFactionOrders(
