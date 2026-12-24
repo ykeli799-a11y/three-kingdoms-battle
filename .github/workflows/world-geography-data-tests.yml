@@ -1,0 +1,26 @@
+name: World geography data tests
+
+on:
+  pull_request:
+    paths:
+      - "src/data/world-geography.js"
+      - "src/data/geography-sources.js"
+      - "src/map/geography.js"
+      - "tests/world-geography-data.test.js"
+      - ".github/workflows/world-geography-data-tests.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  world-geography-data-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run world geography data tests
+        run: node --experimental-default-type=module --test tests/world-geography-data.test.js
