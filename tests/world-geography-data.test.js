@@ -9,11 +9,13 @@ test("190 CE Central Plains geography validates against the shared graph contrac
   assert.equal(result.valid, true, result.errors.join("\n"));
 });
 
-test("first playable slice has three city nodes, one pass and a connected route", () => {
+test("first playable slice has four city nodes, one pass, one crossing and a connected route", () => {
   const cities = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city");
   const passes = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass");
-  assert.equal(cities.length, 3);
+  const crossings = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "river_crossing");
+  assert.equal(cities.length, 4);
   assert.equal(passes.length, 1);
+  assert.equal(crossings.length, 1);
 
   const route = findRoute(WORLD_GEOGRAPHY_190, "node_luoyang", "node_xu");
   assert.equal(route.ok, true);
@@ -73,3 +75,20 @@ test("every historical node has an explicit period and coordinate basis", () => 
     assert.ok(typeof node.coordinateBasis === "string" && node.coordinateBasis.length > 0);
   }
 });
+
+test("Zhongmu and Guandu extend the route network without inventing a city at the battlefield", () => {
+  const route = findRoute(WORLD_GEOGRAPHY_190, "node_luoyang", "crossing_guandu");
+  assert.equal(route.ok, true);
+  assert.deepEqual(route.nodeIds, [
+    "node_luoyang", "pass_hulao", "node_chenliu", "node_zhongmu", "crossing_guandu"
+  ]);
+  assert.equal(route.distanceKm, 295);
+
+  const zhongmu = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_zhongmu");
+  const guandu = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "crossing_guandu");
+  assert.equal(zhongmu.type, "city");
+  assert.equal(guandu.type, "river_crossing");
+  assert.equal(guandu.battleYear, 200);
+  assert.equal(guandu.confidence, "low");
+});
+

@@ -96,6 +96,36 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       coordinateBasis: "漢魏許都故城考古遺址代表點；東漢建安元年（196）後稱許都，190 劇本仍以許縣名義顯示。",
       historicalNotes: "西漢初析置許縣；建安元年（196）曹操迎漢獻帝都許，故190年場景應稱許縣，不應提前稱許都。",
       sourceRefs: refs("xu_county_history", "xu_site_archaeology", "xu_site_coordinates")
+    },
+    {
+      id: "node_zhongmu",
+      cityId: "city_zhongmu",
+      name: "中牟",
+      type: "city",
+      coordinates: { lat: 34.722710, lon: 114.033153 },
+      evidenceType: "historical_attested",
+      confidence: "medium",
+      validFromYear: -300,
+      validToYear: 220,
+      modernReference: "河南省鄭州市中牟縣東關洞上村一帶",
+      coordinateBasis: "使用現代東關村代表點定位縣城東關古城區域；2023年報導指出此處發現古城牆且上層夯土可追溯漢代，非古城牆精確測量點。",
+      historicalNotes: "《後漢書·郡國志》列中牟於河南尹。古城具體範圍與城牆年代仍在研究，本節點以東關古城區域作中等可信度代表點。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "zhongmu_ancient_city", "zhongmu_dongguan_coordinates")
+    },
+    {
+      id: "crossing_guandu",
+      name: "官渡",
+      type: "river_crossing",
+      coordinates: { lat: 34.745637, lon: 114.053797 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -100,
+      validToYear: 220,
+      modernReference: "河南省鄭州市中牟縣官渡鎮官渡橋村一帶",
+      coordinateBasis: "使用現代官渡橋村代表點定位官渡渡口/戰場走廊；非古河道或渡口的考古測量點。",
+      historicalNotes: "官渡為交通渡口地名，建安五年（200）此地一帶發生官渡之戰。節點表示渡口與戰場區域，不表示戰場邊界或精確交戰位置。",
+      battleYear: 200,
+      sourceRefs: refs("guandu_battle_location", "guandu_bridge_coordinates")
     }
   ],
   edges: [
@@ -137,6 +167,45 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       distanceBasis: "沿陳留南向許縣的平原交通走廊估算；非史書里程，尚無可確認的單一路線線位。",
       historicalNotes: "連接陳留郡與潁川郡許縣方向的遊戲路網重建；後續需以漢代水系、古城與考古資料細化。",
       sourceRefs: refs("hou_hanshu_junguo_zhi", "chenliu_historical_geography", "xu_county_history")
+    },
+    {
+      id: "road_chenliu_zhongmu",
+      from: "node_chenliu",
+      to: "node_zhongmu",
+      distanceKm: 65,
+      routeKind: "major_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "依陳留與中牟古城區域位置及平原交通走廊估算；非史書里程。",
+      historicalNotes: "連接陳留郡與河南尹中牟方向的重建路段，尚無可確認的東漢道路線位。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "chenliu_historical_geography", "zhongmu_ancient_city")
+    },
+    {
+      id: "road_zhongmu_guandu",
+      from: "node_zhongmu",
+      to: "crossing_guandu",
+      distanceKm: 5,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "兩個現代遺址區域代表點之間的短程走廊估算；非史書里程。",
+      historicalNotes: "中牟古城區與官渡橋村渡口/戰場走廊之間的近距離連接。",
+      sourceRefs: refs("zhongmu_ancient_city", "guandu_battle_location", "guandu_bridge_coordinates")
+    },
+    {
+      id: "road_zhongmu_xu",
+      from: "node_zhongmu",
+      to: "node_xu",
+      distanceKm: 115,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "依中牟至許縣之間平原地形走廊估算；非史書里程。",
+      historicalNotes: "連接河南尹中牟與潁川郡許縣方向的遊戲路網重建，古道與渡河位置仍待考證。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "zhongmu_ancient_city", "xu_county_history")
     }
   ]
 });
