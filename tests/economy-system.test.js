@@ -48,7 +48,7 @@ test("economy calculation does not mutate the source city", () => {
 });
 
 test("settlement clamps resources at zero and reports shortages", () => {
-  const city = makeCity({ gold: 0, food: 0, agriculture: 0, commerce: 0 });
+  const city = makeCity({ population: 0, gold: 0, food: 0, agriculture: 0, commerce: 0 });
   const result = settleCityEconomy(city, ECONOMY_RULES_V1);
   assert.equal(result.ok, true);
   assert.equal(result.city.gold, 0);
