@@ -151,8 +151,8 @@ test("rejects unsupported pending orders instead of silently dropping them", () 
   state.turn.pendingOrders = [{ type: "DECLARE_WAR" }];
   const result = settleTurn(state, ECONOMY_RULES_V1);
   assert.equal(result.ok, false);
-  assert.equal(result.error, "INVALID_TURN_STATE");
-  assert.ok(result.details.some((message) => message.includes("Pending orders")));
+  assert.equal(result.error, "INVALID_COMMANDS");
+  assert.equal(result.commandError, "UNSUPPORTED_COMMAND");
 });
 
 test("rejects invalid phases and seasons", () => {
