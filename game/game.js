@@ -166,7 +166,7 @@ function renderCityPanel(city, node) {
       const base = leader.administrativeBaseLocationId ? deploymentLocationById.get(leader.administrativeBaseLocationId) : null;
       const deployment = leader.deploymentLocationId ? deploymentLocationById.get(leader.deploymentLocationId) : null;
       const roleLabel = leader.role === "deployment_unconfirmed" ? "駐地未能確認" :
-        leader.role === "administrative_and_military_base" ? "行政與軍事據點" : "軍事駐地";
+        leader.role === "administrative_base" ? "行政駐地" : "軍事駐地";
       const placeLabel = deployment ? deployment.name : "史料未明載";
       const baseLabel = base ? "行政根據地：" + base.name : "";
       const coordinateLabel = deployment && deployment.coordinates
