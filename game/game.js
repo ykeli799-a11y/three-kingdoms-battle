@@ -263,7 +263,9 @@ function showOrders() {
     DEVELOP_AGRICULTURE: "開發農業",
     DEVELOP_COMMERCE: "發展商業",
     RESTORE_PUBLIC_ORDER: "恢復民心",
-    UPGRADE_FORTIFICATION: "修築城防"
+    UPGRADE_FORTIFICATION: "修築城防",
+    APPOINT_GOVERNOR: "任命太守",
+    MOVE_GENERAL: "調動武將"
   };
   const html = orders.length ? orders.map((order) => {
     let detail = order.type === "RECRUIT_TROOPS" ? number(order.count) + "人" :
