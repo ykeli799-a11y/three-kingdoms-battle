@@ -160,3 +160,23 @@ body{background:#171512;color:#e8dfc9}
 .personnel-actions select{min-width:110px;max-width:170px;padding:6px;background:#eee3c7;border:1px solid #9d8050;color:#3e3020}
 .personnel-actions button{min-height:32px;padding:6px 10px}
 .personnel-actions button:disabled{opacity:.55}
+
+.map-node.city-player .node-dot{fill:#e0bd70}
+.map-node.city-player .node-ring{stroke:#f0d99e}
+.map-node.city-enemy .node-dot{fill:#b96b56}
+.map-node.city-enemy .node-ring{stroke:#e8a08a}
+.faction-mark strong{overflow-wrap:anywhere}
+.scenario-select-dialog{width:min(560px,94vw);max-height:88vh;padding:0;background:#e0d2ad;color:#30291e;border:2px solid #9b7a45;border-radius:5px;box-shadow:0 24px 90px #000c}
+.scenario-select-dialog::backdrop{background:rgba(5,8,7,.82);backdrop-filter:blur(2px)}
+.scenario-select-head{padding:18px 20px 12px;background:linear-gradient(135deg,#463525,#27251d);color:#eee1c1;border-bottom:2px solid #a78a55}
+.scenario-select-head small{font-size:10px;letter-spacing:2px;color:#d8bd83}
+.scenario-select-head h2{font:26px serif;margin:7px 0;color:#f2d99e}
+.scenario-select-head p{font-size:12px;line-height:1.7;color:#d6cbb2;margin:0}
+.scenario-choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px}
+.scenario-choice{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-height:118px;padding:14px;background:linear-gradient(145deg,#f0e5c8,#d4c29a);border:1px solid #8c7046;color:#382d1e;text-align:left}
+.scenario-choice strong{font:24px serif;color:#4b321e}
+.scenario-choice small{font-size:10px;color:#7c5e35}
+.scenario-choice span{font-size:11px;line-height:1.5;color:#4b4334}
+.scenario-choice:hover{background:#f6e9c8;border-color:#6e4c22;transform:translateY(-1px)}
+.scenario-select-note{margin:0 16px 16px;padding:10px 12px;background:#cdbb91;border-left:3px solid #86683b;color:#514631;font-size:10px;line-height:1.7}
+@media(max-width:560px){.scenario-select-head{padding:14px}.scenario-select-head h2{font-size:22px}.scenario-choice-grid{gap:7px;padding:10px}.scenario-choice{min-height:108px;padding:9px}.scenario-choice strong{font-size:20px}.scenario-select-note{margin:0 10px 10px;font-size:9px}}
