@@ -148,6 +148,7 @@ test("personnel view shows city roster and wires governor and transfer commands"
     governorGeneralId: null, generalIds: [general.id]
   };
   const gameState = {
+    playerFactionId: "faction_a",
     cities: [city, { id: "city_b", name: "陳留", ownerFactionId: "faction_a", generalIds: [] }],
     generals: [{
       ...general, factionId: "faction_a", status: "available",
