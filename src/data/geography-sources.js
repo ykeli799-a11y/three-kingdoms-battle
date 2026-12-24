@@ -90,7 +90,7 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     publisher: "高德地圖",
     sourceType: "coordinate_reference",
     notes: "Used as an approximate representative coordinate for the archaeological site, not as a claim that the modern Xuchang city centre was the Han county seat."
-  }
+  },
   {
     sourceId: "zhongmu_ancient_city",
     title: "大河網：七年自證「我是我」——發現古中牟城牆",
