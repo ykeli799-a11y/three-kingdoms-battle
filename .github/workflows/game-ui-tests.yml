@@ -9,10 +9,12 @@ on:
       - "src/data/movement-rules.js"
       - "src/data/military-rules.js"
       - "src/data/city-development-rules.js"
+      - "src/data/scenario-190-rosters.js"
       - "src/systems/**"
       - "src/map/geography.js"
       - "tests/game-ui-smoke.test.js"
       - "tests/city-development-system.test.js"
+      - "tests/scenario-190-rosters.test.js"
       - ".github/workflows/game-ui-tests.yml"
   push:
     branches:
@@ -31,4 +33,4 @@ jobs:
       - name: Check game page JavaScript syntax
         run: node --experimental-default-type=module --check game/game.js
       - name: Run game UI integration tests
-        run: node --experimental-default-type=module --test tests/city-development-system.test.js tests/game-ui-smoke.test.js
+        run: node --experimental-default-type=module --test tests/city-development-system.test.js tests/game-ui-smoke.test.js tests/scenario-190-rosters.test.js
