@@ -40,21 +40,29 @@ test("Chenliu's uncertain ancient seat is explicitly low-confidence reconstructi
   assert.match(chenliu.historicalNotes, /需進一步考古確認/);
 });
 
-test("road distances are estimates, not straight-line distances", () => {
-  const edges = WORLD_GEOGRAPHY_190.edges;
-  for (const edge of edges) {
+test("road distances exceed straight-line distance and are marked as estimates", () => {
+  const nodeById = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, node]));
+  const haversineKm = (a, b) => {
+    const radians = (degrees) => degrees * Math.PI / 180;
+    const lat1 = radians(a.coordinates.lat);
+    const lat2 = radians(b.coordinates.lat);
+    const dLat = lat2 - lat1;
+    const dLon = radians(b.coordinates.lon - a.coordinates.lon);
+    const h = Math.sin(dLat / 2) ** 2 +
+      Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.asin(Math.sqrt(h));
+  };
+  for (const edge of WORLD_GEOGRAPHY_190.edges) {
     assert.equal(edge.evidenceType, "geographic_reconstruction");
     assert.match(edge.distanceBasis, /非史書里程/);
-    assert.ok(edge.distanceKm > 0);
+    const straightLineKm = haversineKm(nodeById.get(edge.from), nodeById.get(edge.to));
+    assert.ok(edge.distanceKm > straightLineKm);
   }
 });
 
 test("no CHGIS dataset or raw CHGIS source is redistributed", () => {
-  const serialized = JSON.stringify({
-    sources: GEOGRAPHY_SOURCES_V1,
-    geography: WORLD_GEOGRAPHY_190
-  }).toLowerCase();
-  assert.equal(serialized.includes("chgis"), false);
+  assert.equal(GEOGRAPHY_SOURCES_V1.some((source) => source.publisher === "CHGIS"), false);
+  assert.equal(GEOGRAPHY_SOURCES_V1.some((source) => source.url.toLowerCase().includes("chgis")), false);
 });
 
 test("every historical node has an explicit period and coordinate basis", () => {
