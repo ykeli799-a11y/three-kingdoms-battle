@@ -96,8 +96,7 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       coordinateBasis: "漢魏許都故城考古遺址代表點；東漢建安元年（196）後稱許都，190 劇本仍以許縣名義顯示。",
       historicalNotes: "西漢初析置許縣；建安元年（196）曹操迎漢獻帝都許，故190年場景應稱許縣，不應提前稱許都。",
       sourceRefs: refs("xu_county_history", "xu_site_archaeology", "xu_site_coordinates")
-    }
-    ,
+    },
     {
       id: "node_zhongmu",
       cityId: "city_zhongmu",
@@ -168,8 +167,7 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       distanceBasis: "沿陳留南向許縣的平原交通走廊估算；非史書里程，尚無可確認的單一路線線位。",
       historicalNotes: "連接陳留郡與潁川郡許縣方向的遊戲路網重建；後續需以漢代水系、古城與考古資料細化。",
       sourceRefs: refs("hou_hanshu_junguo_zhi", "chenliu_historical_geography", "xu_county_history")
-    }
-    ,
+    },
     {
       id: "road_chenliu_zhongmu",
       from: "node_chenliu",
