@@ -1,0 +1,25 @@
+name: Strategic battle integration tests
+
+on:
+  pull_request:
+    paths:
+      - "src/systems/battle-integration-system.js"
+      - "src/data/battle-integration-rules.js"
+      - "tests/battle-integration-system.test.js"
+      - ".github/workflows/battle-integration-tests.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  battle-integration-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run strategic battle integration tests
+        run: node --experimental-default-type=module --test tests/battle-integration-system.test.js
