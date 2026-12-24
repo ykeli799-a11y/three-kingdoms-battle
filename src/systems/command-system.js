@@ -1,6 +1,7 @@
 import { calculateRecruitment } from "./economy-system.js";
 import { planArmyMovement } from "./movement-system.js";
 import { createArmy } from "./military-system.js";
+import { applyCityDevelopment } from "./city-development-system.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -151,6 +152,31 @@ export function executeTurnOrders(state, commands, context = {}) {
         costs: recruitment.costs,
         publicOrderLoss: recruitment.publicOrderLoss
       });
+      continue;
+    }
+
+    if (["DEVELOP_AGRICULTURE", "DEVELOP_COMMERCE", "RESTORE_PUBLIC_ORDER", "UPGRADE_FORTIFICATION"].includes(command.type)) {
+      const cityIndex = cities.findIndex((city) => city.id === command.cityId);
+      if (cityIndex < 0) {
+        return { ok: false, error: "CITY_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
+      }
+      if (!context.cityDevelopmentRules) {
+        return { ok: false, error: "MISSING_CITY_DEVELOPMENT_RULES", failedCommandIndex: index, failedCommand: command };
+      }
+      const development = applyCityDevelopment(cities[cityIndex], command, context.cityDevelopmentRules);
+      if (!development.ok) {
+        return {
+          ok: false,
+          error: development.error,
+          failedCommandIndex: index,
+          failedCommand: command,
+          details: development.details ?? [],
+          requiredGold: development.requiredGold,
+          availableGold: development.availableGold
+        };
+      }
+      cities[cityIndex] = development.city;
+      results.push({ commandIndex: index, ...development.result });
       continue;
     }
 
