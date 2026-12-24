@@ -5,6 +5,8 @@ on:
     paths:
       - "src/systems/turn-system.js"
       - "src/systems/economy-system.js"
+      - "src/systems/command-system.js"
+      - "src/systems/movement-system.js"
       - "tests/turn-system.test.js"
       - ".github/workflows/turn-tests.yml"
   push:
