@@ -79,3 +79,20 @@ test("confirmed quarter persists the AI governance result", () => {
   assert.equal(result.report.aiCommandCount, 1);
   assert.equal(result.state.turn.turnNumber, 2);
 });
+
+test("AI appoints the most politically capable available officer as governor", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.generalIds = ["general_ai_low", "general_ai_high"];
+  state.generals = [
+    { id: "general_ai_low", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", isRuler: false, stats: { politics: 45, leadership: 70 } },
+    { id: "general_ai_high", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", isRuler: false, stats: { politics: 88, leadership: 40 } }
+  ];
+  const plan = planFactionOrders(state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1);
+  assert.equal(plan.orders[0].type, "APPOINT_GOVERNOR");
+  assert.equal(plan.orders[0].generalId, "general_ai_high");
+  const execution = executeTurnOrders(state, [plan.orders[0]], { actorFactionId: "faction_ai" });
+  assert.equal(execution.ok, true);
+  assert.equal(execution.state.cities.find((item) => item.id === "city_ai").governorGeneralId, "general_ai_high");
+  assert.equal(execution.state.generals.find((item) => item.id === "general_ai_high").officeId, "governor");
+});
