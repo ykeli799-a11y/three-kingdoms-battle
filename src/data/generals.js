@@ -18,6 +18,24 @@ export const GENERAL_DATA_SOURCES = Object.freeze({
   })
 });
 
+const GENERAL_DISPLAY_NAME_OVERRIDES = Object.freeze({
+  "张邈": "張邈",
+  "袁绍": "袁紹",
+  "袁术": "袁術",
+  "韩馥": "韓馥",
+  "刘岱": "劉岱",
+  "张超": "張超",
+  "桥瑁": "橋瑁",
+  "袁遗": "袁遺",
+  "鲍信": "鮑信",
+  "卫兹": "衛茲",
+  "徐荣": "徐榮",
+  "许攸": "許攸",
+  "吕布": "呂布",
+  "李傕": "李傕",
+  "郭汜": "郭汜"
+});
+
 function cloneSourceRecord(record) {
   return structuredClone(record);
 }
@@ -57,10 +75,13 @@ export function normalizeGeneralRecord(record, options = {}) {
   };
   const sourceRecordId = String(record.id);
   const idPrefix = options.idPrefix || "san11";
+  const displayName = typeof record.displayName === "string"
+    ? record.displayName
+    : GENERAL_DISPLAY_NAME_OVERRIDES[record.name];
   const normalized = {
     id: `general_${idPrefix}_${sourceRecordId.padStart(4, "0")}`,
     name: record.name,
-    ...(typeof record.displayName === "string" ? { displayName: record.displayName } : {}),
+    ...(displayName ? { displayName } : {}),
     stats: normalizeStats(record, fieldMap),
     source: {
       datasetId: source.datasetId,
