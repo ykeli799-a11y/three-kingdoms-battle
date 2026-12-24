@@ -1,0 +1,26 @@
+name: Command tests
+
+on:
+  pull_request:
+    paths:
+      - "src/systems/command-system.js"
+      - "src/systems/economy-system.js"
+      - "src/systems/movement-system.js"
+      - "tests/command-system.test.js"
+      - ".github/workflows/command-tests.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  command-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run command tests
+        run: node --experimental-default-type=module --test tests/command-system.test.js
