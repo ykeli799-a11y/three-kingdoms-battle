@@ -2,13 +2,14 @@ import { calculateRecruitment } from "./economy-system.js";
 import { planArmyMovement } from "./movement-system.js";
 import { createArmy } from "./military-system.js";
 import { applyCityDevelopment } from "./city-development-system.js";
+import { appointGovernor, moveGeneralBetweenCities } from "./personnel-system.js";
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 function cloneCity(city) {
-  return { ...city, ...(isRecord(city?.garrison) ? { garrison: { ...city.garrison } } : {}) };
+  return { ...city, ...(isRecord(city?.garrison) ? { garrison: { ...city.garrison } } : {}), ...(Array.isArray(city?.generalIds) ? { generalIds: [...city.generalIds] } : {}) };
 }
 
 function cloneArmy(army) {
@@ -93,6 +94,7 @@ export function executeTurnOrders(state, commands, context = {}) {
   const armies = (state.armies ?? []).map(cloneArmy);
   let generals = (state.generals ?? []).map(cloneGeneral);
   let hasCreatedArmy = false;
+  let hasPersonnelChange = false;
   const results = [];
 
   for (let index = 0; index < commands.length; index += 1) {
@@ -177,6 +179,42 @@ export function executeTurnOrders(state, commands, context = {}) {
       }
       cities[cityIndex] = development.city;
       results.push({ commandIndex: index, ...development.result });
+      continue;
+    }
+
+    if (command.type === "APPOINT_GOVERNOR") {
+      if (!Array.isArray(state.generals)) {
+        return { ok: false, error: "MISSING_GENERAL_DATA", failedCommandIndex: index, failedCommand: command };
+      }
+      const cityIndex = cities.findIndex((city) => city.id === command.cityId);
+      if (cityIndex < 0) {
+        return { ok: false, error: "CITY_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
+      }
+      const appointment = appointGovernor(cities[cityIndex], generals, command.generalId);
+      if (!appointment.ok) {
+        return { ok: false, error: appointment.error, failedCommandIndex: index, failedCommand: command, details: appointment.details ?? [] };
+      }
+      cities[cityIndex] = appointment.city;
+      generals = appointment.generals;
+      hasPersonnelChange = true;
+      results.push({ commandIndex: index, ...appointment.result });
+      continue;
+    }
+
+    if (command.type === "MOVE_GENERAL") {
+      if (!Array.isArray(state.generals)) {
+        return { ok: false, error: "MISSING_GENERAL_DATA", failedCommandIndex: index, failedCommand: command };
+      }
+      const transfer = moveGeneralBetweenCities(cities, generals, command.generalId, command.fromCityId, command.toCityId);
+      if (!transfer.ok) {
+        return { ok: false, error: transfer.error, failedCommandIndex: index, failedCommand: command, details: transfer.details ?? [] };
+      }
+      for (let cityIndex = 0; cityIndex < cities.length; cityIndex += 1) {
+        cities[cityIndex] = transfer.cities[cityIndex];
+      }
+      generals = transfer.generals;
+      hasPersonnelChange = true;
+      results.push({ commandIndex: index, ...transfer.result });
       continue;
     }
 
@@ -304,7 +342,7 @@ export function executeTurnOrders(state, commands, context = {}) {
 
   const nextState = { ...state, cities };
   if (Array.isArray(state.armies) || hasCreatedArmy) nextState.armies = armies;
-  if (Array.isArray(state.generals) || hasCreatedArmy) nextState.generals = generals;
+  if (Array.isArray(state.generals) || hasCreatedArmy || hasPersonnelChange) nextState.generals = generals;
 
   return {
     ok: true,

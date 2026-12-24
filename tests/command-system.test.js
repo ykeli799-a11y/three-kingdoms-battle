@@ -252,3 +252,92 @@ test("army creation requires general and military context", () => {
   assert.equal(missingContext.error, "MISSING_MILITARY_CONTEXT");
 });
 
+
+
+function makePersonnelState() {
+  const cityA = makeCity("city_a", {
+    ownerFactionId: "faction_a",
+    governorGeneralId: "general_old",
+    generalIds: ["general_old", "general_new"]
+  });
+  const cityB = makeCity("city_b", {
+    ownerFactionId: "faction_a",
+    governorGeneralId: null,
+    generalIds: []
+  });
+  const cityEnemy = makeCity("city_enemy", {
+    ownerFactionId: "faction_enemy",
+    governorGeneralId: null,
+    generalIds: []
+  });
+  const general = (id, overrides = {}) => ({
+    id, name: id, factionId: "faction_a",
+    stats: { leadership: 50, war: 50, intelligence: 50, politics: 50, charisma: 50 },
+    loyalty: 80, officeId: null, status: "available",
+    location: { type: "city", id: "city_a" }, traits: [], ...overrides
+  });
+  return {
+    cities: [cityA, cityB, cityEnemy],
+    generals: [
+      general("general_old", { officeId: "governor", status: "assigned" }),
+      general("general_new")
+    ]
+  };
+}
+
+test("appoints a governor from the city's own roster without stat thresholds", () => {
+  const state = makePersonnelState();
+  const result = executeTurnOrders(state, [{
+    type: "APPOINT_GOVERNOR", cityId: "city_a", generalId: "general_new"
+  }]);
+  assert.equal(result.ok, true);
+  assert.equal(result.state.cities[0].governorGeneralId, "general_new");
+  assert.equal(result.state.generals.find((g) => g.id === "general_new").officeId, "governor");
+  assert.equal(result.state.generals.find((g) => g.id === "general_old").officeId, null);
+  assert.equal(result.state.generals.find((g) => g.id === "general_old").status, "available");
+  assert.equal(state.cities[0].governorGeneralId, "general_old");
+});
+
+test("moves a general between friendly cities and vacates the old governor post", () => {
+  const state = makePersonnelState();
+  const result = executeTurnOrders(state, [{
+    type: "MOVE_GENERAL", generalId: "general_old", fromCityId: "city_a", toCityId: "city_b"
+  }]);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.state.cities[0].generalIds, ["general_new"]);
+  assert.deepEqual(result.state.cities[1].generalIds, ["general_old"]);
+  assert.equal(result.state.cities[0].governorGeneralId, null);
+  assert.deepEqual(result.state.generals.find((g) => g.id === "general_old").location, { type: "city", id: "city_b" });
+  assert.equal(result.state.generals.find((g) => g.id === "general_old").officeId, null);
+  assert.deepEqual(state.cities[0].generalIds, ["general_old", "general_new"]);
+});
+
+test("does not allow moving a general into an enemy city", () => {
+  const state = makePersonnelState();
+  const before = structuredClone(state);
+  const result = executeTurnOrders(state, [{
+    type: "MOVE_GENERAL", generalId: "general_new", fromCityId: "city_a", toCityId: "city_enemy"
+  }]);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "DESTINATION_NOT_FRIENDLY");
+  assert.deepEqual(state, before);
+});
+
+test("appointing a general not stationed in the city fails atomically", () => {
+  const state = makePersonnelState();
+  const before = structuredClone(state);
+  const result = executeTurnOrders(state, [{
+    type: "APPOINT_GOVERNOR", cityId: "city_b", generalId: "general_new"
+  }]);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "GENERAL_NOT_IN_CITY");
+  assert.deepEqual(state, before);
+});
+
+test("personnel commands require general records", () => {
+  const result = executeTurnOrders({ cities: [makeCity()] }, [{
+    type: "APPOINT_GOVERNOR", cityId: "city_a", generalId: "general_a"
+  }]);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "MISSING_GENERAL_DATA");
+});
