@@ -121,6 +121,23 @@ test("insufficient daily supply stops movement without negative food", () => {
   assert.ok(result.report.remainingDistanceKm > 0);
 });
 
+test("a supplied army resumes from its exact road progress and cannot be rerouted mid-route", () => {
+  const map = makeMap();
+  const planned = planArmyMovement(makeArmy({ food: 2 }), map, "city_b", MOVEMENT_RULES_V1);
+  const stopped = advanceArmyMovement(planned.army, map, MOVEMENT_RULES_V1, 90);
+  assert.equal(stopped.army.status, "out_of_supply");
+  const reroute = planArmyMovement(stopped.army, map, "city_c", MOVEMENT_RULES_V1);
+  assert.equal(reroute.ok, false);
+  assert.equal(reroute.error, "ARMY_ALREADY_MARCHING");
+
+  const resuppliedArmy = { ...stopped.army, food: 100 };
+  const resumed = advanceArmyMovement(resuppliedArmy, map, MOVEMENT_RULES_V1, 90);
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.army.status, "arrived");
+  assert.equal(resumed.army.currentNodeId, "city_b");
+  assert.equal(resumed.report.totalDistanceTravelledKm, 200);
+});
+
 test("arrived armies do not consume more food in later turns", () => {
   const map = makeMap();
   const planned = planArmyMovement(makeArmy(), map, "city_b", MOVEMENT_RULES_V1);
