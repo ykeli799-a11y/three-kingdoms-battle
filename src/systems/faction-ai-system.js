@@ -36,17 +36,6 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       affordableFood
     );
 
-    if (recruitCount >= aiRules.minimumRecruitment) {
-      candidates.push({
-        priority: 50,
-        cityId: city.id,
-        order: { type: "RECRUIT_TROOPS", cityId: city.id, troopType: "infantry", count: recruitCount },
-        reason: "補足城池常備兵力",
-        estimatedCost: { gold: recruitCount * economyRules.recruitment.goldPerTroop, food: recruitCount * economyRules.recruitment.foodPerTroop }
-      });
-      continue;
-    }
-
     if (city.publicOrder < aiRules.lowPublicOrderThreshold) {
       const rule = developmentRules.developments.publicOrder;
       if (city.gold >= rule.goldCostPerLevel) {
@@ -83,6 +72,16 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
           estimatedCost: { gold: rule.goldCostPerLevel, food: 0 }
         });
       }
+    }
+
+    if (recruitCount >= aiRules.minimumRecruitment) {
+      candidates.push({
+        priority: 50,
+        cityId: city.id,
+        order: { type: "RECRUIT_TROOPS", cityId: city.id, troopType: "infantry", count: recruitCount },
+        reason: "補足城池常備兵力",
+        estimatedCost: { gold: recruitCount * economyRules.recruitment.goldPerTroop, food: recruitCount * economyRules.recruitment.foodPerTroop }
+      });
     }
   }
 
