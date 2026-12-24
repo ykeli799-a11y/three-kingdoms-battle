@@ -86,5 +86,7 @@ test("withdraw removes siege and releases army from besieging status", () => {
   const result = resolvePendingSiege(pending, scan.created[0].id, "withdraw");
   assert.equal(result.ok, true);
   assert.equal(result.state.pendingSieges.length, 0);
-  assert.equal(result.state.armies[0].status, "arrived");
+  assert.equal(result.state.armies[0].status, "retreating");
+  const nextScan = detectCitySieges(result.state.armies, result.state.cities, worldMap, result.state.pendingSieges, 3);
+  assert.equal(nextScan.created.length, 0, "a withdrawn army must not immediately re-enter siege at the same city");
 });
