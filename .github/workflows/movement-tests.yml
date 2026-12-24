@@ -1,0 +1,26 @@
+name: Movement tests
+
+on:
+  pull_request:
+    paths:
+      - "src/systems/movement-system.js"
+      - "src/map/geography.js"
+      - "src/data/movement-rules.js"
+      - "tests/movement-system.test.js"
+      - ".github/workflows/movement-tests.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  movement-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run movement tests
+        run: node --experimental-default-type=module --test tests/movement-system.test.js
