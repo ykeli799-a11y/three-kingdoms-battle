@@ -11,5 +11,9 @@ export const FACTION_AI_RULES_V1 = Object.freeze({
   foodReserve: 1500,
   lowGoldThreshold: 2500,
   lowFoodThreshold: 2500,
-  lowPublicOrderThreshold: 50
+  lowPublicOrderThreshold: 50,
+  armyMinimumTroops: 1000,
+  armyMaxTroops: 5000,
+  armyFoodReserve: 1500,
+  armyFoodDays: 90
 });
