@@ -41,8 +41,8 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect) 
     '<button class="general-row ' + (selected && selected.id === g.id ? "active" : "") + '" data-general-id="' + g.id + '">' +
     portraitMarkup(g, "general-thumb", "general-thumb-fallback") +
     '<span class="general-row-name">' + esc(g.name) +
-    '<small>編號 ' + g.id + ' · ' + esc(g.portraitId || "未提供肖像代碼") + '</small></span>' +
-    '<span class="general-row-stats">' + g.command + ' / ' + g.mforce + '</span></button>'
+    '<small>原始編號 ' + esc(g.source.recordId) + ' · ' + esc(g.portraitId || "未提供肖像代碼") + '</small></span>' +
+    '<span class="general-row-stats">' + g.stats.leadership + ' / ' + g.stats.war + '</span></button>'
   ).join("");
   const detail = selected ? '<section class="general-profile"><div class="general-profile-head">' +
     portraitMarkup(selected, "general-portrait", "general-portrait-fallback") +
