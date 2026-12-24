@@ -1,3 +1,5 @@
+import { loadSan11GeneralDatabase } from "../src/data/generals.js";
+
 const number = (v) => new Intl.NumberFormat("zh-TW").format(Number(v) || 0);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -13,8 +15,9 @@ const PORTRAIT_OVERRIDES = Object.freeze({
 const MISSING_PORTRAIT_IDS = new Set([126, 236, 250, 257, 258, 262, 277, 278, 617]);
 
 function portraitUrl(general) {
-  if (MISSING_PORTRAIT_IDS.has(general.id)) return "";
-  const path = PORTRAIT_OVERRIDES[general.id] || ("san/311_s/" + general.name + ".jpg");
+  const sourceId = Number(general.source?.recordId);
+  if (MISSING_PORTRAIT_IDS.has(sourceId)) return "";
+  const path = PORTRAIT_OVERRIDES[sourceId] || ("san/311_s/" + general.name + ".jpg");
   return PORTRAIT_ROOT + path.split("/").map((part) => encodeURIComponent(part)).join("/");
 }
 
@@ -26,30 +29,26 @@ function portraitMarkup(general, className, fallbackClassName) {
     ' portrait-missing" hidden>未收錄</span></span>';
 }
 
-export async function loadSan11Generals() {
-  const response = await fetch("../data/san11/general.json");
-  if (!response.ok) throw new Error("無法載入三國志11武將資料：" + response.status);
-  const records = await response.json();
-  if (!Array.isArray(records)) throw new Error("武將資料格式錯誤");
-  return records;
+export async function loadSan11Generals(options = {}) {
+  return loadSan11GeneralDatabase(options);
 }
 
 export function renderPersonnelView(root, generals, selectedId, city, onSelect) {
   const query = root.querySelector("#general-search")?.value || "";
   const selected = generals.find((g) => g.id === selectedId) || generals[0] || null;
-  const filtered = generals.filter((g) => !query || g.name.includes(query) || String(g.id).includes(query));
+  const filtered = generals.filter((g) => !query || g.name.includes(query) || String(g.source.recordId).includes(query));
   const roster = filtered.slice(0, 100).map((g) =>
     '<button class="general-row ' + (selected && selected.id === g.id ? "active" : "") + '" data-general-id="' + g.id + '">' +
     portraitMarkup(g, "general-thumb", "general-thumb-fallback") +
     '<span class="general-row-name">' + esc(g.name) +
-    '<small>編號 ' + g.id + ' · ' + esc(g.pic || "未提供肖像代碼") + '</small></span>' +
+    '<small>編號 ' + g.id + ' · ' + esc(g.portraitId || "未提供肖像代碼") + '</small></span>' +
     '<span class="general-row-stats">' + g.command + ' / ' + g.mforce + '</span></button>'
   ).join("");
   const detail = selected ? '<section class="general-profile"><div class="general-profile-head">' +
     portraitMarkup(selected, "general-portrait", "general-portrait-fallback") +
     '<div><h2>' + esc(selected.name) + '</h2><small>三國志11資料編號 ' + selected.id +
-    ' · 肖像索引：' + esc(selected.pic || "無") + '</small></div></div><div class="general-stat-grid">' +
-    [["統率",selected.command],["武力",selected.mforce],["智力",selected.intelligence],["政治",selected.politics],["魅力",selected.charm]]
+    ' · 肖像索引：' + esc(selected.portraitId || "無") + '</small></div></div><div class="general-stat-grid">' +
+    [["統率",selected.stats.leadership],["武力",selected.stats.war],["智力",selected.stats.intelligence],["政治",selected.stats.politics],["魅力",selected.stats.charisma]]
     .map(([label,value]) => '<div class="general-stat"><span>'+label+'</span><strong>'+number(value)+'</strong></div>').join("") +
     '</div><div class="notice">使用既有三國志11人物肖像圖庫；依武將姓名對應原圖，未找到的肖像會明確標示，不會以生成圖替代。</div>' +
     '<div class="section-title">人物列傳</div><p class="general-bio">' + esc(selected.biography || "原始資料沒有列傳。").replace(/\r?\n/g,"<br>") +
@@ -72,5 +71,5 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect) 
     next.focus();
     next.setSelectionRange(value.length,value.length);
   });
-  root.querySelectorAll("[data-general-id]").forEach((button) => button.addEventListener("click", () => onSelect(Number(button.dataset.generalId))));
+  root.querySelectorAll("[data-general-id]").forEach((button) => button.addEventListener("click", () => onSelect(button.dataset.generalId)));
 }
