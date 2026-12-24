@@ -27,3 +27,72 @@ button{font:inherit;color:var(--text);background:#303938;border:1px solid #59635
 @media(max-width:760px){.topbar{height:56px;padding:5px 8px;gap:8px}.brand{min-width:auto}.brand-mark{width:32px;height:32px}.brand strong{font-size:13px}.brand small{display:none}.turn-display{min-width:110px}.turn-display span{display:none}.turn-display strong{font-size:13px}.top-actions{gap:3px}.top-actions button{font-size:10px;padding:7px 6px}.game-layout{height:calc(100dvh - 82px);grid-template-columns:54px minmax(0,1fr) 230px}.side-nav{padding:5px 3px;gap:3px}.nav-item{font-size:10px;padding:7px 1px}.nav-item span{font-size:16px}.faction-mark{font-size:9px}.map-heading{height:54px;padding:5px 10px}.map-heading h1{font-size:18px}.map-legend{gap:7px;font-size:9px}.detail-content{padding:10px}.panel-tabs{height:44px;padding:0 10px}.city-title{font-size:20px}.stat{padding:7px}.stat strong{font-size:13px}}
 @media(max-width:560px){.game-layout{grid-template-columns:48px minmax(0,1fr) 190px}.top-actions button{padding:6px 4px;font-size:9px}.brand{gap:5px}.brand strong{font-size:11px}.turn-display{min-width:90px}.turn-display strong{font-size:11px}.map-legend{display:none}.detail-content{padding:8px}.stat-grid{gap:4px}.stat strong{font-size:12px}.city-title{font-size:18px}.action-row{flex-direction:column}.map-node text{font-size:17px}}
 @media(orientation:portrait) and (max-width:700px){body:after{content:"建議將手機橫向使用，以獲得完整天下地圖與指令面板。";position:fixed;left:8px;right:8px;bottom:38px;background:#111d;color:#e7d8b6;text-align:center;padding:7px;font-size:10px;pointer-events:none}}
+/* KOEI-inspired strategic-map presentation pass */
+:root{--bg:#171512;--panel:#e0d2ad;--line:#756342;--gold:#b99a58;--gold2:#f0d99e;--text:#2d2a20;--muted:#716b59;--green:#65734e}
+body{background:#171512;color:#e8dfc9}
+.topbar{background:linear-gradient(180deg,#33291f 0%,#1d1915 100%);border-bottom:2px solid #8e7548;box-shadow:0 3px 12px #0008}
+.brand-mark{background:#7c3028;border:2px solid #d1ad6d;color:#f2dfb6;box-shadow:inset 0 0 0 2px #5d211d;font-weight:700}
+.brand strong{font-family:serif;letter-spacing:3px;color:#f0dfb9}
+.brand small{color:#c5b38d}
+.turn-display strong{color:#f0d99e}
+.top-actions button{background:linear-gradient(#514536,#2c261e);border-color:#88734d;color:#e8d9b8}
+.top-actions .primary,.primary{background:linear-gradient(#947341,#614a2b);border-color:#d0ae70;color:#fff1d0}
+.game-layout{background:#26221a}
+.side-nav{background:linear-gradient(90deg,#282219,#342b20);border-right:2px solid #8a7046}
+.nav-item{color:#d0c3a5;border:1px solid transparent}
+.nav-item span{color:#d5b779;text-shadow:0 1px #20180f}
+.nav-item.active{background:linear-gradient(90deg,#695235,#453624);border-color:#b5975e;box-shadow:inset 0 0 10px #1a120c}
+.faction-mark{border-color:#8a7046}
+.faction-mark strong{color:#f0d99e}
+.map-section{background:#3f4b3d}
+.map-heading{background:linear-gradient(90deg,#2d3329,#424b38);border-color:#8c805e}
+.map-heading h1{color:#f0dfb9;text-shadow:0 2px 3px #171b14}
+.map-heading small{color:#c5c1a4}
+.map-frame{background:#59664e}
+.map-frame:after{background:linear-gradient(90deg,#151a12aa,transparent 13%,transparent 87%,#151a12aa),linear-gradient(0deg,#151a1280,transparent 17%,transparent 82%,#151a1280);z-index:2}.map-compass,.map-scale{z-index:3}
+#world-map{position:relative;z-index:1}
+.terrain-contour{fill:none;stroke:#d5c99d;stroke-width:1.1;stroke-linecap:round;opacity:.24}
+.map-inner-frame{fill:none;stroke:#d0b47a;stroke-width:1.5;opacity:.5}
+.map-road-under{stroke:#273329;stroke-width:11;opacity:.7}
+.map-road{stroke:#d0bd8c;stroke-width:3.5;stroke-linecap:round;opacity:.9;stroke-dasharray:2 0}
+.map-node .node-dot{fill:#c79c53;stroke:#4b3420;stroke-width:4}
+.map-node.city-neutral .node-dot{fill:#d2c7a6}
+.map-node .node-ring{stroke:#f6df9e;stroke-width:2.5;stroke-dasharray:3 3}
+.map-node text{fill:#fff0cf;font-size:20px;stroke:#253025;stroke-width:6px}
+.map-node .node-kind{fill:#e2d4ad;font-size:10px}
+.map-node.pass .node-dot{fill:#d7d0b8}
+.map-node.crossing .node-dot{fill:#8eb0b3}
+.map-compass{color:#f0d99e;background:#252b21bb;border:1px solid #b59b68;padding:7px 9px}
+.map-scale{background:#1c241edb;border:1px solid #93815b;color:#e4d9b8}
+.map-footer{background:#272b22;border-color:#766744;color:#d2c5a4}
+.detail-panel{background:linear-gradient(135deg,#e8ddbd,#d6c59e);border-left:3px solid #7b623d;color:#30291e;box-shadow:inset 5px 0 18px #79634422}
+.panel-tabs{background:linear-gradient(90deg,#d2bf91,#e6d8b6);border-color:#9d8557;color:#5a4327}
+.panel-kicker{color:#796a50}
+.detail-content{color:#30291e}
+.city-title{color:#4d3420;font-size:27px;text-shadow:0 1px #fff7df}
+.city-subtitle{color:#75674f}
+.owner-line{background:#c9b78d;border-left:3px solid #8c342b;color:#49351f}
+.section-title{color:#75522c;border-color:#ad986d;font-weight:700}
+.stat{background:linear-gradient(145deg,#efe5c9,#d8c9a4);border:1px solid #b6a176;box-shadow:inset 0 1px #fff8}
+.stat span{color:#74654c}
+.stat strong{color:#34291c}
+.notice{background:#d2c39e;border:1px solid #b09a6a;color:#51432c}
+.order-item{background:#d1c19a;color:#4a3b25;border-bottom:1px solid #aa9365}
+.field-row label{color:#6c5b3f}
+.field-row input{background:#f0e5c7;color:#34291d;border-color:#a58e60}
+.detail-content button{background:linear-gradient(#766044,#4d3b29);border-color:#9c8150;color:#fff0cf}
+.detail-content button:disabled{color:#8a806e}
+.statusbar{background:#171512;border-color:#7c6540;color:#d2c3a1}
+.statusbar #save-status{color:#e3c77f}
+.turn-dialog{background:#e2d4b1;color:#34291d;border:2px solid #987a4c;box-shadow:0 20px 80px #000b}
+.dialog-head{border-color:#b19a6c}
+.dialog-head h2{color:#4e3923}
+#turn-report{color:#3e3324}
+.report-city{border-color:#bca77a}
+.report-city strong{color:#77552d}
+.dialog-actions{border-color:#b19a6c}
+@media(max-width:760px){
+ .detail-panel{border-left-width:2px}
+ .city-title{font-size:23px}
+ .map-node text{font-size:18px}
+}
