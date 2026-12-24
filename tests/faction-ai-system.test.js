@@ -8,6 +8,7 @@ import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { executeTurnOrders } from "../src/systems/command-system.js";
+import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
 
 function makeCity(id, ownerFactionId, overrides = {}) {
   return {
@@ -160,4 +161,67 @@ test("AI does not form a field army without its own officers or a strategic map 
     FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
   );
   assert.ok(plan.orders.every((order) => order.type !== "CREATE_ARMY"));
+});
+
+
+test("AI sends a capable stationed army toward the nearest viable hostile city by road", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  ownCity.id = "city_luoyang";
+  ownCity.nodeId = "node_luoyang";
+  ownCity.ownerFactionId = "faction_ai";
+  ownCity.garrison = { infantry: 0, cavalry: 0 };
+  enemyCity.id = "city_chenliu";
+  enemyCity.nodeId = "node_chenliu";
+  enemyCity.ownerFactionId = "faction_player";
+  enemyCity.garrison = { infantry: 1500, cavalry: 0 };
+  enemyCity.fortification = 25;
+  state.armies = [{
+    id: "army_ai_main", factionId: "faction_ai", originCityId: "city_luoyang",
+    currentNodeId: "node_luoyang", destinationNodeId: null,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_ai_commander", deputyGeneralIds: [],
+    troops: { infantry: 5000, cavalry: 500 }, food: 3000, morale: 80, status: "stationed"
+  }];
+  state.generals = [{
+    id: "general_ai_commander", factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: "army_ai_main" }, stats: { leadership: 82, war: 78 }
+  }];
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, WORLD_GEOGRAPHY_190
+  );
+  assert.equal(plan.orders[0].type, "MOVE_ARMY");
+  assert.equal(plan.orders[0].armyId, "army_ai_main");
+  assert.equal(plan.orders[0].destinationNodeId, "node_chenliu");
+  const execution = executeTurnOrders(state, [plan.orders[0]], {
+    actorFactionId: "faction_ai", worldMap: WORLD_GEOGRAPHY_190,
+    movementRules: MOVEMENT_RULES_V1
+  });
+  assert.equal(execution.ok, true, JSON.stringify(execution));
+  assert.equal(execution.state.armies[0].status, "marching");
+  assert.equal(execution.state.armies[0].destinationNodeId, "node_chenliu");
+});
+
+test("AI does not order an understrength army to attack a heavily defended hostile city", () => {
+  const state = makeState();
+  state.cities[0] = { ...state.cities[0], id: "city_luoyang", nodeId: "node_luoyang", ownerFactionId: "faction_ai", garrison: { infantry: 0, cavalry: 0 } };
+  state.cities[1] = { ...state.cities[1], id: "city_chenliu", nodeId: "node_chenliu", ownerFactionId: "faction_player", garrison: { infantry: 12000, cavalry: 2000 }, fortification: 90 };
+  state.armies = [{
+    id: "army_ai_weak", factionId: "faction_ai", originCityId: "city_luoyang",
+    currentNodeId: "node_luoyang", destinationNodeId: null, routeNodeIds: [], routeEdgeIds: [],
+    routeDistanceKm: 0, routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_ai_weak", deputyGeneralIds: [],
+    troops: { infantry: 500, cavalry: 0 }, food: 1000, morale: 50, status: "stationed"
+  }];
+  state.generals = [{ id: "general_ai_weak", factionId: "faction_ai", status: "assigned", location: { type: "army", id: "army_ai_weak" }, stats: { leadership: 40, war: 35 } }];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, WORLD_GEOGRAPHY_190
+  );
+  assert.ok(plan.orders.every((order) => order.type !== "MOVE_ARMY"));
 });
