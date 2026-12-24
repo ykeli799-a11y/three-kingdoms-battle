@@ -8,6 +8,7 @@ import {
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { planArmyMovement } from "../src/systems/movement-system.js";
+import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
 
 function makeCity(id, overrides = {}) {
   return {
@@ -61,6 +62,32 @@ function makeMarchingArmy(worldMap = makeWorldMap(), overrides = {}) {
   const planned = planArmyMovement({ ...baseArmy, ...overrides }, worldMap, "city_b", MOVEMENT_RULES_V1);
   if (!planned.ok) throw new Error("Test army route could not be planned.");
   return planned.army;
+}
+
+
+function makeFormationCity() {
+  return makeCity("city_a", {
+    ownerFactionId: "faction_a",
+    governorGeneralId: null,
+    generalIds: ["general_main", "general_deputy"],
+    garrison: { infantry: 3000 },
+    food: 500
+  });
+}
+
+function makeFormationGenerals() {
+  return [
+    {
+      id: "general_main", name: "General Main", factionId: "faction_a",
+      stats: { leadership: 80, war: 70, intelligence: 60, politics: 50, charisma: 50 },
+      officeId: null, location: { type: "city", id: "city_a" }, status: "available", traits: []
+    },
+    {
+      id: "general_deputy", name: "General Deputy", factionId: "faction_a",
+      stats: { leadership: 60, war: 65, intelligence: 55, politics: 45, charisma: 50 },
+      officeId: null, location: { type: "city", id: "city_a" }, status: "available", traits: []
+    }
+  ];
 }
 
 function makeState(overrides = {}) {
@@ -301,6 +328,85 @@ test("a failed queued command prevents all city, army and calendar settlement", 
   assert.equal(result.ok, false);
   assert.equal(result.error, "INVALID_COMMANDS");
   assert.equal(result.commandError, "UNSUPPORTED_COMMAND");
+  assert.deepEqual(state, before);
+});
+
+
+test("army creation preview updates temporary city and general data only", () => {
+  const map = makeWorldMap();
+  const state = makeState({
+    cities: [makeFormationCity(), makeCity("city_b")],
+    generals: makeFormationGenerals(),
+    armies: []
+  });
+  state.turn.pendingOrders = [{
+    type: "CREATE_ARMY", armyId: "army_created", cityId: "city_a",
+    commanderGeneralId: "general_main", deputyGeneralIds: ["general_deputy"],
+    troopAllocation: { infantry: 2000 }, foodToLoad: 100
+  }];
+  const before = structuredClone(state);
+  const result = previewSettlement(
+    state, ECONOMY_RULES_V1, map, MOVEMENT_RULES_V1, MILITARY_RULES_V1
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.preparedState.armies.length, 1);
+  assert.equal(result.preparedState.cities[0].garrison.infantry, 1000);
+  assert.equal(result.preparedState.generals[0].location.type, "army");
+  assert.deepEqual(state, before);
+});
+
+test("confirmed turn can create and march an army in one quarter", () => {
+  const map = makeWorldMap();
+  const state = makeState({
+    cities: [makeFormationCity(), makeCity("city_b")],
+    generals: makeFormationGenerals(),
+    armies: []
+  });
+  state.turn.pendingOrders = [
+    {
+      type: "CREATE_ARMY", armyId: "army_created", cityId: "city_a",
+      commanderGeneralId: "general_main", deputyGeneralIds: ["general_deputy"],
+      troopAllocation: { infantry: 2000 }, foodToLoad: 100
+    },
+    { type: "MOVE_ARMY", armyId: "army_created", destinationNodeId: "city_b" }
+  ];
+  const before = structuredClone(state);
+  const result = settleTurn(
+    state, ECONOMY_RULES_V1, map, MOVEMENT_RULES_V1, MILITARY_RULES_V1
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.state.armies.length, 1);
+  assert.equal(result.state.armies[0].status, "arrived");
+  assert.equal(result.state.armies[0].currentNodeId, "city_b");
+  assert.equal(result.state.armies[0].food, 95);
+  assert.equal(result.state.cities[0].garrison.infantry, 1000);
+  assert.equal(result.state.cities[0].food, 1180);
+  assert.equal(result.state.cities[0].gold, 1495);
+  assert.equal(result.state.generals[0].location.id, "army_created");
+  assert.equal(result.state.cities[0].generalIds.length, 0);
+  assert.equal(result.state.turn.pendingOrders.length, 0);
+  assert.equal(result.report.commandCount, 2);
+  assert.deepEqual(state, before);
+});
+
+test("invalid army formation cancels the entire turn before any settlement", () => {
+  const state = makeState({
+    cities: [makeFormationCity(), makeCity("city_b")],
+    generals: makeFormationGenerals(),
+    armies: []
+  });
+  state.turn.pendingOrders = [{
+    type: "CREATE_ARMY", armyId: "army_created", cityId: "city_a",
+    commanderGeneralId: "general_main", deputyGeneralIds: [],
+    troopAllocation: { infantry: 9000 }, foodToLoad: 100
+  }];
+  const before = structuredClone(state);
+  const result = settleTurn(
+    state, ECONOMY_RULES_V1, makeWorldMap(), MOVEMENT_RULES_V1, MILITARY_RULES_V1
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "INVALID_COMMANDS");
+  assert.equal(result.commandError, "INVALID_ARMY_FORMATION");
   assert.deepEqual(state, before);
 });
 
