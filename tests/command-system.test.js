@@ -268,6 +268,11 @@ function makePersonnelState() {
   const cityEnemy = makeCity("city_enemy", {
     ownerFactionId: "faction_enemy",
     governorGeneralId: null,
+    generalIds: ["general_enemy"]
+  });
+  const cityEnemyB = makeCity("city_enemy_b", {
+    ownerFactionId: "faction_enemy",
+    governorGeneralId: null,
     generalIds: []
   });
   const general = (id, overrides = {}) => ({
@@ -277,10 +282,15 @@ function makePersonnelState() {
     location: { type: "city", id: "city_a" }, traits: [], ...overrides
   });
   return {
-    cities: [cityA, cityB, cityEnemy],
+    playerFactionId: "faction_a",
+    cities: [cityA, cityB, cityEnemy, cityEnemyB],
     generals: [
       general("general_old", { officeId: "governor", status: "assigned" }),
-      general("general_new")
+      general("general_new"),
+      general("general_enemy", {
+        factionId: "faction_enemy",
+        location: { type: "city", id: "city_enemy" }
+      })
     ]
   };
 }
@@ -319,7 +329,7 @@ test("does not allow moving a general into an enemy city", () => {
     type: "MOVE_GENERAL", generalId: "general_new", fromCityId: "city_a", toCityId: "city_enemy"
   }]);
   assert.equal(result.ok, false);
-  assert.equal(result.error, "DESTINATION_NOT_FRIENDLY");
+  assert.equal(result.error, "CITY_NOT_CONTROLLED_BY_ACTOR");
   assert.deepEqual(state, before);
 });
 
@@ -340,4 +350,23 @@ test("personnel commands require general records", () => {
   }]);
   assert.equal(result.ok, false);
   assert.equal(result.error, "MISSING_GENERAL_DATA");
+});
+
+
+test("player cannot appoint governors in an enemy city", () => {
+  const state = makePersonnelState();
+  const result = executeTurnOrders(state, [{
+    type: "APPOINT_GOVERNOR", cityId: "city_enemy", generalId: "general_enemy"
+  }]);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "CITY_NOT_CONTROLLED_BY_ACTOR");
+});
+
+test("player cannot transfer officers between enemy cities", () => {
+  const state = makePersonnelState();
+  const result = executeTurnOrders(state, [{
+    type: "MOVE_GENERAL", generalId: "general_enemy", fromCityId: "city_enemy", toCityId: "city_enemy_b"
+  }]);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "CITY_NOT_CONTROLLED_BY_ACTOR");
 });

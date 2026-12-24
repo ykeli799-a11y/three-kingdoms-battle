@@ -16,16 +16,24 @@
 <main class="game-layout">
 <nav class="side-nav" aria-label="主選單">
  <button class="nav-item active" data-view="內政"><span>城</span>內政</button><button class="nav-item" data-view="人事"><span>將</span>人事</button><button class="nav-item" data-view="軍事"><span>兵</span>軍事</button><button class="nav-item" data-view="情報"><span>報</span>情報</button><button class="nav-item" data-view="設定"><span>策</span>設定</button>
- <div class="nav-spacer"></div><div class="faction-mark"><small>目前勢力</small><strong>中原軍</strong><span>測試君主</span></div>
+ <div class="nav-spacer"></div><div class="faction-mark"><small>目前勢力</small><strong id="current-faction-name">載入中</strong><span id="current-ruler-name">載入君主</span></div>
 </nav>
 <section class="map-section">
  <div class="map-heading"><div><small>漢末中原・州郡戰略圖</small><h1>中原局勢</h1></div><div class="map-legend"><span><i class="legend-city"></i>城池</span><span><i class="legend-pass"></i>關隘</span><span><i class="legend-road"></i>道路</span></div></div>
  <div class="map-frame"><svg id="world-map" viewBox="0 0 1000 500" role="img" aria-label="中原地圖"></svg><div class="map-compass">北<br>▲</div><div class="map-scale">地理位置依現有座標資料投影｜道路為重建走廊</div></div>
- <div class="map-footer"><span id="map-status">選擇城池查看治理資訊</span><span>第一階段區域：4城・1關・1渡口</span></div>
+ <div class="map-footer"><span id="map-status">選擇城池查看治理資訊</span><span>中原西部：4城・1關・1渡口</span></div>
 </section>
 <aside class="detail-panel"><div class="panel-tabs"><span id="panel-view">內政</span><span class="panel-kicker">指令與情報</span></div><div id="detail-content" class="detail-content"></div></aside>
 </main>
 <footer class="statusbar"><div id="message-log">新局開始。請選擇城池，查看內政與軍事資料。</div><span id="save-status">尚未存檔</span></footer>
+<dialog id="scenario-select-dialog" class="scenario-select-dialog">
+ <div class="scenario-select-head"><small>東漢・初平元年正月｜190 CE</small><h2>選擇你的君主</h2><p>關東州郡已起兵討伐董卓。選擇一方，開始經營城池、任用武將與部署軍隊。</p></div>
+ <div class="scenario-choice-grid">
+  <button type="button" class="scenario-choice" data-start-faction="faction_dong_zhuo"><strong>董卓</strong><small>司隸・雒陽｜太師</small><span>掌握雒陽，面對關東諸侯聯軍。</span></button>
+  <button type="button" class="scenario-choice" data-start-faction="faction_zhang_miao"><strong>張邈</strong><small>兗州・陳留｜陳留太守</small><span>以陳留為根據地，加入討董聯軍。</span></button>
+ </div>
+ <div class="scenario-select-note">本次先開放目前中原西部地圖中有明確城池依據的兩方。許縣、中牟的190年實際控制歸屬尚待考證，暫列中立；其他聯軍駐地會隨地圖擴充加入。人口、金錢、糧食、城防與兵力為遊戲平衡設定，並非史實統計。</div>
+</dialog>
 <dialog id="turn-dialog" class="turn-dialog"><div class="dialog-head"><div><small>季度報告</small><h2>確認本季結算</h2></div><button id="close-dialog" class="icon-button" aria-label="關閉">✕</button></div><div id="turn-report"></div><div class="dialog-actions"><button id="cancel-turn">返回</button><button id="confirm-turn" class="primary">確認結算</button></div></dialog>
 <script type="module" src="./game.js"></script>
 </body>

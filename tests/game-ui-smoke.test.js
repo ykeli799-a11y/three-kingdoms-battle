@@ -12,6 +12,8 @@ import { createSaveEnvelope, importGameSave } from "../src/systems/save-system.j
 import { createTestScenarioState, TEST_SCENARIO_METADATA } from "../game/scenario-test.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 import { loadSan11Generals, renderPersonnelView } from "../game/personnel.js";
+import { createScenario190State, SCENARIO_190_METADATA } from "../game/scenario-190.js";
+import { normalizeGeneralRecords } from "../src/data/generals.js";
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
   const state = createTestScenarioState();
@@ -146,6 +148,7 @@ test("personnel view shows city roster and wires governor and transfer commands"
     governorGeneralId: null, generalIds: [general.id]
   };
   const gameState = {
+    playerFactionId: "faction_a",
     cities: [city, { id: "city_b", name: "陳留", ownerFactionId: "faction_a", generalIds: [] }],
     generals: [{
       ...general, factionId: "faction_a", status: "available",
@@ -166,4 +169,87 @@ test("personnel view shows city roster and wires governor and transfer commands"
   assert.deepEqual(appointed, [["city_a", general.id]]);
   handlers["move:click"]();
   assert.deepEqual(moved, [[general.id, "city_a", "city_b"]]);
+});
+
+
+function makeScenarioGeneral(id, name) {
+  return {
+    id, name,
+    stats: { leadership: 80, war: 70, intelligence: 60, politics: 50, charisma: 40 },
+    source: { datasetId: "koei_san_data_san11", recordId: id.slice(-4) },
+    sourceData: { id: Number(id.slice(-4)), name }
+  };
+}
+
+test("190 CE playable scenario assigns only historically supported local rulers and cities", () => {
+  const database = [
+    makeScenarioGeneral("general_san11_0494", "董卓"),
+    makeScenarioGeneral("general_san11_0431", "張邈")
+  ];
+  const state = createScenario190State(database, "faction_zhang_miao");
+  assert.equal(SCENARIO_190_METADATA.year, 190);
+  assert.equal(state.playerFactionId, "faction_zhang_miao");
+  assert.equal(state.scenarioId, "scenario_190_anti_dong_zhuo_local");
+  assert.equal(state.factions.length, 2);
+  assert.equal(state.cities.find((city) => city.id === "city_luoyang").ownerFactionId, "faction_dong_zhuo");
+  assert.equal(state.cities.find((city) => city.id === "city_chenliu").ownerFactionId, "faction_zhang_miao");
+  assert.equal(state.cities.find((city) => city.id === "city_chenliu").governorGeneralId, "general_san11_0431");
+  assert.equal(state.cities.find((city) => city.id === "city_xu").ownerFactionId, null);
+  assert.equal(state.cities.find((city) => city.id === "city_zhongmu").ownerFactionId, null);
+  assert.deepEqual(state.cities.find((city) => city.id === "city_chenliu").generalIds, ["general_san11_0431"]);
+  assert.equal(state.generals.find((general) => general.id === "general_san11_0494").factionId, "faction_dong_zhuo");
+  assert.equal(state.generals.find((general) => general.id === "general_san11_0431").factionId, "faction_zhang_miao");
+});
+
+test("190 CE playable scenario rejects unsupported rulers and missing source generals", () => {
+  const database = [makeScenarioGeneral("general_san11_0494", "董卓")];
+  assert.throws(() => createScenario190State(database, "faction_not_on_map"), /SCENARIO_FACTION_NOT_PLAYABLE/);
+  assert.throws(() => createScenario190State(database, "faction_dong_zhuo"), /SCENARIO_GENERAL_NOT_FOUND/);
+});
+
+
+test("190 CE scenario rulers resolve to the actual San11 source records", () => {
+  const sourceRecords = JSON.parse(readFileSync(new URL("../data/san11/general.json", import.meta.url), "utf8"));
+  const database = normalizeGeneralRecords(sourceRecords);
+  const dongZhuo = database.find((general) => general.source.recordId === "494");
+  const zhangMiao = database.find((general) => general.source.recordId === "431");
+  assert.equal(dongZhuo.name, "董卓");
+  assert.equal(zhangMiao.name, "张邈");
+  const dongState = createScenario190State(database, "faction_dong_zhuo");
+  const zhangState = createScenario190State(database, "faction_zhang_miao");
+  assert.equal(dongState.generals.find((general) => general.id === "general_san11_0494").name, "董卓");
+  assert.equal(zhangState.generals.find((general) => general.id === "general_san11_0431").name, "张邈");
+  assert.equal(dongState.playerFactionId, "faction_dong_zhuo");
+  assert.equal(zhangState.playerFactionId, "faction_zhang_miao");
+});
+
+
+test("personnel view never offers commands for an enemy city's officers", () => {
+  const elements = {
+    "#general-search": { value: "", addEventListener() {}, focus() {}, setSelectionRange() {} }
+  };
+  const root = {
+    innerHTML: "",
+    querySelector(selector) { return elements[selector] || null; },
+    querySelectorAll() { return []; }
+  };
+  const enemyGeneral = {
+    id: "general_san11_0494", name: "董卓",
+    stats: { leadership: 74, war: 87, intelligence: 69, politics: 19, charisma: 37 },
+    source: { recordId: "494" }, portraitId: "ic_g_dongzhuo", biography: ""
+  };
+  const enemyCity = {
+    id: "city_luoyang", name: "雒陽", ownerFactionId: "faction_enemy",
+    governorGeneralId: null, generalIds: [enemyGeneral.id]
+  };
+  renderPersonnelView(root, [enemyGeneral], enemyGeneral.id, enemyCity, () => {}, {
+    playerFactionId: "faction_player",
+    cities: [enemyCity],
+    generals: [{
+      ...enemyGeneral, factionId: "faction_enemy", status: "available",
+      location: { type: "city", id: "city_luoyang" }
+    }]
+  }, () => {}, () => {});
+  assert.doesNotMatch(root.innerHTML, /id="appoint-governor"/);
+  assert.doesNotMatch(root.innerHTML, /id="move-general-here"/);
 });
