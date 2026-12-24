@@ -80,6 +80,7 @@ export function validateWorldMap(worldMap) {
   }
 
   const nodeIds = new Set();
+  const cityIds = new Set();
 
   worldMap.nodes.forEach((node, index) => {
     const path = `nodes[${index}]`;
@@ -123,8 +124,14 @@ export function validateWorldMap(worldMap) {
       errors.push(`${path}.confidence is invalid.`);
     }
 
-    if (node.type === "city" && !isNonEmptyString(node.cityId)) {
-      errors.push(`${path}.cityId is required for city nodes.`);
+    if (node.type === "city") {
+      if (!isNonEmptyString(node.cityId)) {
+        errors.push(`${path}.cityId is required for city nodes.`);
+      } else if (cityIds.has(node.cityId)) {
+        errors.push(`Duplicate city id: ${node.cityId}.`);
+      } else {
+        cityIds.add(node.cityId);
+      }
     }
 
     validateSourceRefs(node.sourceRefs, `${path}.sourceRefs`, errors);
