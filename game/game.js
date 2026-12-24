@@ -26,7 +26,7 @@ function cityForNode(nodeId) {
 }
 function position(node) {
   const x = 55 + ((node.coordinates.lon - MAP_BOUNDS.minLon) / (MAP_BOUNDS.maxLon - MAP_BOUNDS.minLon)) * 890;
-  const y = 55 + ((MAP_BOUNDS.maxLat - node.coordinates.lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * 590;
+  const y = 55 + ((MAP_BOUNDS.maxLat - node.coordinates.lat) / (MAP_BOUNDS.maxLat - MAP_BOUNDS.minLat)) * 390;
   return { x, y };
 }
 function svgElement(tag, attrs) {
@@ -60,10 +60,11 @@ function renderMap() {
     } else {
       group.append(svgElement("rect", { x: -6, y: -6, width: 12, height: 12, rx: node.type === "pass" ? 1 : 6, class: "node-dot" }));
     }
-    const label = svgElement("text", { x: 18, y: -9 });
+    const labelOffset = node.id === "node_zhongmu" ? { x: -62, y: -12 } : node.id === "crossing_guandu" ? { x: 18, y: 24 } : { x: 18, y: -9 };
+    const label = svgElement("text", labelOffset);
     label.textContent = node.name;
     group.append(label);
-    const kind = svgElement("text", { x: 18, y: 9, class: "node-kind" });
+    const kind = svgElement("text", { x: labelOffset.x, y: labelOffset.y + 18, class: "node-kind" });
     kind.textContent = node.type === "city" ? "城池" : node.type === "pass" ? "關隘" : "渡口";
     group.append(kind);
     group.addEventListener("click", () => selectNode(node.id));
@@ -77,6 +78,7 @@ function selectNode(nodeId) {
   selectedNodeId = nodeId;
   render();
   const node = NODE_BY_ID.get(nodeId);
+  $("map-status").textContent = node ? "目前選擇：" + node.name : "選擇地點";
   setMessage("已選擇：" + (node ? node.name : nodeId));
 }
 function renderHeader() {
@@ -147,6 +149,7 @@ function renderLandmark(node) {
     related.map((edge) => '<div class="order-item"><span>' + edge.routeKind + '</span><strong>' + edge.distanceKm + ' km</strong></div>').join("");
 }
 function render() {
+  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === currentView));
   renderHeader();
   renderMap();
   const node = NODE_BY_ID.get(selectedNodeId);
@@ -215,7 +218,7 @@ function downloadJson(raw) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url; link.download = "three-kingdoms-" + state.turn.year + "-turn-" + state.turn.turnNumber + ".json";
-  document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+  document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function exportSave() {
   const result = exportGameSave(state, { slotId: "manual", gameVersion: "0.1.0" });
