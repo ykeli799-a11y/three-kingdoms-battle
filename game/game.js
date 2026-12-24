@@ -559,6 +559,14 @@ function makeTurnPreview() {
   const result = previewSettlement(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   if (!result.ok) { setMessage("季度預覽失敗：" + result.error + " " + (result.details || []).join(" ")); return; }
   pendingPreview = result;
+  const siegeRows = (result.newSieges ?? []).map((siege) => {
+    const city = state.cities.find((item) => item.id === siege.cityId);
+    const army = (result.armies ?? []).find((item) => item.id === siege.attackerArmyId);
+    return '<div class="report-city"><strong>新形成圍城：</strong>' +
+      htmlEscape(city?.name || siege.cityId) + '，' +
+      htmlEscape(generalName(army?.commanderGeneralId)) + '之軍已抵達敵城，守軍 ' +
+      number(Object.values(city?.garrison ?? {}).reduce((sum, count) => sum + count, 0)) + ' 人。</div>';
+  }).join("");
   const encounterRows = (result.newBattles ?? []).map((battle) => {
     const attacker = (result.armies ?? []).find((army) => army.id === battle.attackerArmyId);
     const defender = (result.armies ?? []).find((army) => army.id === battle.defenderArmyId);
@@ -625,7 +633,7 @@ function makeTurnPreview() {
   $("turn-report").innerHTML =
     '<div class="notice">結算預覽不會修改目前存檔。確認後才會套用玩家命令、電腦勢力治理、城池收支與季度推進。</div>' +
     '<p>本季：' + result.from.year + '年 ' + SEASON_NAMES[result.from.season] + ' → 下一季：' + result.to.year + '年 ' + SEASON_NAMES[result.to.season] + '</p>' +
-    orders + aiRows + encounterRows + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
+    orders + aiRows + siegeRows + encounterRows + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
   $("turn-dialog").showModal();
 }
 function confirmTurn() {
@@ -637,7 +645,8 @@ function confirmTurn() {
   $("turn-dialog").close();
   render();
   const encounterCount = result.report.newBattles?.length ?? 0;
-  setMessage("季度結算完成：" + state.turn.year + "年" + SEASON_NAMES[state.turn.season] + "。已處理 " + result.report.cityCount + " 座城池。" + (encounterCount ? " 新增 " + encounterCount + " 場軍隊遭遇，請至軍事面板處理。" : ""));
+  const siegeCount = result.report.newSieges?.length ?? 0;
+  setMessage("季度結算完成：" + state.turn.year + "年" + SEASON_NAMES[state.turn.season] + "。已處理 " + result.report.cityCount + " 座城池。" + (siegeCount ? " 新增 " + siegeCount + " 處圍城，請至該城軍事面板決定攻城或圍困。" : "") + (encounterCount ? " 新增 " + encounterCount + " 場軍隊遭遇，請至軍事面板處理。" : ""));
 }
 function save() {
   const result = saveGame(STORAGE, "manual", state, { gameVersion: "0.1.0" });

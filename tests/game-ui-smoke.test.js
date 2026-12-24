@@ -340,4 +340,6 @@ test("military view exposes army formation, route orders, and battle resolution 
   assert.match(game, /持續圍困/);
   assert.match(game, /撤軍/);
   assert.match(game, /resolvePendingSiege/);
+  assert.match(game, /result\.newSieges/);
+  assert.match(game, /新形成圍城/);
 });
