@@ -124,3 +124,17 @@ body{background:#171512;color:#e8dfc9}
 .general-stat strong{font-size:16px;color:#382b1d}
 .general-bio{font-size:10px;line-height:1.65;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:560px){.general-browser{grid-template-columns:1fr}.general-list{max-height:25vh}.general-detail{max-height:32vh}}
+
+/* Original San11 portraits are loaded from the credited upstream portrait collection. */
+.portrait-frame{display:inline-flex;flex:none;align-items:center;justify-content:center;overflow:hidden;background:#392b20;border:1px solid #a88b58}
+.general-thumb{width:31px;height:39px}
+.general-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.general-thumb-fallback{width:31px;height:39px;font-size:8px}
+.general-portrait{width:78px;height:94px;border:2px solid #b7985e;box-shadow:0 2px 6px #30231866}
+.general-portrait img{width:100%;height:100%;object-fit:cover;display:block}
+.general-portrait-fallback{width:78px;height:94px;font-size:11px}
+.portrait-missing{display:grid;place-items:center;background:linear-gradient(145deg,#6d4731,#32251d);color:#e6d1a7;text-align:center}
+.portrait-credit{margin-top:8px;padding:6px 2px;color:#766548;font-size:8px;line-height:1.5}
+.portrait-credit a{color:#76502b;text-decoration:underline}
+.general-row{min-height:49px}
+.general-profile-head{align-items:center}
