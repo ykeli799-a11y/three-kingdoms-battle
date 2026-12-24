@@ -190,3 +190,9 @@ body{background:#171512;color:#e8dfc9}
 .map-node.deployment-node .node-kind{font-size:9px;fill:#f3c9a8}
 @media(max-width:760px){.map-heading-tools{gap:5px}.map-heading-tools>button{font-size:9px;padding:6px 7px}.map-legend span:nth-child(3){display:none}}
 @media(max-width:560px){.map-heading-tools{gap:3px}.map-heading-tools>button{font-size:8px;padding:5px 6px}.map-node.deployment-node text{font-size:15px}}
+
+
+/* Strategic army and encounter layer */
+.army-map-marker{pointer-events:none}.army-map-marker path{stroke:#211a12;stroke-width:2}.army-marker-player{fill:#e6c16f}.army-marker-enemy{fill:#b65c4b}.army-map-marker text{font:11px sans-serif;fill:#fff1d0;paint-order:stroke;stroke:#282116;stroke-width:3px;stroke-linejoin:round}
+.army-card,.battle-card{margin:7px 0;padding:9px;background:linear-gradient(145deg,#e9dfc4,#d4c39c);border:1px solid #a68b5b;color:#3d2f1e}
+.army-card strong,.battle-card strong{display:block;color:#593c20;font-size:12px}.army-card small,.battle-card small{display:block;color:#756142;font-size:9px;margin-top:3px}.army-card p,.battle-card p{margin:6px 0;font-size:10px;line-height:1.5}.battle-card{border:2px solid #9c493b;background:linear-gradient(145deg,#f0d6b8,#d7b18d)}.battle-card button{width:100%;margin-top:7px;background:linear-gradient(#923f31,#622a23);border-color:#b66d53;color:#fff0d2;font-size:11px}
