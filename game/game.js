@@ -25,7 +25,7 @@ const STORAGE = window.localStorage;
 let state = null;
 let selectedNodeId = "node_luoyang";
 let mapMode = "local";
-let currentView = "內政";
+let currentView = "天下";
 let pendingPreview = null;
 let san11Generals = [];
 let selectedGeneralId = null;
@@ -127,11 +127,15 @@ function renderMap() {
       svg.append(group);
     });
   }
-  $("map-mode-toggle").textContent = mapMode === "local" ? "天下概覽" : "中原細圖";
-  $("map-status").textContent = mapMode === "local" ? "中原細圖｜城池、關隘與道路" : "天下概覽｜顯示城池與已考證座標的歷史駐地";
+  $("map-mode-toggle").textContent = mapMode === "local" ? "顯示歷史駐地" : "隱藏歷史駐地";
+  $("map-status").textContent = mapMode === "local" ? "中原戰略區｜可操作城池、關隘與道路" : "歷史地名參照｜菱形標記不代表可操作城池或勢力領土";
+  const cityCount = state.cities.length;
+  const passCount = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass").length;
+  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜非完整天下地圖";
 }
 function selectNode(nodeId) {
   selectedNodeId = nodeId;
+  if (CITY_BY_NODE.has(nodeId) && currentView === "天下") currentView = "內政";
   render();
   const node = NODE_BY_ID.get(nodeId);
   const deployment = DEPLOYMENT_LOCATION_BY_ID.get(nodeId);
@@ -421,6 +425,59 @@ function resolveSiege(siegeId, action) {
     result.outcome === "assault_repulsed" ? "攻方受挫，守軍仍守住城池。" :
     result.outcome === "assault_success_defenders_hold" ? "攻方取得優勢，但守軍仍在，圍城繼續。" : ""));
 }
+
+function renderWorldOverview() {
+  const factionRows = state.factions.map((faction) => {
+    const cities = state.cities.filter((city) => city.ownerFactionId === faction.id);
+    const population = cities.reduce((sum, city) => sum + (city.population || 0), 0);
+    const gold = cities.reduce((sum, city) => sum + (city.gold || 0), 0);
+    const food = cities.reduce((sum, city) => sum + (city.food || 0), 0);
+    const garrison = cities.reduce((sum, city) =>
+      sum + Object.values(city.garrison || {}).reduce((subtotal, count) => subtotal + count, 0), 0);
+    const cityLinks = cities.map((city) => {
+      const node = WORLD_GEOGRAPHY_190.nodes.find((item) => item.cityId === city.id);
+      return node ? '<button class="overview-city-link" data-overview-node="' + htmlEscape(node.id) + '">' +
+        htmlEscape(city.name) + '</button>' : '';
+    }).join("");
+    return '<section class="faction-overview-card">' +
+      '<div class="faction-overview-heading"><strong>' + htmlEscape(faction.name) + '</strong>' +
+      '<span>君主・' + htmlEscape(faction.rulerName) + '</span></div>' +
+      '<div class="faction-overview-stats"><span>領有 ' + number(cities.length) + ' 城</span>' +
+      '<span>人口 ' + number(population) + '</span><span>駐軍 ' + number(garrison) + '</span>' +
+      '<span>金 ' + number(gold) + '</span><span>糧 ' + number(food) + '</span></div>' +
+      '<div class="faction-city-links">' + (cityLinks || '<small>尚無可操作城池</small>') + '</div></section>';
+  }).join("");
+  const neutralCities = state.cities.filter((city) => !city.ownerFactionId);
+  const neutralRows = neutralCities.map((city) => {
+    const node = WORLD_GEOGRAPHY_190.nodes.find((item) => item.cityId === city.id);
+    return node ? '<button class="overview-city-link neutral" data-overview-node="' + htmlEscape(node.id) + '">' +
+      htmlEscape(city.name) + '・中立</button>' : '';
+  }).join("");
+  const pendingOrders = state.turn.pendingOrders || [];
+  const player = state.factions.find((item) => item.id === state.playerFactionId);
+  const playerCities = state.cities.filter((city) => city.ownerFactionId === state.playerFactionId);
+  const armyCount = (state.armies || []).filter((army) => army.factionId === state.playerFactionId).length;
+  const battleCount = (state.pendingBattles || []).length;
+  const siegeCount = (state.pendingSieges || []).length;
+  $("panel-view").textContent = "天下";
+  $("detail-content").innerHTML =
+    '<div class="overview-intro"><small>初平元年・反董卓聯軍</small>' +
+    '<h2>天下局勢</h2><p>先選擇地圖上的城池，再進入內政、人事或軍事。季度結算會推進所有勢力。</p></div>' +
+    '<div class="overview-player"><span>你所扮演的勢力</span><strong>' + htmlEscape(player?.name || "未選擇") +
+    '・' + htmlEscape(player?.rulerName || "") + '</strong><div class="overview-player-stats">' +
+    '<span>' + number(playerCities.length) + ' 座領地</span><span>' + number(armyCount) + ' 支出征軍</span>' +
+    '<span>' + number(pendingOrders.length) + ' 項待執行命令</span></div></div>' +
+    '<div class="overview-section-title">各方諸侯</div>' + factionRows +
+    (neutralRows ? '<div class="overview-section-title">中立城池</div><div class="neutral-city-list">' + neutralRows + '</div>' : '') +
+    '<div class="overview-section-title">戰場情報</div><div class="overview-alerts">' +
+    '<div><strong>' + number(battleCount) + '</strong><span>待處理野戰</span></div>' +
+    '<div><strong>' + number(siegeCount) + '</strong><span>進行中圍城</span></div></div>' +
+    '<div class="notice">地圖目前只開放本劇本已建立資料的中原城池。歷史駐地參照不等於可操作領土；完整東漢天下地圖仍在擴充中。</div>';
+  document.querySelectorAll("[data-overview-node]").forEach((button) => {
+    button.addEventListener("click", () => selectNode(button.dataset.overviewNode));
+  });
+}
+
 function render() {
   if (!state) {
     setMessage("正在載入初平元年劇本與三國志11武將資料……");
@@ -433,7 +490,8 @@ function render() {
   const deployment = DEPLOYMENT_LOCATION_BY_ID.get(selectedNodeId);
   const city = cityForNode(selectedNodeId);
   $("panel-view").textContent = city ? currentView : deployment ? "歷史駐地" : "地理資訊";
-  if (city) renderCityPanel(city, node);
+  if (currentView === "天下" && !deployment) renderWorldOverview();
+  else if (city) renderCityPanel(city, node);
   else if (deployment) renderDeploymentLocation(deployment);
   else if (node) renderLandmark(node);
 }
@@ -656,7 +714,7 @@ function save() {
 function load() {
   const result = loadGame(STORAGE, "manual");
   if (!result.ok) { setMessage("讀檔失敗：" + result.error); return; }
-  state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "內政"; render(); setMessage("已載入本機存檔。");
+  state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render(); setMessage("已載入本機存檔。");
 }
 function downloadJson(raw) {
   const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
@@ -675,7 +733,7 @@ async function importSave(file) {
     const raw = await file.text();
     const result = importGameSave(raw);
     if (!result.ok) { setMessage("匯入失敗：" + result.error); return; }
-    state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "內政"; render();
+    state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render();
     setMessage("匯入成功。請確認劇本與存檔版本後繼續遊玩。");
   } catch { setMessage("無法讀取匯入檔案。"); }
 }
@@ -712,7 +770,7 @@ document.querySelectorAll("[data-start-faction]").forEach((button) => {
       const capital = selectedFaction?.capitalCityId;
       const capitalNode = WORLD_GEOGRAPHY_190.nodes.find((node) => node.cityId === capital);
       selectedNodeId = capitalNode ? capitalNode.id : "node_luoyang";
-      currentView = "內政";
+      currentView = "天下";
       render();
       $("scenario-select-dialog").close();
       const faction = state.factions.find((item) => item.id === state.playerFactionId);

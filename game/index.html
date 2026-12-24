@@ -15,13 +15,13 @@
 </header>
 <main class="game-layout">
 <nav class="side-nav" aria-label="主選單">
- <button class="nav-item active" data-view="內政"><span>城</span>內政</button><button class="nav-item" data-view="人事"><span>將</span>人事</button><button class="nav-item" data-view="軍事"><span>兵</span>軍事</button><button class="nav-item" data-view="情報"><span>報</span>情報</button><button class="nav-item" data-view="設定"><span>策</span>設定</button>
+ <button class="nav-item active" data-view="天下"><span>勢</span>天下</button><button class="nav-item" data-view="內政"><span>城</span>內政</button><button class="nav-item" data-view="人事"><span>將</span>人事</button><button class="nav-item" data-view="軍事"><span>兵</span>軍事</button><button class="nav-item" data-view="情報"><span>報</span>情報</button><button class="nav-item" data-view="設定"><span>策</span>設定</button>
  <div class="nav-spacer"></div><div class="faction-mark"><small>目前勢力</small><strong id="current-faction-name">載入中</strong><span id="current-ruler-name">載入君主</span></div>
 </nav>
 <section class="map-section">
- <div class="map-heading"><div><small>漢末中原・州郡戰略圖</small><h1>中原局勢</h1></div><div class="map-heading-tools"><div class="map-legend"><span><i class="legend-city"></i>城池</span><span><i class="legend-pass"></i>關隘</span><span><i class="legend-road"></i>道路</span><span><i class="legend-deployment"></i>歷史駐地</span></div><button id="map-mode-toggle" type="button">天下概覽</button></div></div>
+ <div class="map-heading"><div><small>初平元年・190年戰略區域</small><h1>中原戰略圖</h1></div><div class="map-heading-tools"><div class="map-legend"><span><i class="legend-city"></i>城池</span><span><i class="legend-pass"></i>關隘</span><span><i class="legend-road"></i>道路</span><span><i class="legend-deployment"></i>歷史駐地</span></div><button id="map-mode-toggle" type="button">顯示歷史駐地</button></div></div>
  <div class="map-frame"><svg id="world-map" viewBox="0 0 1000 500" role="img" aria-label="中原地圖"></svg><div class="map-compass">北<br>▲</div><div class="map-scale">地理位置依現有座標資料投影｜道路為重建走廊</div></div>
- <div class="map-footer"><span id="map-status">選擇城池查看治理資訊</span><span>中原西部：4城・1關・1渡口</span></div>
+ <div class="map-footer"><span id="map-status">選擇城池查看治理資訊</span><span id="map-coverage">可操作城池與關隘</span></div>
 </section>
 <aside class="detail-panel"><div class="panel-tabs"><span id="panel-view">內政</span><span class="panel-kicker">指令與情報</span></div><div id="detail-content" class="detail-content"></div></aside>
 </main>
