@@ -71,7 +71,7 @@ export function getNextTurnDate(turn) {
  * Preview all city economy calculations for the current three-month turn.
  * This function never changes the supplied game state.
  */
-export function previewSettlement(state, rules) {
+export function previewSettlement(state, rules, worldMap = null, movementRules = null) {
   const stateErrors = validateTurnState(state);
   if (stateErrors.length > 0) {
     return { ok: false, error: "INVALID_TURN_STATE", details: stateErrors };
@@ -124,6 +124,29 @@ export function previewSettlement(state, rules) {
       code: warning
     }))
   );
+
+  const armies = state.armies ?? [];
+  let armyPreviews = [];
+  let armyReports = [];
+  if (armies.length > 0) {
+    if (!worldMap || !movementRules) {
+      return {
+        ok: false,
+        error: "MISSING_MOVEMENT_CONTEXT",
+        details: ["A worldMap and movementRules are required when the state contains armies."]
+      };
+    }
+    const movementResult = advanceArmiesForTurn(armies, worldMap, movementRules);
+    if (!movementResult.ok) {
+      return {
+        ok: false,
+        error: "INVALID_ARMY_MOVEMENT",
+        details: movementResult.details ?? [movementResult.error]
+      };
+    }
+    armyPreviews = movementResult.armies;
+    armyReports = movementResult.reports;
+  }
 
   return {
     ok: true,
