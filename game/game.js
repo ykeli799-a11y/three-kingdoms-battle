@@ -10,6 +10,7 @@ import { validateWorldMap } from "../src/map/geography.js";
 import { createScenario190State, SCENARIO_190_METADATA } from "./scenario-190.js";
 import { loadSan11Generals, renderPersonnelView } from "./personnel.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
+import { SCENARIO_190_COALITION_DEPLOYMENTS, SCENARIO_190_DEPLOYMENT_LOCATIONS } from "../src/data/scenario-190-deployments.js";
 
 const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
@@ -160,10 +161,24 @@ function renderCityPanel(city, node) {
       '<article class="history-event"><small>' + htmlEscape(event.date) + '</small><strong>' +
       htmlEscape(event.title) + '</strong><p>' + htmlEscape(event.summary) + '</p></article>'
     ).join("");
-    const leaders = SCENARIO_190_HISTORY.coalitionLeaders.map((leader) =>
-      '<div class="history-leader"><strong>' + htmlEscape(leader.name) + '</strong><span>' +
-      htmlEscape(leader.office) + '</span><small>' + htmlEscape(leader.deployment) + '</small></div>'
-    ).join("");
+    const deploymentLocationById = new Map(SCENARIO_190_DEPLOYMENT_LOCATIONS.map((location) => [location.id, location]));
+    const leaders = SCENARIO_190_COALITION_DEPLOYMENTS.map((leader) => {
+      const base = leader.administrativeBaseLocationId ? deploymentLocationById.get(leader.administrativeBaseLocationId) : null;
+      const deployment = leader.deploymentLocationId ? deploymentLocationById.get(leader.deploymentLocationId) : null;
+      const roleLabel = leader.role === "deployment_unconfirmed" ? "駐地未能確認" :
+        leader.role === "administrative_base" ? "行政駐地" : "軍事駐地";
+      const placeLabel = deployment ? deployment.name : "史料未明載";
+      const baseLabel = base ? "行政根據地：" + base.name : "";
+      const coordinateLabel = deployment && deployment.coordinates
+        ? "地理參照座標：" + deployment.coordinates.lat.toFixed(4) + "，" + deployment.coordinates.lon.toFixed(4) + "（" + deployment.coordinateConfidence + "）"
+        : deployment ? "地圖定位：" + deployment.coordinateConfidence + "，暫不繪製座標點" : "";
+      return '<div class="history-leader"><strong>' + htmlEscape(leader.generalName) + '</strong><span>' +
+        htmlEscape(leader.office || "聯軍將領") + '｜' + htmlEscape(roleLabel) + '</span><small>' +
+        htmlEscape(leader.deploymentLabel) + '：' + htmlEscape(placeLabel) + '</small>' +
+        (baseLabel ? '<small>' + htmlEscape(baseLabel) + '</small>' : '') +
+        (coordinateLabel ? '<small>' + htmlEscape(coordinateLabel) + '</small>' : '') +
+        (deployment ? '<small>' + htmlEscape(deployment.coordinateNote) + '</small>' : '') + '</div>';
+    }).join("");
     const sources = SCENARIO_190_HISTORY.sources.map((source) =>
       '<div class="history-source"><a href="' + htmlEscape(source.url) +
       '" target="_blank" rel="noopener noreferrer">' + htmlEscape(source.title) + '</a></div>'
