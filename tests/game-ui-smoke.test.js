@@ -72,6 +72,10 @@ test("190 CE historical chronicle records coalition events without inventing cit
   assert.equal(SCENARIO_190_HISTORY.events.length, 3);
   assert.ok(SCENARIO_190_HISTORY.coalitionLeaders.some((leader) => leader.name === "張邈" && leader.office === "陳留太守"));
   assert.ok(SCENARIO_190_HISTORY.coalitionLeaders.some((leader) => leader.name === "袁紹" && leader.deployment === "屯河內"));
+  assert.ok(SCENARIO_190_HISTORY.coalitionLeaders.some((leader) => leader.name === "袁術" && leader.deployment.includes("魯陽")));
+  assert.ok(SCENARIO_190_HISTORY.coalitionLeaders.some((leader) => leader.name === "王匡" && leader.deployment.includes("河內")));
+  assert.ok(SCENARIO_190_HISTORY.coalitionLeaders.some((leader) => leader.name === "張超" && leader.office === "廣陵太守"));
+  assert.ok(SCENARIO_190_HISTORY.sources.some((source) => source.id === "zizhi_tongjian_han_51"));
   assert.match(SCENARIO_190_HISTORY.cityNotes.city_luoyang.text, /留屯洛陽/);
   assert.match(SCENARIO_190_HISTORY.cityNotes.city_chenliu.text, /不能因此直接推定/);
   for (const note of Object.values(SCENARIO_190_HISTORY.cityNotes)) {
