@@ -1,0 +1,142 @@
+import { GEOGRAPHY_SOURCES_V1 } from "./geography-sources.js";
+
+const sourceById = new Map(GEOGRAPHY_SOURCES_V1.map((source) => [source.sourceId, source]));
+
+function refs(...sourceIds) {
+  return sourceIds.map((sourceId) => {
+    const source = sourceById.get(sourceId);
+    return {
+      sourceId,
+      title: source.title,
+      url: source.url
+    };
+  });
+}
+
+/**
+ * First continuous playable slice of the Eastern Han Central Plains.
+ *
+ * The 190 CE scenario uses historical city identities, not modern city-centre
+ * coordinates. Route lengths are corridor estimates, explicitly marked as
+ * geographic reconstruction rather than attested Han road mileage.
+ *
+ * The Chenliu ancient-seat coordinate is especially uncertain: a Qing
+ * geographical source places the Han-era walled seat about 20 li north of the
+ * later county seat. The point is an approximate reconstruction only.
+ */
+export const WORLD_GEOGRAPHY_190 = Object.freeze({
+  schemaVersion: 1,
+  coordinateSystem: "WGS84",
+  scenarioYear: 190,
+  regionId: "eastern_han_central_plains_west",
+  regionName: "東漢中原西部：雒陽—虎牢—陳留—許縣",
+  notes: [
+    "此為第一塊連續可玩區域，不是完整東漢天下地圖。",
+    "城市存在與行政背景優先參照《後漢書·郡國志》；座標以考古遺址或現代地理參照點作低精度定位。",
+    "陳留漢代故城的精確位置尚有疑義，採低可信度推定點，不可視為已確認遺址座標。",
+    "道路距離為沿地形走廊的遊戲用重建估算，不是史書記載里程，也不是兩點直線距離。",
+    "本資料未複製或重新散布 CHGIS 資料。"
+  ],
+  nodes: [
+    {
+      id: "node_luoyang",
+      cityId: "city_luoyang",
+      name: "雒陽",
+      type: "city",
+      coordinates: { lat: 34.719483, lon: 112.618301 },
+      evidenceType: "historical_attested",
+      confidence: "high",
+      validFromYear: 25,
+      validToYear: 220,
+      modernReference: "河南省洛陽市東部漢魏洛陽故城遺址",
+      coordinateBasis: "漢魏洛陽故城考古遺址代表點；非現代洛陽市中心。",
+      historicalNotes: "東漢都城。漢魏洛陽故城位於今洛陽市區以東約十五公里的伊洛平原。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "luoyang_henan_gov", "luoyang_site_coordinates")
+    },
+    {
+      id: "pass_hulao",
+      name: "虎牢關",
+      type: "pass",
+      coordinates: { lat: 34.847, lon: 113.199 },
+      evidenceType: "historical_attested",
+      confidence: "medium",
+      validFromYear: -500,
+      validToYear: 220,
+      modernReference: "河南省滎陽市汜水鎮虎牢關一帶",
+      coordinateBasis: "關隘區域代表點；不是已測定的東漢關門中心點。",
+      historicalNotes: "扼守中原東西交通要道，與成皋故城遺址及汜水谷地相關。具體城關範圍仍需考古資料細化。",
+      sourceRefs: refs("hulao_xingyang_gov", "hulao_pass_coordinates")
+    },
+    {
+      id: "node_chenliu",
+      cityId: "city_chenliu",
+      name: "陳留",
+      type: "city",
+      coordinates: { lat: 34.76, lon: 114.528 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -221,
+      validToYear: 221,
+      modernReference: "今河南省開封市祥符區陳留鎮以北約十公里的推定區域",
+      coordinateBasis: "以現代陳留鎮 GeoNames 參照點為基準，依清代方志所載漢代陳留故城在後世縣治北約二十里推估；不是實測遺址座標。",
+      historicalNotes: "東漢陳留郡治。故城具體位置與後世縣治有差異，需進一步考古確認；本點只供第一版路網測試及遊戲區域連接。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "chenliu_historical_geography", "chenliu_modern_reference", "chenliu_local_gov")
+    },
+    {
+      id: "node_xu",
+      cityId: "city_xu",
+      name: "許縣",
+      type: "city",
+      coordinates: { lat: 33.989372, lon: 114.019262 },
+      evidenceType: "historical_attested",
+      confidence: "medium",
+      validFromYear: -201,
+      validToYear: 220,
+      modernReference: "河南省許昌市建安區張潘鎮漢魏許都故城遺址",
+      coordinateBasis: "漢魏許都故城考古遺址代表點；東漢建安元年（196）後稱許都，190 劇本仍以許縣名義顯示。",
+      historicalNotes: "西漢初析置許縣；建安元年（196）曹操迎漢獻帝都許，故190年場景應稱許縣，不應提前稱許都。",
+      sourceRefs: refs("xu_county_history", "xu_site_archaeology", "xu_site_coordinates")
+    }
+  ],
+  edges: [
+    {
+      id: "road_luoyang_hulao",
+      from: "node_luoyang",
+      to: "pass_hulao",
+      distanceKm: 75,
+      routeKind: "mountain_pass",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "沿伊洛平原東出、接近成皋/虎牢關隘的地形走廊估算；非史書里程。",
+      historicalNotes: "洛陽向東通往成皋、虎牢的戰略走廊；具體漢代道路線位尚未確認。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "luoyang_henan_gov", "hulao_xingyang_gov")
+    },
+    {
+      id: "road_hulao_chenliu",
+      from: "pass_hulao",
+      to: "node_chenliu",
+      distanceKm: 150,
+      routeKind: "major_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "由虎牢關東出中原平原、通往陳留郡治方向的走廊估算；非史書里程。",
+      historicalNotes: "連接成皋關隘與陳留郡治方向。古道具體線位及渡河點仍待考證。",
+      sourceRefs: refs("hulao_xingyang_gov", "hou_hanshu_junguo_zhi", "chenliu_historical_geography")
+    },
+    {
+      id: "road_chenliu_xu",
+      from: "node_chenliu",
+      to: "node_xu",
+      distanceKm: 125,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "沿陳留南向許縣的平原交通走廊估算；非史書里程，尚無可確認的單一路線線位。",
+      historicalNotes: "連接陳留郡與潁川郡許縣方向的遊戲路網重建；後續需以漢代水系、古城與考古資料細化。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "chenliu_historical_geography", "xu_county_history")
+    }
+  ]
+});
