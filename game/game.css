@@ -233,3 +233,23 @@ body{background:#171512;color:#e8dfc9}
 .overview-alerts strong{font:21px serif;color:#7d3529}
 .overview-alerts span{font-size:9px;color:#5c4b32}
 @media(max-width:760px){.overview-intro h2{font-size:21px}.faction-overview-heading strong{font-size:15px}}
+
+/* Illustrated strategic-map symbols */
+.map-node .node-ring{r:23;fill:#211d16aa;stroke:#f3d99a;stroke-width:2.5;filter:drop-shadow(0 1px 2px #0009)}
+.map-node .city-medallion{fill:#d9c69a;stroke:#473622;stroke-width:2.5;filter:drop-shadow(0 2px 2px #16130e99)}
+.map-node .city-wall{fill:#6e5637;stroke:#38291c;stroke-width:1.5;stroke-linejoin:round}
+.map-node .city-gate{fill:#e4d2a8;stroke:#3e2d1c;stroke-width:1}
+.map-node .city-banner-pole{stroke:#e5d5ad;stroke-width:1.8}
+.map-node .city-banner{stroke:#e8d5a7;stroke-width:1;stroke-linejoin:round;filter:drop-shadow(0 1px 1px #17110b)}
+.map-node.city-neutral .city-medallion{fill:#c6c0aa}
+.map-node.selected .city-medallion{stroke:#fff0bd;stroke-width:3}
+.map-node .pass-medallion{fill:#b9b39b;stroke:#4b4231;stroke-width:2}
+.map-node .pass-symbol{fill:#62523a;stroke:#3e3324;stroke-width:1.4;stroke-linejoin:round}
+.map-node .crossing-medallion{fill:#9ab2ad;stroke:#354b49;stroke-width:2}
+.map-node .crossing-symbol{fill:none;stroke:#304e50;stroke-width:1.8;stroke-linecap:round}
+.army-banner-pole{stroke:#e6d4ad;stroke-width:2;filter:drop-shadow(0 1px 1px #17110b)}
+.army-marker-player{fill:#b64e3b;stroke:#f2d8a4;stroke-width:1.2}
+.army-marker-enemy{fill:#4e688b;stroke:#f2d8a4;stroke-width:1.2}
+.army-marker-base{fill:#e5d2a4;stroke:#382a1d;stroke-width:1}
+.army-map-marker text{font:bold 11px sans-serif;fill:#fff1d0;paint-order:stroke;stroke:#282116;stroke-width:3.5px;stroke-linejoin:round}
+@media(max-width:560px){.map-node .node-ring{r:20}.map-node text{font-size:16px}.army-map-marker text{font-size:10px}}
