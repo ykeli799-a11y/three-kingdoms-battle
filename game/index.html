@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#171b1c">
+<title>三國之戰｜天下</title>
+<link rel="stylesheet" href="./game.css">
+</head>
+<body>
+<header class="topbar">
+ <div class="brand"><span class="brand-mark">漢</span><div><strong>三國之戰</strong><small>天下局勢</small></div></div>
+ <div class="turn-display"><span id="scenario-name">190年・中原測試劇本</span><strong id="turn-label">初平元年　春</strong></div>
+ <div class="top-actions"><button id="preview-turn" class="primary">季度結算</button><button id="save-game">存檔</button><button id="load-game">讀檔</button><button id="export-game">匯出</button><button id="import-game">匯入</button><input id="import-file" type="file" accept="application/json,.json" hidden></div>
+</header>
+<main class="game-layout">
+<nav class="side-nav" aria-label="主選單">
+ <button class="nav-item active" data-view="內政"><span>城</span>內政</button><button class="nav-item" data-view="人事"><span>將</span>人事</button><button class="nav-item" data-view="軍事"><span>兵</span>軍事</button><button class="nav-item" data-view="情報"><span>報</span>情報</button><button class="nav-item" data-view="設定"><span>策</span>設定</button>
+ <div class="nav-spacer"></div><div class="faction-mark"><small>目前勢力</small><strong>中原軍</strong><span>測試君主</span></div>
+</nav>
+<section class="map-section">
+ <div class="map-heading"><div><small>天下地圖・第一區域</small><h1>雒陽周邊</h1></div><div class="map-legend"><span><i class="legend-city"></i>城池</span><span><i class="legend-pass"></i>關隘</span><span><i class="legend-road"></i>道路</span></div></div>
+ <div class="map-frame"><svg id="world-map" viewBox="0 0 1000 700" role="img" aria-label="中原地圖"></svg><div class="map-compass">北<br>▲</div><div class="map-scale">地理位置依現有座標資料投影｜道路為重建走廊</div></div>
+ <div class="map-footer"><span id="map-status">選擇城池查看治理資訊</span><span>第一階段區域：4城・1關・1渡口</span></div>
+</section>
+<aside class="detail-panel"><div class="panel-tabs"><span id="panel-view">內政</span><span class="panel-kicker">指令與情報</span></div><div id="detail-content" class="detail-content"></div></aside>
+</main>
+<footer class="statusbar"><div id="message-log">新局開始。請選擇城池，查看內政與軍事資料。</div><span id="save-status">尚未存檔</span></footer>
+<dialog id="turn-dialog" class="turn-dialog"><div class="dialog-head"><div><small>季度報告</small><h2>確認本季結算</h2></div><button id="close-dialog" class="icon-button" aria-label="關閉">✕</button></div><div id="turn-report"></div><div class="dialog-actions"><button id="cancel-turn">返回</button><button id="confirm-turn" class="primary">確認結算</button></div></dialog>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
