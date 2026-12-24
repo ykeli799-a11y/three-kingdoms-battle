@@ -11,6 +11,7 @@ import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { createSaveEnvelope, importGameSave } from "../src/systems/save-system.js";
 import { createTestScenarioState, TEST_SCENARIO_METADATA } from "../game/scenario-test.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
+import { SCENARIO_190_DEPLOYMENT_LOCATIONS, SCENARIO_190_COALITION_DEPLOYMENTS } from "../src/data/scenario-190-deployments.js";
 import { loadSan11Generals, renderPersonnelView } from "../game/personnel.js";
 import { createScenario190State, SCENARIO_190_METADATA } from "../game/scenario-190.js";
 import { normalizeGeneralRecords } from "../src/data/generals.js";
@@ -283,4 +284,32 @@ test("key 190 CE leaders have Traditional Chinese display names and are searchab
   });
   assert.match(root.innerHTML, /張邈/);
   assert.match(root.innerHTML, /搜尋結果 1 名/);
+});
+
+test("strategic overview map exposes only sourced, coordinate-backed deployment references", () => {
+  const mapped = SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates);
+  assert.deepEqual(mapped.map((location) => location.id), ["loc_henei_huai", "loc_ye", "loc_nanpi"]);
+  for (const location of mapped) {
+    assert.ok(Number.isFinite(location.coordinates.lat));
+    assert.ok(Number.isFinite(location.coordinates.lon));
+    assert.ok(location.sourceIds.length > 0);
+  }
+  for (const id of ["loc_suanzao", "loc_luyang", "loc_yingchuan"]) {
+    const location = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === id);
+    assert.equal(location.coordinates, null);
+    assert.equal(location.coordinateConfidence, "unresolved");
+  }
+  const yuanShao = SCENARIO_190_COALITION_DEPLOYMENTS.find((leader) => leader.generalName === "袁紹");
+  assert.equal(yuanShao.administrativeBaseLocationId, "loc_nanpi");
+  assert.equal(yuanShao.deploymentLocationId, "loc_henei_huai");
+});
+
+test("game page includes the overview toggle and renders historical deployment markers", () => {
+  const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
+  const js = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(html, /id="map-mode-toggle"/);
+  assert.match(js, /mapMode === "overview"/);
+  assert.match(js, /class: "map-node deployment-node/);
+  assert.match(js, /function renderDeploymentLocation/);
+  assert.match(js, /mapMode = mapMode === "local" \? "overview" : "local"/);
 });
