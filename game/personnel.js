@@ -33,31 +33,84 @@ export async function loadSan11Generals(options = {}) {
   return loadSan11GeneralDatabase(options);
 }
 
-export function renderPersonnelView(root, generals, selectedId, city, onSelect) {
+export function renderPersonnelView(root, generals, selectedId, city, onSelect, gameState = {}, onAppoint = () => {}, onMove = () => {}) {
   const query = root.querySelector("#general-search")?.value || "";
   const selected = generals.find((g) => g.id === selectedId) || generals[0] || null;
+  const gameGenerals = Array.isArray(gameState.generals) ? gameState.generals : [];
+  const gameCities = Array.isArray(gameState.cities) ? gameState.cities : [];
+  const cityGeneralIds = Array.isArray(city?.generalIds) ? city.generalIds : [];
+  const selectedGameGeneral = selected ? gameGenerals.find((g) => g.id === selected.id) || null : null;
   const filtered = generals.filter((g) => !query || g.name.includes(query) || String(g.source.recordId).includes(query));
   const roster = filtered.slice(0, 100).map((g) =>
-    '<button class="general-row ' + (selected && selected.id === g.id ? "active" : "") + '" data-general-id="' + g.id + '">' +
+    '<button class="general-row ' + (selected && selected.id === g.id ? "active" : "") + '" data-general-id="' + esc(g.id) + '">' +
     portraitMarkup(g, "general-thumb", "general-thumb-fallback") +
-    '<span class="general-row-name">' + esc(g.name) +
+    '<span class="general-row-name">' + esc(g.displayName || g.name) +
     '<small>原始編號 ' + esc(g.source.recordId) + ' · ' + esc(g.portraitId || "未提供肖像代碼") + '</small></span>' +
-    '<span class="general-row-stats">' + g.stats.leadership + ' / ' + g.stats.war + '</span></button>'
+    '<span class="general-row-stats">' + number(g.stats.leadership) + ' / ' + number(g.stats.war) + '</span></button>'
   ).join("");
+
+  const stationed = gameGenerals.filter((g) => cityGeneralIds.includes(g.id));
+  const stationedHtml = stationed.length ? stationed.map((g) => {
+    const source = generals.find((item) => item.id === g.id);
+    const name = source ? (source.displayName || source.name) : (g.displayName || g.name || g.id);
+    const post = city.governorGeneralId === g.id ? "太守" : "在城武將";
+    return '<div class="personnel-roster-row"><strong>' + esc(name) + '</strong><span>' + post + '</span></div>';
+  }).join("") : '<div class="notice">本城目前沒有已配置的在籍武將。劇本配置完成後，這裡會列出本城所有武將。</div>';
+
+  let assignmentHtml = '<div class="notice">此人物目前尚未加入本劇本；資料庫名鑑不會自動替武將編造勢力或所在城市。</div>';
+  if (selectedGameGeneral) {
+    const location = selectedGameGeneral.location || {};
+    if (location.type === "city") {
+      const locationCity = gameCities.find((item) => item.id === location.id);
+      assignmentHtml = '<div class="notice">目前所在：' + esc(locationCity?.name || location.id) +
+        '；勢力：' + esc(selectedGameGeneral.factionId || "未配置") + '</div>';
+    } else {
+      assignmentHtml = '<div class="notice">目前狀態：' + esc(location.type || selectedGameGeneral.status || "未配置") + '</div>';
+    }
+  }
+
+  const atSelectedCity = Boolean(selectedGameGeneral &&
+    selectedGameGeneral.location?.type === "city" &&
+    selectedGameGeneral.location.id === city.id &&
+    cityGeneralIds.includes(selectedGameGeneral.id) &&
+    selectedGameGeneral.factionId === city.ownerFactionId &&
+    city.ownerFactionId);
+  const friendlyDestinations = gameCities.filter((item) =>
+    item.id !== city.id && city.ownerFactionId && item.ownerFactionId === city.ownerFactionId
+  );
+  let actionHtml = '<div class="notice">目前尚未建立此人物的劇本任職資料，因此任命與調動按鈕不會對未配置武將開放。</div>';
+  if (atSelectedCity) {
+    const isGovernor = city.governorGeneralId === selectedGameGeneral.id;
+    const destinationOptions = friendlyDestinations.map((item) =>
+      '<option value="' + esc(item.id) + '">' + esc(item.name || item.id) + '</option>'
+    ).join("");
+    actionHtml = '<div class="personnel-actions"><button id="appoint-governor" ' +
+      (isGovernor ? "disabled" : "") + '>' + (isGovernor ? "目前已任命為太守" : "任命為本城太守") + '</button>' +
+      (friendlyDestinations.length ? '<select id="general-destination">' + destinationOptions + '</select><button id="move-general">調往友方城市</button>' : "") +
+      '</div>';
+  } else if (selectedGameGeneral && selectedGameGeneral.location?.type === "city" &&
+      selectedGameGeneral.factionId === city.ownerFactionId && city.ownerFactionId) {
+    actionHtml = '<div class="personnel-actions"><button id="move-general-here">調入本城</button></div>';
+  }
+
   const detail = selected ? '<section class="general-profile"><div class="general-profile-head">' +
     portraitMarkup(selected, "general-portrait", "general-portrait-fallback") +
-    '<div><h2>' + esc(selected.name) + '</h2><small>三國志11資料編號 ' + selected.id +
+    '<div><h2>' + esc(selected.displayName || selected.name) + '</h2><small>三國志11原始編號 ' + esc(selected.source.recordId) +
     ' · 肖像索引：' + esc(selected.portraitId || "無") + '</small></div></div><div class="general-stat-grid">' +
     [["統率",selected.stats.leadership],["武力",selected.stats.war],["智力",selected.stats.intelligence],["政治",selected.stats.politics],["魅力",selected.stats.charisma]]
     .map(([label,value]) => '<div class="general-stat"><span>'+label+'</span><strong>'+number(value)+'</strong></div>').join("") +
     '</div><div class="notice">使用既有三國志11人物肖像圖庫；依武將姓名對應原圖，未找到的肖像會明確標示，不會以生成圖替代。</div>' +
     '<div class="section-title">人物列傳</div><p class="general-bio">' + esc(selected.biography || "原始資料沒有列傳。").replace(/\r?\n/g,"<br>") +
-    '</p><div class="section-title">目前遊戲配置</div><div class="notice">此測試劇本尚未配置武將所屬勢力與城市，不會擅自替人物編造歸屬。</div></section>' : '<div class="notice">沒有符合條件的武將。</div>';
+    '</p><div class="section-title">目前任職與所在</div>' + assignmentHtml +
+    '<div class="section-title">本城在籍武將（' + stationed.length + '）</div><div class="personnel-roster">' + stationedHtml + '</div>' +
+    '<div class="section-title">人事命令</div>' + actionHtml + '</section>' : '<div class="notice">沒有符合條件的武將。</div>';
+
   root.innerHTML = '<div class="section-title">武將名鑑</div><div class="personnel-summary"><strong>' + generals.length + '</strong><span>名既有武將資料</span><span class="source-tag">三國志11資料庫</span></div>' +
     '<input id="general-search" class="general-search" type="search" placeholder="搜尋武將姓名或編號" value="' + esc(query) + '">' +
     '<div class="general-browser"><div class="general-list"><div class="list-caption">搜尋結果 ' + filtered.length + ' 名（最多顯示100名）</div>' + (roster || '<div class="notice">沒有搜尋結果。</div>') +
     '</div><div class="general-detail">' + detail + '</div></div>' +
     '<div class="portrait-credit">肖像來源：<a href="https://github.com/renmu123/koei_san_character_img" target="_blank" rel="noopener noreferrer">renmu123／koei_san_character_img</a>。圖像由原始圖庫載入，未複製進本遊戲儲存庫。</div>';
+
   root.querySelectorAll(".portrait-frame img").forEach((img) => img.addEventListener("error", () => {
     img.hidden = true;
     const fallback = img.parentElement.querySelector(".portrait-missing");
@@ -65,11 +118,19 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect) 
   }, { once: true }));
   root.querySelector("#general-search").addEventListener("input", (event) => {
     const value = event.target.value;
-    renderPersonnelView(root, generals, selectedId, city, onSelect);
+    renderPersonnelView(root, generals, selectedId, city, onSelect, gameState, onAppoint, onMove);
     const next = root.querySelector("#general-search");
     next.value = value;
     next.focus();
     next.setSelectionRange(value.length,value.length);
   });
   root.querySelectorAll("[data-general-id]").forEach((button) => button.addEventListener("click", () => onSelect(button.dataset.generalId)));
+  root.querySelector("#appoint-governor")?.addEventListener("click", () => onAppoint(city.id, selected.id));
+  root.querySelector("#move-general")?.addEventListener("click", () => {
+    const destinationId = root.querySelector("#general-destination")?.value;
+    if (destinationId) onMove(selected.id, city.id, destinationId);
+  });
+  root.querySelector("#move-general-here")?.addEventListener("click", () => {
+    onMove(selected.id, selectedGameGeneral.location.id, city.id);
+  });
 }
