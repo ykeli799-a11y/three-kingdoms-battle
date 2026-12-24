@@ -1,0 +1,24 @@
+name: Save tests
+
+on:
+  pull_request:
+    paths:
+      - "src/systems/save-system.js"
+      - "tests/save-system.test.js"
+      - ".github/workflows/save-tests.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  save-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run save tests
+        run: node --experimental-default-type=module --test tests/save-system.test.js
