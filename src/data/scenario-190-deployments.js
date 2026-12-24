@@ -19,9 +19,9 @@ export const SCENARIO_190_DEPLOYMENT_SOURCES = Object.freeze([
     type: "historical_chronicle"
   }),
   Object.freeze({
-    id: "huai_county_chgis",
-    title: "CHGIS：懷縣（東漢河內郡治地理參照）",
-    url: "https://tgaz.fudan.edu.cn/tgaz/placename/hvd_82453",
+    id: "henei_commandery_dila",
+    title: "中央研究院地名規範資料庫：河內郡（東漢行政中心）",
+    url: "https://authority.dila.edu.tw/place/search.php?code=PL000000024557",
     type: "historical_place_authority"
   }),
   Object.freeze({
@@ -47,10 +47,10 @@ export const SCENARIO_190_DEPLOYMENT_LOCATIONS = Object.freeze([
     id: "loc_henei_huai",
     name: "河內・懷縣",
     kind: "commandery_area",
-    coordinates: Object.freeze({ lat: 35.09044, lon: 113.32951 }),
+    coordinates: Object.freeze({ lat: 35.0553, lon: 113.3349 }),
     coordinateConfidence: "medium",
-    coordinateNote: "以CHGIS懷縣代表點定位東漢河內郡治區域；不是袁紹、王匡營帳的實測座標。",
-    sourceIds: Object.freeze(["huai_county_chgis"])
+    coordinateNote: "依中研院地名規範資料庫所列東漢河內郡行政中心座標作區域代表點；其治所在懷縣，並非袁紹、王匡營帳的實測座標。",
+    sourceIds: Object.freeze(["henei_commandery_dila"])
   }),
   Object.freeze({
     id: "loc_ye",
