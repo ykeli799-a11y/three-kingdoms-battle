@@ -96,3 +96,31 @@ body{background:#171512;color:#e8dfc9}
  .city-title{font-size:23px}
  .map-node text{font-size:18px}
 }
+
+/* Personnel browser: real SAN11 data, no fabricated assignments or replacement portraits */
+.personnel-summary{display:flex;align-items:baseline;gap:7px;margin:8px 0 12px;color:#675333;font-size:11px}
+.personnel-summary strong{font: bold 27px Georgia,serif;color:#593b20}
+.source-tag{margin-left:auto;padding:3px 6px;border:1px solid #9b8357;color:#70552f;font-size:9px}
+.general-search{width:100%;padding:9px 10px;margin-bottom:9px;background:#f3e8ca;border:1px solid #a58e60;color:#34291d;border-radius:2px}
+.general-browser{display:grid;grid-template-columns:minmax(100px,.8fr) minmax(0,1.2fr);gap:9px;min-height:0}
+.general-list{max-height:56vh;overflow:auto;border:1px solid #b4a078;background:#d2c19a}
+.list-caption{padding:7px;font-size:9px;color:#65533a;border-bottom:1px solid #b4a078}
+.general-row{width:100%;display:flex;align-items:center;gap:6px;padding:6px 5px;background:transparent;border:0;border-bottom:1px solid #b9a57a;border-radius:0;color:#3e3020;text-align:left}
+.general-row.active{background:#9d8050;color:#fff2d2}
+.general-seal{width:25px;height:29px;flex:none;display:grid;place-items:center;background:#8c342b;border:1px solid #d1ad6d;color:#f7e6bf;font:17px Georgia,serif}
+.general-row-name{min-width:0;flex:1;font-size:11px}
+.general-row-name small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px;color:#746246}
+.general-row-stats{font-size:9px;font-variant-numeric:tabular-nums}
+.general-detail{min-width:0;max-height:56vh;overflow:auto}
+.general-profile{padding:8px;background:#e8ddbd;border:1px solid #b6a176;color:#34291d}
+.general-profile-head{display:flex;align-items:center;gap:9px;margin-bottom:12px}
+.general-portrait-code{width:48px;height:58px;flex:none;display:grid;place-items:center;background:linear-gradient(145deg,#6d4731,#32251d);border:2px solid #b7985e;color:#f0d9a6;font:30px Georgia,serif}
+.general-profile h2{margin:0 0 4px;font:22px Georgia,serif;color:#56391f}
+.general-profile small{font-size:8px;color:#776548;overflow-wrap:anywhere}
+.general-stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.general-stat{padding:7px 4px;text-align:center;background:#d4c39c;border:1px solid #b6a176}
+.general-stat span,.general-stat strong{display:block}
+.general-stat span{font-size:9px;color:#766448}
+.general-stat strong{font-size:16px;color:#382b1d}
+.general-bio{font-size:10px;line-height:1.65;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:560px){.general-browser{grid-template-columns:1fr}.general-list{max-height:25vh}.general-detail{max-height:32vh}}

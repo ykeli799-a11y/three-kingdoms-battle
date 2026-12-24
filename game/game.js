@@ -8,6 +8,7 @@ import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { saveGame, loadGame, exportGameSave, importGameSave } from "../src/systems/save-system.js";
 import { validateWorldMap } from "../src/map/geography.js";
 import { createTestScenarioState, TEST_SCENARIO_METADATA } from "./scenario-test.js";
+import { loadSan11Generals, renderPersonnelView } from "./personnel.js";
 
 const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
@@ -19,6 +20,8 @@ let state = createTestScenarioState();
 let selectedNodeId = "node_luoyang";
 let currentView = "內政";
 let pendingPreview = null;
+let san11Generals = [];
+let selectedGeneralId = null;
 
 function number(value) { return new Intl.NumberFormat("zh-TW").format(value == null ? 0 : value); }
 function setMessage(message) { $("message-log").textContent = message; }
@@ -121,9 +124,10 @@ function renderCityPanel(city, node) {
     return;
   }
   if (currentView === "人事") {
-    $("detail-content").innerHTML = cityStats +
-      '<div class="section-title">武將任用</div><div class="notice">武將資料正規化模組（T001）仍在協作工作線。此頁預留太守、武將名單、任命與登用操作；目前不提供虛構武將。</div>' +
-      '<div class="order-item"><span>在城武將</span><strong>' + (city.generalIds || []).length + ' 人</strong></div>';
+    renderPersonnelView($("detail-content"), san11Generals, selectedGeneralId, city, (id) => {
+      selectedGeneralId = id;
+      render();
+    });
     return;
   }
   if (currentView === "軍事") {
@@ -299,6 +303,7 @@ $("import-file").addEventListener("change", (event) => {
   if (file) importSave(file);
   event.target.value = "";
 });
+loadSan11Generals().then((records) => { san11Generals = records; if (currentView === "人事") render(); }).catch((error) => setMessage(error.message));
 const mapCheck = validateWorldMap(WORLD_GEOGRAPHY_190);
 if (!mapCheck.valid) setMessage("地圖資料錯誤：" + mapCheck.errors.join(" "));
 render();
