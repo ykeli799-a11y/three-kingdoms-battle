@@ -409,7 +409,8 @@ function queueArmyCreation(cityId) {
     setMessage("請檢查主副將、兵力與軍糧設定。");
     return;
   }
-  const armyId = "army_" + state.turn.turnNumber + "_" + ((state.armies ?? []).length + 1);
+  const queuedArmies = (state.turn.pendingOrders ?? []).filter((order) => order.type === "CREATE_ARMY").length;
+  const armyId = "army_" + state.turn.turnNumber + "_" + ((state.armies ?? []).length + queuedArmies + 1);
   const pendingOrders = [...(state.turn.pendingOrders ?? [])];
   pendingOrders.push({ type: "CREATE_ARMY", armyId, cityId, commanderGeneralId, deputyGeneralIds,
     troopAllocation: { infantry, cavalry }, foodToLoad });
