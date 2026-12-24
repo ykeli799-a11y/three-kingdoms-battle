@@ -180,11 +180,15 @@ function renderCityPanel(city, node) {
       htmlEscape(node.evidenceType) + '</strong></div>';
     return;
   }
+  const currentFaction = state.factions.find((faction) => faction.id === state.playerFactionId);
   $("detail-content").innerHTML = cityStats +
-    '<div class="section-title">遊戲設定</div><div class="notice">本頁為獨立測試入口。所有城池資源與兵力皆為遊戲樣本，並非史實統計。</div>' +
-    '<button id="reset-game">重新開始測試劇本</button>';
+    '<div class="section-title">劇本設定</div><div class="notice">初平元年正月・反董卓聯軍。當前勢力：' +
+    htmlEscape(currentFaction?.name || "未選擇") + '。本區以史料可支持的兩方作為可選君主；其他州郡勢力將隨天下地圖擴充。</div>' +
+    '<div class="notice">人口、金錢、糧食、城防與駐軍是遊戲平衡值，不代表190年史實統計。</div>' +
+    '<button id="reset-game">重新選擇君主／開始新局</button>';
   $("reset-game").addEventListener("click", () => {
-    state = createTestScenarioState(); selectedNodeId = "node_luoyang"; currentView = "內政"; render(); setMessage("已重新開始測試劇本。");
+    $("scenario-select-dialog").showModal();
+    setMessage("選擇新君主將重新開始本局，尚未結算的命令不會保留。");
   });
 }
 function renderLandmark(node) {
