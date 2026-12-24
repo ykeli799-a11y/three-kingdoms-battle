@@ -10,9 +10,11 @@ function cityNodeForArmy(worldMap, army) {
 
 /** Create one saved siege record for each hostile army that arrives at an owned city. */
 export function detectCitySieges(armies, cities, worldMap, existingSieges = [], turnNumber = 1) {
-  if (!Array.isArray(armies) || !Array.isArray(cities) || !worldMap || !Array.isArray(worldMap.nodes)) {
+  if (!Array.isArray(armies) || !Array.isArray(cities)) {
     return { ok: false, error: "INVALID_SIEGE_SCAN_INPUT" };
   }
+  if (armies.length === 0) return { ok: true, armies: [], pendingSieges: [...(Array.isArray(existingSieges) ? existingSieges : [])], created: [] };
+  if (!worldMap || !Array.isArray(worldMap.nodes)) return { ok: false, error: "INVALID_SIEGE_SCAN_INPUT" };
   const pendingSieges = [...(Array.isArray(existingSieges) ? existingSieges : [])];
   const known = new Set(pendingSieges.map((siege) => siege.id));
   const created = [];
