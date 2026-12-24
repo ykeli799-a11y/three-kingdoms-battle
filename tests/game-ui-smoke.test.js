@@ -343,3 +343,19 @@ test("military view exposes army formation, route orders, and battle resolution 
   assert.match(game, /result\.newSieges/);
   assert.match(game, /新形成圍城/);
 });
+
+
+test("game opens on a readable faction overview before city management", () => {
+  const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(html, /data-view="天下"/);
+  assert.match(html, /id="map-coverage"/);
+  assert.match(html, /顯示歷史駐地/);
+  assert.match(game, /let currentView = "天下"/);
+  assert.match(game, /function renderWorldOverview/);
+  assert.match(game, /各方諸侯/);
+  assert.match(game, /待處理野戰/);
+  assert.match(game, /非完整天下地圖/);
+  assert.match(game, /if \(currentView === "天下" && !deployment\) renderWorldOverview\(\)/);
+  assert.match(game, /if \(CITY_BY_NODE\.has\(nodeId\) && currentView === "天下"\) currentView = "內政"/);
+});
