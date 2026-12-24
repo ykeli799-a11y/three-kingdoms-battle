@@ -1,4 +1,5 @@
 import { createBattleEncounter, resolveBattleEncounter, applyBattleResultToArmies } from "./battle-integration-system.js";
+import { BATTLE_INTEGRATION_RULES_V1 } from "../data/battle-integration-rules.js";
 
 function nodeById(worldMap, id) {
   return worldMap.nodes.find((node) => node.id === id) ?? null;
@@ -38,7 +39,7 @@ export function detectStrategicEncounters(armies, worldMap, existingBattles = []
         attackerArmy,
         defenderArmy,
         seed: turnNumber * 1009 + i * 97 + j * 31
-      }, { schemaVersion: 1, troopWeights: { infantry: 1, cavalry: 1.32, archers: 1.12, spearmen: 1.08 }, terrainDefense: { field: 1, city_siege: 1.25, pass: 1.2 } });
+      }, BATTLE_INTEGRATION_RULES_V1);
       if (!encounter.ok) continue;
       const battle = {
         id: encounter.encounter.battleId,
