@@ -60,6 +60,7 @@ export function normalizeGeneralRecord(record, options = {}) {
   const normalized = {
     id: `general_${idPrefix}_${sourceRecordId.padStart(4, "0")}`,
     name: record.name,
+    ...(typeof record.displayName === "string" ? { displayName: record.displayName } : {}),
     stats: normalizeStats(record, fieldMap),
     source: {
       datasetId: source.datasetId,
