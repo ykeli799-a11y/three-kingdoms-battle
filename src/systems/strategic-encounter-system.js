@@ -21,6 +21,8 @@ export function detectStrategicEncounters(armies, worldMap, existingBattles = []
     for (let j = i + 1; j < armies.length; j += 1) {
       const first = armies[i], second = armies[j];
       if (!first || !second || first.factionId === second.factionId ||
+          first.status === "retreating" || second.status === "retreating" ||
+          first.status === "leaderless" || second.status === "leaderless" ||
           first.currentNodeId !== second.currentNodeId) continue;
       const pairKey = [first.id, second.id].sort().join("|");
       if (existingPairs.has(pairKey)) continue;
