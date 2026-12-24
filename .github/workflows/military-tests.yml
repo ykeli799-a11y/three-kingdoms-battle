@@ -1,0 +1,26 @@
+name: Military tests
+
+on:
+  pull_request:
+    paths:
+      - "src/systems/military-system.js"
+      - "src/map/geography.js"
+      - "src/data/military-rules.js"
+      - "tests/military-system.test.js"
+      - ".github/workflows/military-tests.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  military-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run military tests
+        run: node --experimental-default-type=module --test tests/military-system.test.js
