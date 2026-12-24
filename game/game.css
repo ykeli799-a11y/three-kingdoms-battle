@@ -49,7 +49,7 @@ body{background:#171512;color:#e8dfc9}
 .map-heading h1{color:#f0dfb9;text-shadow:0 2px 3px #171b14}
 .map-heading small{color:#c5c1a4}
 .map-frame{background:#59664e}
-.map-frame:after{background:linear-gradient(90deg,#151a12aa,transparent 13%,transparent 87%,#151a12aa),linear-gradient(0deg,#151a1280,transparent 17%,transparent 82%,#151a1280);z-index:2}
+.map-frame:after{background:linear-gradient(90deg,#151a12aa,transparent 13%,transparent 87%,#151a12aa),linear-gradient(0deg,#151a1280,transparent 17%,transparent 82%,#151a1280);z-index:2}.map-compass,.map-scale{z-index:3}
 #world-map{position:relative;z-index:1}
 .terrain-contour{fill:none;stroke:#d5c99d;stroke-width:1.1;stroke-linecap:round;opacity:.24}
 .map-inner-frame{fill:none;stroke:#d0b47a;stroke-width:1.5;opacity:.5}
