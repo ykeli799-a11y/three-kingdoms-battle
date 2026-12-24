@@ -59,6 +59,7 @@ function resolveOfficerFates(side, generals, lossRatio, winner, rng, rules) {
   const ids = [side.commanderGeneralId, ...(side.deputyGeneralIds ?? [])].filter(Boolean);
   const incapacitated = [];
   const fates = [];
+  const generalUpdates = [];
   for (const id of ids) {
     if (rng() >= Math.min(0.72, lossRatio * 1.35)) continue;
     const roll = rng();
@@ -67,14 +68,15 @@ function resolveOfficerFates(side, generals, lossRatio, winner, rng, rules) {
     else if (roll < rules.captureChance + rules.deathChance) status = "dead";
     const general = generalById(generals, id);
     if (general) {
-      general.status = status;
-      if (status === "captured") general.location = { type: "prisoner", id: side.factionId };
-      if (status === "dead") general.location = { type: "dead", id: null };
+      const location = status === "captured"
+        ? { type: "prisoner", id: side.factionId }
+        : status === "dead" ? { type: "dead", id: null } : { ...general.location };
+      generalUpdates.push({ generalId: id, status, location });
     }
     incapacitated.push(id);
     fates.push({ generalId: id, status });
   }
-  return { incapacitated, fates };
+  return { incapacitated, fates, generalUpdates };
 }
 
 /**
@@ -145,14 +147,16 @@ export function resolveBattleEncounter(encounter, generals, rules) {
           survivors: attackerLosses.survivors, casualties: attackerLosses.casualties,
           casualtyCount: attackerLosses.total, morale: attackerMorale,
           retreat: !attackerWins, officerFates: attackerFates.fates,
-          incapacitatedGeneralIds: attackerFates.incapacitated
+          incapacitatedGeneralIds: attackerFates.incapacitated,
+          generalUpdates: attackerFates.generalUpdates
         },
         defender: {
           armyId: encounter.defender.id, factionId: encounter.defender.factionId,
           survivors: defenderLosses.survivors, casualties: defenderLosses.casualties,
           casualtyCount: defenderLosses.total, morale: defenderMorale,
           retreat: attackerWins, officerFates: defenderFates.fates,
-          incapacitatedGeneralIds: defenderFates.incapacitated
+          incapacitatedGeneralIds: defenderFates.incapacitated,
+          generalUpdates: defenderFates.generalUpdates
         }
       },
       power: { attacker: Math.round(attackerPower), defender: Math.round(defenderPower) }
@@ -177,6 +181,11 @@ export function applyBattleResultToArmies(armies, result, generals) {
   if (indexes.some((index) => index < 0)) return { ok: false, error: "BATTLE_ARMY_NOT_FOUND" };
   if (indexes[0] === indexes[1]) return { ok: false, error: "BATTLE_ARMY_COLLISION" };
   const nextArmies = armies.map((army) => ({ ...army, troops: { ...army.troops } }));
+  const nextGenerals = generals.map((general) => ({
+    ...general,
+    ...(isRecord(general.location) ? { location: { ...general.location } } : {}),
+    ...(isRecord(general.stats) ? { stats: { ...general.stats } } : {})
+  }));
   const reports = [];
   for (let i = 0; i < 2; i += 1) {
     const side = sideResults[i];
@@ -195,9 +204,15 @@ export function applyBattleResultToArmies(armies, result, generals) {
     army.morale = side.morale;
     army.status = side.retreat ? "retreating" : "stationed";
     army.lastBattleId = result.battleId;
-    const command = resolveArmyCommander(army, generals, side.incapacitatedGeneralIds ?? []);
+    for (const update of side.generalUpdates ?? []) {
+      const general = nextGenerals.find((item) => item.id === update.generalId);
+      if (!general) return { ok: false, error: "BATTLE_GENERAL_NOT_FOUND" };
+      general.status = update.status;
+      general.location = { ...update.location };
+    }
+    const command = resolveArmyCommander(army, nextGenerals, side.incapacitatedGeneralIds ?? []);
     if (command.ok) Object.assign(army, command.army);
     reports.push({ armyId: army.id, casualtyCount: side.casualtyCount, retreat: side.retreat, commanderGeneralId: army.commanderGeneralId ?? null });
   }
-  return { ok: true, armies: nextArmies, reports };
+  return { ok: true, armies: nextArmies, generals: nextGenerals, reports };
 }
