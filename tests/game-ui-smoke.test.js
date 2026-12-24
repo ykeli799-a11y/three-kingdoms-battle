@@ -13,6 +13,7 @@ import { createTestScenarioState, TEST_SCENARIO_METADATA } from "../game/scenari
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 import { loadSan11Generals, renderPersonnelView } from "../game/personnel.js";
 import { createScenario190State, SCENARIO_190_METADATA } from "../game/scenario-190.js";
+import { normalizeGeneralRecords } from "../src/data/generals.js";
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
   const state = createTestScenarioState();
@@ -203,4 +204,20 @@ test("190 CE playable scenario rejects unsupported rulers and missing source gen
   const database = [makeScenarioGeneral("general_san11_0494", "董卓")];
   assert.throws(() => createScenario190State(database, "faction_not_on_map"), /SCENARIO_FACTION_NOT_PLAYABLE/);
   assert.throws(() => createScenario190State(database, "faction_dong_zhuo"), /SCENARIO_GENERAL_NOT_FOUND/);
+});
+
+
+test("190 CE scenario rulers resolve to the actual San11 source records", () => {
+  const sourceRecords = JSON.parse(readFileSync(new URL("../data/san11/general.json", import.meta.url), "utf8"));
+  const database = normalizeGeneralRecords(sourceRecords);
+  const dongZhuo = database.find((general) => general.source.recordId === "494");
+  const zhangMiao = database.find((general) => general.source.recordId === "431");
+  assert.equal(dongZhuo.name, "董卓");
+  assert.equal(zhangMiao.name, "张邈");
+  const dongState = createScenario190State(database, "faction_dong_zhuo");
+  const zhangState = createScenario190State(database, "faction_zhang_miao");
+  assert.equal(dongState.generals.find((general) => general.id === "general_san11_0494").name, "董卓");
+  assert.equal(zhangState.generals.find((general) => general.id === "general_san11_0431").name, "张邈");
+  assert.equal(dongState.playerFactionId, "faction_dong_zhuo");
+  assert.equal(zhangState.playerFactionId, "faction_zhang_miao");
 });
