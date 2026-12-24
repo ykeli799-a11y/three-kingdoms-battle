@@ -29,7 +29,7 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
   coordinateSystem: "WGS84",
   scenarioYear: 190,
   regionId: "eastern_han_central_plains_west",
-  regionName: "東漢中原戰略區：雒陽—虎牢—陳留—許縣—鄴",
+  regionName: "東漢中原戰略區：雒陽—鄴—陳留—許縣—陽翟—宛",
   notes: [
     "此為第一塊連續可玩區域，不是完整東漢天下地圖。",
     "城市存在與行政背景優先參照《後漢書·郡國志》；座標以考古遺址或現代地理參照點作低精度定位。",
@@ -141,7 +141,37 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       historicalNotes: "官渡為交通渡口地名，建安五年（200）此地一帶發生官渡之戰。節點表示渡口與戰場區域，不表示戰場邊界或精確交戰位置。",
       battleYear: 200,
       sourceRefs: refs("guandu_battle_location", "guandu_bridge_coordinates")
-    }
+    },
+    {
+      id: "node_yangzhai",
+      cityId: "city_yangzhai",
+      name: "陽翟",
+      type: "city",
+      coordinates: { lat: 34.142, lon: 113.489 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -221,
+      validToYear: 220,
+      modernReference: "今河南省禹州市一帶",
+      coordinateBasis: "東漢潁川郡治陽翟的歷史行政地位依DILA地名規範資料庫；地圖座標採現代禹州市代表點作低可信度區域定位，不直接使用DILA原始GRS67座標，也不代表東漢城牆精確位置。",
+      historicalNotes: "陽翟為東漢潁川郡治。此處由歷史郡治參照升為可操作城池，但190年實際控制歸屬尚無足夠依據，開局保持中立。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "yingchuan_commandery_dila", "yangzhai_modern_reference")
+    },
+    {
+      id: "node_wan",
+      cityId: "city_wan",
+      name: "宛",
+      type: "city",
+      coordinates: { lat: 33.01398, lon: 112.55283 },
+      evidenceType: "historical_attested",
+      confidence: "low",
+      validFromYear: -206,
+      validToYear: 220,
+      modernReference: "今河南省南陽市宛城區漢宛城遺址一帶",
+      coordinateBasis: "採漢宛城遺址公開代表點；2024年考古研究確認漢代宛城及南陽郡治位置在今宛城區，但古城邊界仍未完全確定。",
+      historicalNotes: "宛為東漢南陽郡治，並是南陽盆地的重要城市。190年開局實際控制歸屬尚未在本劇本確認，故先列中立，不把袁術屯魯陽誤作宛城控制權。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "wan_city_archaeology_2024", "wan_city_site_coordinates")
+    },
   ],
   edges: [
     {
@@ -221,6 +251,33 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       distanceBasis: "兩個現代遺址區域代表點之間的短程走廊估算；非史書里程。",
       historicalNotes: "中牟古城區與官渡橋村渡口/戰場走廊之間的近距離連接。",
       sourceRefs: refs("zhongmu_ancient_city", "guandu_battle_location", "guandu_bridge_coordinates")
+    },
+
+    {
+      id: "road_xu_yangzhai",
+      from: "node_xu",
+      to: "node_yangzhai",
+      distanceKm: 75,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "依許縣與陽翟歷史地名區域位置推估的潁川北部交通走廊；非史書里程，也非已確認的單一道路線位。",
+      historicalNotes: "連接許縣與潁川郡治陽翟的低可信度戰略路廊；實際漢代道路與渡河點仍待考證。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "xu_county_history", "yingchuan_commandery_dila")
+    },
+    {
+      id: "road_yangzhai_wan",
+      from: "node_yangzhai",
+      to: "node_wan",
+      distanceKm: 185,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "依陽翟與宛兩處歷史城市代表點及伏牛山東側、南陽盆地北緣的區域交通方向估算；非史書里程，非已確認古道線位。",
+      historicalNotes: "此連線只代表潁川南部通往南陽盆地的低可信度戰略走廊；未經考古確認，不表示部隊可沿直線穿越山地。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "yingchuan_commandery_dila", "wan_city_archaeology_2024")
     },
     {
       id: "road_zhongmu_xu",

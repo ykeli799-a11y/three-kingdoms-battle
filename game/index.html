@@ -19,8 +19,8 @@
  <div class="nav-spacer"></div><div class="faction-mark"><small>目前勢力</small><strong id="current-faction-name">載入中</strong><span id="current-ruler-name">載入君主</span></div>
 </nav>
 <section class="map-section">
- <div class="map-heading"><div><small>初平元年・190年戰略區域</small><h1>中原戰略圖</h1></div><div class="map-heading-tools"><div class="map-legend"><span><i class="legend-city"></i>城池</span><span><i class="legend-pass"></i>關隘</span><span><i class="legend-road"></i>道路</span><span><i class="legend-territory"></i>勢力控制區</span><span><i class="legend-deployment"></i>歷史駐地</span></div><button id="map-mode-toggle" type="button">顯示歷史駐地</button></div></div>
- <div class="map-frame"><svg id="world-map" viewBox="0 0 1000 500" role="img" aria-label="中原地圖"></svg><div class="map-compass">北<br>▲</div><div class="map-scale">地理位置依現有座標資料投影｜色塊依城池歸屬推估，非史實疆界</div></div>
+ <div class="map-heading"><div><small>初平元年・190年戰略區域</small><h1>中原・潁川・南陽戰略圖</h1></div><div class="map-heading-tools"><div class="map-legend"><span><i class="legend-city"></i>城池</span><span><i class="legend-pass"></i>關隘</span><span><i class="legend-road"></i>道路</span><span><i class="legend-territory"></i>勢力控制區</span><span><i class="legend-deployment"></i>歷史駐地</span></div><button id="map-mode-toggle" type="button">切回中原局部</button></div></div>
+ <div class="map-frame"><svg id="world-map" viewBox="0 0 1000 500" role="img" aria-label="中原、潁川與南陽戰略地圖"></svg><div class="map-compass">北<br>▲</div><div class="map-scale">地理位置依現有座標資料投影｜色塊依城池歸屬推估，非史實疆界</div></div>
  <div class="map-footer"><span id="map-status">選擇城池查看治理資訊</span><span id="map-coverage">可操作城池與關隘</span></div>
 </section>
 <aside class="detail-panel"><div class="panel-tabs"><span id="panel-view">內政</span><span class="panel-kicker">指令與情報</span></div><div id="detail-content" class="detail-content"></div></aside>
@@ -33,7 +33,7 @@
   <button type="button" class="scenario-choice" data-start-faction="faction_zhang_miao"><strong>張邈</strong><small>兗州・陳留｜陳留太守</small><span>以陳留為根據地，加入討董聯軍。</span></button>
   <button type="button" class="scenario-choice" data-start-faction="faction_han_fu"><strong>韓馥</strong><small>冀州・鄴｜冀州牧</small><span>留守鄴城，掌握冀州根據地。</span></button>
  </div>
- <div class="scenario-select-note">本次開放董卓、張邈與韓馥三方。鄴城依韓馥留鄴的史料設定為其行政根據城；許縣、中牟的190年實際控制歸屬尚待考證，暫列中立；其他聯軍駐地會隨地圖擴充加入。人口、金錢、糧食、城防與兵力為遊戲平衡設定，並非史實統計。</div>
+ <div class="scenario-select-note">本次開放董卓、張邈與韓馥三方。鄴城依韓馥留鄴的史料設定為其行政根據城；許縣、中牟、陽翟與宛的190年實際控制歸屬尚待考證，開局暫列中立。陽翟與宛已納入可操作城池，後續將依史料逐步確認各地勢力與武將配置。人口、金錢、糧食、城防與兵力為遊戲平衡設定，並非史實統計。</div>
 </dialog>
 <dialog id="turn-dialog" class="turn-dialog"><div class="dialog-head"><div><small>季度報告</small><h2>確認本季結算</h2></div><button id="close-dialog" class="icon-button" aria-label="關閉">✕</button></div><div id="turn-report"></div><div class="dialog-actions"><button id="cancel-turn">返回</button><button id="confirm-turn" class="primary">確認結算</button></div></dialog>
 <script type="module" src="./game.js"></script>

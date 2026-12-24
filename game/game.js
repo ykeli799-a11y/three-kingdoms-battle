@@ -25,7 +25,7 @@ const DEPLOYMENT_LOCATION_BY_ID = new Map(SCENARIO_190_DEPLOYMENT_LOCATIONS.map(
 const STORAGE = window.localStorage;
 let state = null;
 let selectedNodeId = "node_luoyang";
-let mapMode = "local";
+let mapMode = "overview";
 let currentView = "天下";
 let pendingPreview = null;
 let san11Generals = [];
@@ -146,11 +146,11 @@ function renderMap() {
       svg.append(group);
     });
   }
-  $("map-mode-toggle").textContent = mapMode === "local" ? "顯示歷史駐地" : "隱藏歷史駐地";
-  $("map-status").textContent = mapMode === "local" ? "中原戰略區｜可操作城池、關隘與道路" : "歷史地名參照｜菱形標記不代表可操作城池或勢力領土";
+  $("map-mode-toggle").textContent = mapMode === "local" ? "顯示天下全覽" : "切回中原局部";
+  $("map-status").textContent = mapMode === "local" ? "中原核心區｜放大檢視城池與關隘" : "天下全覽｜含中原、潁川、南陽與歷史駐地參照";
   const cityCount = state.cities.length;
   const passCount = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass").length;
-  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜非完整天下地圖・色塊為控制區示意，非史實國界";
+  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜仍在擴充的東漢戰略區・色塊非史實國界";
 }
 function selectNode(nodeId) {
   selectedNodeId = nodeId;
