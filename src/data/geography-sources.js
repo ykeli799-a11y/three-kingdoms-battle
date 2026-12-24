@@ -130,5 +130,37 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     publisher: "高德地圖",
     sourceType: "modern_coordinate_reference",
     notes: "官渡橋村代表點，用作官渡渡口/戰場走廊的近似座標，不是古渡口的考古測量點。"
+  },,
+  {
+    sourceId: "yingchuan_commandery_dila",
+    title: "中央研究院地名規範資料庫：潁川郡（東漢郡級行政中心）",
+    url: "https://authority.dila.edu.tw/place/search.php?code=PL000000024924",
+    publisher: "中央研究院地名規範資料庫",
+    sourceType: "historical_place_authority",
+    notes: "確認東漢24至220年間潁川郡級行政中心位於今河南禹州一帶；資料庫原始座標為GRS67，本地圖不直接將該座標冒充WGS84。"
   },
+  {
+    sourceId: "yangzhai_modern_reference",
+    title: "禹州市地理位置參照",
+    url: "https://en.wikipedia.org/wiki/Yuzhou,_Henan",
+    publisher: "公開地理座標彙整",
+    sourceType: "modern_coordinate_reference",
+    notes: "只用現代禹州市代表座標作陽翟區域的低可信度地圖定位；不代表東漢陽翟城牆、城門或郡治建築的精確位置。"
+  },
+  {
+    sourceId: "wan_city_archaeology_2024",
+    title: "Animal use in Han dynasty cities: Zooarchaeological evidence from Yishengci, Nanyang",
+    url: "https://doi.org/10.1016/j.ara.2024.100514",
+    publisher: "Archaeological Research in Asia / Elsevier",
+    sourceType: "peer_reviewed_archaeology",
+    notes: "2024年研究指出漢代宛城為南陽郡治，並定位漢代宛城遺址於今南陽市宛城區；研究同時說明古城邊界仍未完全確定。"
+  },
+  {
+    sourceId: "wan_city_site_coordinates",
+    title: "漢宛城遺址座標參照",
+    url: "https://zh.wikipedia.org/wiki/宛城遗址",
+    publisher: "公開遺址座標彙整",
+    sourceType: "coordinate_reference",
+    notes: "僅用作漢宛城遺址區域代表點；不代表190年城牆邊界或精確城門位置。"
+  }
 ]);
