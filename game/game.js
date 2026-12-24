@@ -1,5 +1,6 @@
 import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
 import { drawMapArtwork } from "./map-art.js";
+import { buildTerritoryCells, factionColor } from "./territory-layer.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
@@ -53,6 +54,13 @@ function renderMap() {
   svg.replaceChildren();
   drawMapArtwork(svg);
   const positions = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, position(node)]));
+  const territoryLayer = svgElement("g", { class: "territory-layer", "aria-hidden": "true" });
+  const territoryCells = buildTerritoryCells(WORLD_GEOGRAPHY_190.nodes, state.cities, position, mapMode === "overview" ? 185 : 155);
+  territoryCells.forEach((cell) => {
+    const pathData = cell.points.map((point, index) => (index === 0 ? "M" : "L") + point.x.toFixed(1) + " " + point.y.toFixed(1)).join(" ") + " Z";
+    territoryLayer.append(svgElement("path", { d: pathData, fill: cell.color, class: "territory-cell", "data-faction": cell.factionId }));
+  });
+  svg.append(territoryLayer);
   WORLD_GEOGRAPHY_190.edges.forEach((edge) => {
     const a = positions.get(edge.from);
     const b = positions.get(edge.to);
@@ -73,11 +81,7 @@ function renderMap() {
     });
     group.append(svgElement("circle", { r: node.type === "city" ? 22 : 17, class: "node-ring" }));
     if (node.type === "city") {
-      const factionId = city?.ownerFactionId || "neutral";
-      const factionPalette = ["#a64f3e", "#526f83", "#8a7042", "#667a50", "#80618a", "#4c7774"];
-      let factionHash = 0;
-      for (let i = 0; i < factionId.length; i += 1) factionHash = (factionHash * 31 + factionId.charCodeAt(i)) >>> 0;
-      const bannerColor = city?.ownerFactionId ? factionPalette[factionHash % factionPalette.length] : "#8c8a7a";
+      const bannerColor = factionColor(city?.ownerFactionId);
       group.append(svgElement("circle", { r: 15, class: "city-medallion" }));
       group.append(svgElement("path", { d: "M-12 7 V-5 H-8 V-9 H-3 V-5 H2 V-9 H7 V-5 H12 V7 Z", class: "city-wall" }));
       group.append(svgElement("path", { d: "M-3 7 V1 Q0 -4 3 1 V7 Z", class: "city-gate" }));
@@ -146,7 +150,7 @@ function renderMap() {
   $("map-status").textContent = mapMode === "local" ? "中原戰略區｜可操作城池、關隘與道路" : "歷史地名參照｜菱形標記不代表可操作城池或勢力領土";
   const cityCount = state.cities.length;
   const passCount = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass").length;
-  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜非完整天下地圖";
+  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜非完整天下地圖・色塊為控制區示意，非史實國界";
 }
 function selectNode(nodeId) {
   selectedNodeId = nodeId;
