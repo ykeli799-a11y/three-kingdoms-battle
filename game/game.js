@@ -230,7 +230,7 @@ function renderCityPanel(city, node) {
       : controlled ? '<div class="notice">本城沒有可直接出征的武將。請先在人事頁解除職務或調入武將。</div>' : "";
     const playerArmies = (state.armies ?? []).filter((army) =>
       controlled && army.factionId === state.playerFactionId && army.currentNodeId === node.id &&
-      army.status !== "retreating" && army.status !== "leaderless"
+      army.status !== "leaderless"
     );
     const moveOptions = WORLD_GEOGRAPHY_190.nodes.filter((target) => target.id !== node.id).map((target) =>
       '<option value="' + htmlEscape(target.id) + '">' + htmlEscape(target.name) + '</option>'
@@ -313,6 +313,15 @@ function renderCityPanel(city, node) {
 function renderLandmark(node) {
   const related = WORLD_GEOGRAPHY_190.edges.filter((edge) => edge.from === node.id || edge.to === node.id);
   const armies = (state.armies ?? []).filter((army) => army.currentNodeId === node.id);
+  const playerArmies = armies.filter((army) => army.factionId === state.playerFactionId && army.status !== "leaderless");
+  const moveOptions = WORLD_GEOGRAPHY_190.nodes.filter((target) => target.id !== node.id).map((target) =>
+    '<option value="' + htmlEscape(target.id) + '">' + htmlEscape(target.name) + '</option>'
+  ).join("");
+  const movementForm = playerArmies.map((army) =>
+    '<div class="army-move-row"><strong>' + htmlEscape(generalName(army.commanderGeneralId)) + '之軍</strong>' +
+    '<select data-army-destination="' + htmlEscape(army.id) + '">' + moveOptions + '</select>' +
+    '<button data-queue-move="' + htmlEscape(army.id) + '">下達行軍</button></div>'
+  ).join("");
   const battles = (state.pendingBattles ?? []).filter((battle) => battle.locationNodeId === node.id);
   const battleRows = battles.map((battle) => {
     const attacker = state.armies.find((army) => army.id === battle.attackerArmyId);
@@ -336,9 +345,16 @@ function renderLandmark(node) {
     '<div class="section-title">相連道路</div>' +
     related.map((edge) => '<div class="order-item"><span>' + edge.routeKind + '</span><strong>' + edge.distanceKm + ' km</strong></div>').join("") +
     '<div class="section-title">駐留軍隊</div>' + (armyRows || '<div class="notice">目前沒有軍隊駐留。</div>') +
+    (movementForm ? '<div class="section-title">軍隊行軍</div>' + movementForm : '') +
     '<div class="section-title">戰場接觸</div>' + (battleRows || '<div class="notice">目前沒有待處理的敵軍遭遇。</div>');
   document.querySelectorAll("[data-resolve-battle]").forEach((button) => {
     button.addEventListener("click", () => resolveBattle(button.dataset.resolveBattle));
+  });
+  document.querySelectorAll("[data-queue-move]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const select = document.querySelector('[data-army-destination="' + button.dataset.queueMove + '"]');
+      if (select) queueArmyMovement(button.dataset.queueMove, select.value);
+    });
   });
 }
 function renderDeploymentLocation(location) {
