@@ -25,7 +25,7 @@ test("scenario uses only existing geography nodes and labels sample values as no
     state.cities.map((city) => city.nodeId).sort(),
     WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city").map((node) => node.id).sort()
   );
-  assert.equal(state.cities.length, 4);
+  assert.equal(state.cities.length, 5);
 });
 
 test("player can queue recruitment, preview it, and settle one quarter", () => {
