@@ -180,3 +180,13 @@ body{background:#171512;color:#e8dfc9}
 .scenario-choice:hover{background:#f6e9c8;border-color:#6e4c22;transform:translateY(-1px)}
 .scenario-select-note{margin:0 16px 16px;padding:10px 12px;background:#cdbb91;border-left:3px solid #86683b;color:#514631;font-size:10px;line-height:1.7}
 @media(max-width:560px){.scenario-select-head{padding:14px}.scenario-select-head h2{font-size:22px}.scenario-choice-grid{gap:7px;padding:10px}.scenario-choice{min-height:108px;padding:9px}.scenario-choice strong{font-size:20px}.scenario-select-note{margin:0 10px 10px;font-size:9px}}
+
+/* Strategic overview layer: administrative references and coalition deployments. */
+.map-heading-tools{display:flex;align-items:center;gap:12px}
+.map-heading-tools>button{font-size:10px;white-space:nowrap;padding:7px 10px;background:linear-gradient(#655337,#3d3324);border-color:#b5975e;color:#f0dfb9}
+.map-legend .legend-deployment{width:9px;height:9px;border-radius:1px;background:#d98a65;transform:rotate(45deg)}
+.map-node.deployment-node .deployment-dot{fill:#df9870;stroke:#512d20;stroke-width:2.5}
+.map-node.deployment-node text{font-size:17px}
+.map-node.deployment-node .node-kind{font-size:9px;fill:#f3c9a8}
+@media(max-width:760px){.map-heading-tools{gap:5px}.map-heading-tools>button{font-size:9px;padding:6px 7px}.map-legend span:nth-child(3){display:none}}
+@media(max-width:560px){.map-heading-tools{gap:3px}.map-heading-tools>button{font-size:8px;padding:5px 6px}.map-node.deployment-node text{font-size:15px}}
