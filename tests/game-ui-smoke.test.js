@@ -221,3 +221,34 @@ test("190 CE scenario rulers resolve to the actual San11 source records", () => 
   assert.equal(dongState.playerFactionId, "faction_dong_zhuo");
   assert.equal(zhangState.playerFactionId, "faction_zhang_miao");
 });
+
+
+test("personnel view never offers commands for an enemy city's officers", () => {
+  const elements = {
+    "#general-search": { value: "", addEventListener() {}, focus() {}, setSelectionRange() {} }
+  };
+  const root = {
+    innerHTML: "",
+    querySelector(selector) { return elements[selector] || null; },
+    querySelectorAll() { return []; }
+  };
+  const enemyGeneral = {
+    id: "general_san11_0494", name: "董卓",
+    stats: { leadership: 74, war: 87, intelligence: 69, politics: 19, charisma: 37 },
+    source: { recordId: "494" }, portraitId: "ic_g_dongzhuo", biography: ""
+  };
+  const enemyCity = {
+    id: "city_luoyang", name: "雒陽", ownerFactionId: "faction_enemy",
+    governorGeneralId: null, generalIds: [enemyGeneral.id]
+  };
+  renderPersonnelView(root, [enemyGeneral], enemyGeneral.id, enemyCity, () => {}, {
+    playerFactionId: "faction_player",
+    cities: [enemyCity],
+    generals: [{
+      ...enemyGeneral, factionId: "faction_enemy", status: "available",
+      location: { type: "city", id: "city_luoyang" }
+    }]
+  }, () => {}, () => {});
+  assert.doesNotMatch(root.innerHTML, /id="appoint-governor"/);
+  assert.doesNotMatch(root.innerHTML, /id="move-general-here"/);
+});
