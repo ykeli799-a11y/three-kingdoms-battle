@@ -141,8 +141,7 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       historicalNotes: "官渡為交通渡口地名，建安五年（200）此地一帶發生官渡之戰。節點表示渡口與戰場區域，不表示戰場邊界或精確交戰位置。",
       battleYear: 200,
       sourceRefs: refs("guandu_battle_location", "guandu_bridge_coordinates")
-    }
-
+    },
     {
       id: "node_yangzhai",
       cityId: "city_yangzhai",
