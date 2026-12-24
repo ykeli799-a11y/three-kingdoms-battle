@@ -31,6 +31,23 @@ test("Bao Xin's deployment is not guessed", () => {
   assert.equal(baoXin.deploymentLocationId, null);
 });
 
+test("Yingchuan seat and Nanyang Wan city are separate historical references, not army camps", () => {
+  const yangzhai = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === "loc_yingchuan_yangzhai");
+  const wan = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === "loc_nanyang_wan");
+  assert.deepEqual(yangzhai.coordinates, { lat: 34.1617, lon: 113.4762 });
+  assert.equal(yangzhai.coordinateDatum, "GRS67");
+  assert.equal(yangzhai.coordinateConfidence, "medium");
+  assert.match(yangzhai.coordinateNote, /孔伷屯潁川.*並未因此推定其軍營位於陽翟/);
+  assert.deepEqual(wan.coordinates, { lat: 33.01398, lon: 112.55283 });
+  assert.equal(wan.coordinateConfidence, "low");
+  assert.match(wan.coordinateNote, /不代表190年城牆邊界/);
+  assert.ok(yangzhai.sourceIds.includes("yingchuan_commandery_dila"));
+  assert.ok(wan.sourceIds.includes("wan_city_hubei_culture"));
+  assert.equal(SCENARIO_190_COALITION_DEPLOYMENTS.some((entry) =>
+    entry.deploymentLocationId === yangzhai.id || entry.deploymentLocationId === wan.id
+  ), false);
+});
+
 test("all named coalition deployment records are retained", () => {
   const names = SCENARIO_190_COALITION_DEPLOYMENTS.map((entry) => entry.generalName);
   for (const name of ["袁紹", "袁術", "韓馥", "孔伷", "劉岱", "張邈", "張超", "王匡", "橋瑁", "袁遺", "鮑信", "曹操"]) {
