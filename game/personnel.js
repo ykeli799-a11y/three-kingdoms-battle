@@ -70,13 +70,15 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
   }
 
   const atSelectedCity = Boolean(selectedGameGeneral &&
+    selectedGameGeneral.factionId === gameState.playerFactionId &&
+    city.ownerFactionId === gameState.playerFactionId &&
     selectedGameGeneral.location?.type === "city" &&
     selectedGameGeneral.location.id === city.id &&
     cityGeneralIds.includes(selectedGameGeneral.id) &&
     selectedGameGeneral.factionId === city.ownerFactionId &&
     city.ownerFactionId);
   const friendlyDestinations = gameCities.filter((item) =>
-    item.id !== city.id && city.ownerFactionId && item.ownerFactionId === city.ownerFactionId
+    item.id !== city.id && city.ownerFactionId === gameState.playerFactionId && item.ownerFactionId === gameState.playerFactionId
   );
   let actionHtml = '<div class="notice">目前尚未建立此人物的劇本任職資料，因此任命與調動按鈕不會對未配置武將開放。</div>';
   if (atSelectedCity) {
@@ -89,7 +91,7 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
       (friendlyDestinations.length ? '<select id="general-destination">' + destinationOptions + '</select><button id="move-general">調往友方城市</button>' : "") +
       '</div>';
   } else if (selectedGameGeneral && selectedGameGeneral.location?.type === "city" &&
-      selectedGameGeneral.factionId === city.ownerFactionId && city.ownerFactionId) {
+      selectedGameGeneral.factionId === gameState.playerFactionId && city.ownerFactionId === gameState.playerFactionId) {
     actionHtml = '<div class="personnel-actions"><button id="move-general-here">調入本城</button></div>';
   }
 
