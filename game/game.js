@@ -126,15 +126,21 @@ function renderCityPanel(city, node) {
     return;
   }
   if (currentView === "人事") {
-    renderPersonnelView($("detail-content"), san11Generals, selectedGeneralId, city, (id) => {
-      selectedGeneralId = id;
-      render();
-    });
+    renderPersonnelView(
+      $("detail-content"),
+      san11Generals,
+      selectedGeneralId,
+      city,
+      (id) => { selectedGeneralId = id; render(); },
+      state,
+      queueGovernorAppointment,
+      queueGeneralTransfer
+    );
     return;
   }
   if (currentView === "軍事") {
     $("detail-content").innerHTML = cityStats +
-      '<div class="section-title">軍事部署</div><div class="notice">現階段可檢視城池駐軍與徵兵。建立軍隊、配置主將與副將，需等待武將資料模組接入後開放。</div>' +
+      '<div class="section-title">軍事部署</div><div class="notice">現階段可檢視城池駐軍與徵兵。武將資料已接入；建軍、主副將配置與戰場部署介面仍在整合中。</div>' +
       '<div class="order-item"><span>步兵</span><strong>' + number(city.garrison && city.garrison.infantry) + '</strong></div>' +
       '<div class="order-item"><span>騎兵</span><strong>' + number(city.garrison && city.garrison.cavalry) + '</strong></div>';
     return;
@@ -219,6 +225,37 @@ function queueDevelopment(cityId, type) {
   setMessage("已下達命令：" + labels[type] + "。成本與效果將在季度預覽中顯示。");
   render();
 }
+function queueGovernorAppointment(cityId, generalId) {
+  state = {
+    ...state,
+    turn: {
+      ...state.turn,
+      pendingOrders: [...(state.turn.pendingOrders || []), { type: "APPOINT_GOVERNOR", cityId, generalId }]
+    }
+  };
+  pendingPreview = null;
+  setMessage("已下達人事命令：任命武將為本城太守，將於季度確認後生效。");
+  render();
+}
+function queueGeneralTransfer(generalId, fromCityId, toCityId) {
+  state = {
+    ...state,
+    turn: {
+      ...state.turn,
+      pendingOrders: [...(state.turn.pendingOrders || []), { type: "MOVE_GENERAL", generalId, fromCityId, toCityId }]
+    }
+  };
+  pendingPreview = null;
+  const from = state.cities.find((city) => city.id === fromCityId);
+  const to = state.cities.find((city) => city.id === toCityId);
+  setMessage("已下達人事命令：調動武將由" + (from?.name || fromCityId) + "前往" + (to?.name || toCityId) + "，將於季度確認後生效。");
+  render();
+}
+function generalName(generalId) {
+  const source = san11Generals.find((general) => general.id === generalId);
+  const inState = (state.generals || []).find((general) => general.id === generalId);
+  return source?.displayName || source?.name || inState?.name || generalId;
+}
 function showOrders() {
   const orders = state.turn.pendingOrders || [];
   const labels = {
@@ -228,10 +265,13 @@ function showOrders() {
     RESTORE_PUBLIC_ORDER: "恢復民心",
     UPGRADE_FORTIFICATION: "修築城防"
   };
-  const html = orders.length ? orders.map((order) =>
-    '<div class="order-item"><span>' + (labels[order.type] || order.type) + '</span><strong>' +
-    (order.type === "RECRUIT_TROOPS" ? number(order.count) + "人" : number(order.levels) + "級") + '</strong></div>'
-  ).join("") : '<div class="notice">目前沒有待執行命令。</div>';
+  const html = orders.length ? orders.map((order) => {
+    let detail = order.type === "RECRUIT_TROOPS" ? number(order.count) + "人" :
+      order.type === "APPOINT_GOVERNOR" ? generalName(order.generalId) :
+      order.type === "MOVE_GENERAL" ? generalName(order.generalId) + " → " + (state.cities.find((city) => city.id === order.toCityId)?.name || order.toCityId) :
+      number(order.levels) + "級";
+    return '<div class="order-item"><span>' + (labels[order.type] || order.type) + '</span><strong>' + htmlEscape(detail) + '</strong></div>';
+  }).join("") : '<div class="notice">目前沒有待執行命令。</div>';
   $("detail-content").insertAdjacentHTML("beforeend", '<div class="section-title">待執行命令</div><div id="orders-live">' + html + '</div>');
 }
 function makeTurnPreview() {
@@ -250,11 +290,22 @@ function makeTurnPreview() {
     DEVELOP_AGRICULTURE: "開發農業",
     DEVELOP_COMMERCE: "發展商業",
     RESTORE_PUBLIC_ORDER: "恢復民心",
-    UPGRADE_FORTIFICATION: "修築城防"
+    UPGRADE_FORTIFICATION: "修築城防",
+    APPOINT_GOVERNOR: "任命太守",
+    MOVE_GENERAL: "調動武將"
   };
   const orders = result.commandResults.map((order) => {
     if (order.type === "RECRUIT_TROOPS") {
       return '<div class="report-city">命令：徵兵 ' + number(order.troopsAdded) + ' 人，消耗金錢 ' + number(order.costs.gold) + '、糧食 ' + number(order.costs.food) + '。</div>';
+    }
+    if (order.type === "APPOINT_GOVERNOR") {
+      return '<div class="report-city">命令：' + commandLabels[order.type] + '，' + htmlEscape(generalName(order.generalId)) + '已接任太守。</div>';
+    }
+    if (order.type === "MOVE_GENERAL") {
+      const from = state.cities.find((city) => city.id === order.fromCityId);
+      const to = state.cities.find((city) => city.id === order.toCityId);
+      return '<div class="report-city">命令：' + commandLabels[order.type] + '，' + htmlEscape(generalName(order.generalId)) + '由' +
+        htmlEscape(from?.name || order.fromCityId) + '調往' + htmlEscape(to?.name || order.toCityId) + '。</div>';
     }
     return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) + '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
   }).join("");
