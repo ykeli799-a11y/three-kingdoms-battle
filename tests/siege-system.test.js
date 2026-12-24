@@ -79,6 +79,24 @@ test("assault records battle history and writes defender survivors back to city 
   assert.equal(state.cities[1].garrison.infantry, 1200);
 });
 
+test("a repulsed assault breaks the siege and sends the attacker into retreat", () => {
+  const state = makeState();
+  state.armies[0].troops = { infantry: 1000, cavalry: 0 };
+  state.generals.find((general) => general.id === "attacker").stats = { leadership: 10, war: 10 };
+  state.cities[1].garrison = { infantry: 30000, cavalry: 5000 };
+  state.cities[1].fortification = 100;
+  state.cities[1].publicOrder = 100;
+  const scan = detectCitySieges(state.armies, state.cities, worldMap, [], 2);
+  const pending = { ...state, armies: scan.armies, pendingSieges: scan.pendingSieges };
+  const result = resolvePendingSiege(pending, scan.created[0].id, "assault");
+  assert.equal(result.ok, true);
+  assert.equal(result.result.winner, "defender");
+  assert.equal(result.outcome, "assault_repulsed");
+  assert.equal(result.state.pendingSieges.length, 0);
+  assert.equal(result.state.armies[0].status, "retreating");
+  assert.ok(Object.values(result.state.cities[1].garrison).reduce((sum, count) => sum + count, 0) > 0);
+});
+
 test("withdraw removes siege and releases army from besieging status", () => {
   const state = makeState();
   const scan = detectCitySieges(state.armies, state.cities, worldMap, [], 2);
