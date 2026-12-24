@@ -150,7 +150,7 @@ function renderMap() {
   $("map-status").textContent = mapMode === "local" ? "中原戰略區｜可操作城池、關隘與道路" : "歷史地名參照｜菱形標記不代表可操作城池或勢力領土";
   const cityCount = state.cities.length;
   const passCount = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass").length;
-  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜色塊為控制區示意，非史實國界";
+  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜非完整天下地圖・色塊為控制區示意，非史實國界";
 }
 function selectNode(nodeId) {
   selectedNodeId = nodeId;
