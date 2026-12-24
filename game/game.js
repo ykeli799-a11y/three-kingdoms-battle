@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
 const NODE_BY_ID = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, node]));
 const CITY_BY_NODE = new Map(WORLD_GEOGRAPHY_190.nodes.filter((node) => node.cityId).map((node) => [node.id, node.cityId]));
-const MAP_BOUNDS = { minLon: 112.45, maxLon: 114.18, minLat: 33.88, maxLat: 34.92 };
+const MAP_BOUNDS = { minLon: 112.45, maxLon: 114.65, minLat: 33.88, maxLat: 34.92 };
 const STORAGE = window.localStorage;
 let state = createTestScenarioState();
 let selectedNodeId = "node_luoyang";
