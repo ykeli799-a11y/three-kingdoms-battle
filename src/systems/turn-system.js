@@ -69,7 +69,7 @@ export function getNextTurnDate(turn) {
  * Preview commands, city economy and army movement for the coming quarter.
  * All projections are calculated on temporary data; the source state is untouched.
  */
-export function previewSettlement(state, economyRules, worldMap = null, movementRules = null) {
+export function previewSettlement(state, economyRules, worldMap = null, movementRules = null, militaryRules = null) {
   const stateErrors = validateTurnState(state);
   if (stateErrors.length > 0) {
     return { ok: false, error: "INVALID_TURN_STATE", details: stateErrors };
@@ -81,7 +81,7 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
   const commandResult = executeTurnOrders(
     state,
     state.turn.pendingOrders ?? [],
-    { economyRules, worldMap, movementRules }
+    { economyRules, worldMap, movementRules, militaryRules }
   );
   if (!commandResult.ok) {
     return {
@@ -191,8 +191,8 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
 /**
  * Atomically apply queued commands, city economy, army movement and calendar advancement.
  */
-export function settleTurn(state, economyRules, worldMap = null, movementRules = null) {
-  const preview = previewSettlement(state, economyRules, worldMap, movementRules);
+export function settleTurn(state, economyRules, worldMap = null, movementRules = null, militaryRules = null) {
+  const preview = previewSettlement(state, economyRules, worldMap, movementRules, militaryRules);
   if (!preview.ok) return preview;
 
   const settledCities = [];
