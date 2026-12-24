@@ -86,13 +86,22 @@ function validateActiveRoute(army, worldMap) {
     errors.push("army.destinationNodeId must match the final route node.");
   }
 
+  if (typeof army.routeDistanceKm !== "number" || !Number.isFinite(army.routeDistanceKm) || army.routeDistanceKm <= 0) {
+    errors.push("army.routeDistanceKm must be positive.");
+  }
+  if (typeof army.distanceTravelledKm !== "number" || !Number.isFinite(army.distanceTravelledKm) || army.distanceTravelledKm < 0) {
+    errors.push("army.distanceTravelledKm must be non-negative.");
+  }
+
   const edgeById = new Map(worldMap.edges.map((edge) => [edge.id, edge]));
+  let validatedRouteDistanceKm = 0;
   for (let index = 0; index < army.routeEdgeIds.length; index += 1) {
     const edge = edgeById.get(army.routeEdgeIds[index]);
     if (!edge) {
       errors.push(`army route edge ${army.routeEdgeIds[index]} does not exist.`);
       continue;
     }
+    validatedRouteDistanceKm += edge.distanceKm;
     const from = army.routeNodeIds[index];
     const to = army.routeNodeIds[index + 1];
     const followsForward = edge.from === from && edge.to === to;
@@ -103,6 +112,13 @@ function validateActiveRoute(army, worldMap) {
     if (index === army.routeSegmentIndex && army.routeSegmentProgressKm > edge.distanceKm) {
       errors.push("army.routeSegmentProgressKm exceeds the current edge distance.");
     }
+  }
+
+  if (Math.abs(validatedRouteDistanceKm - army.routeDistanceKm) > 1e-6) {
+    errors.push("army.routeDistanceKm does not match the total route edge distance.");
+  }
+  if (army.distanceTravelledKm > army.routeDistanceKm + 1e-6) {
+    errors.push("army.distanceTravelledKm exceeds routeDistanceKm.");
   }
 
   if (army.routeSegmentIndex < army.routeEdgeIds.length) {
@@ -134,7 +150,7 @@ export function planArmyMovement(army, worldMap, destinationNodeId, rules) {
   if (!isNonEmptyString(destinationNodeId) || !worldMap.nodes.some((node) => node.id === destinationNodeId)) {
     return { ok: false, error: "DESTINATION_NOT_FOUND" };
   }
-  if (army.status === "marching") return { ok: false, error: "ARMY_ALREADY_MARCHING" };
+  if (army.status === "marching" || army.status === "out_of_supply") return { ok: false, error: "ARMY_ALREADY_MARCHING" };
   if (destinationNodeId === army.currentNodeId) return { ok: false, error: "ALREADY_AT_DESTINATION" };
 
   const route = findRoute(worldMap, army.currentNodeId, destinationNodeId);
