@@ -102,7 +102,7 @@ export function resolvePendingSiege(state, siegeId, action, rules = BATTLE_INTEG
     return { ok: false, error: "SIEGE_PARTICIPANTS_INVALID" };
   }
   if (action === "withdraw") {
-    const armies = state.armies.map((army) => army.id === attacker.id ? { ...army, status: "arrived", occupationCityId: null } : army);
+    const armies = state.armies.map((army) => army.id === attacker.id ? { ...army, status: "retreating", occupationCityId: null } : army);
     return { ok: true, state: { ...state, armies, pendingSieges: state.pendingSieges.filter((item) => item.id !== siege.id) }, outcome: "withdrawn" };
   }
   if (action === "continue") {
