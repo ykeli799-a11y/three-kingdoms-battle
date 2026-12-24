@@ -196,27 +196,64 @@ function renderCityPanel(city, node) {
   if (currentView === "軍事") {
     const armies = (state.armies ?? []).filter((army) => army.currentNodeId === node.id || army.originCityId === city.id);
     const armyRows = armies.map((army) => {
-      const commander = generalName(army.commanderGeneralId);
       const troops = Object.entries(army.troops ?? {}).map(([type, count]) => type + " " + number(count)).join("／");
-      return '<div class="army-card"><strong>' + htmlEscape(commander) + '之軍</strong><small>' +
+      return '<div class="army-card"><strong>' + htmlEscape(generalName(army.commanderGeneralId)) + '之軍</strong><small>' +
         htmlEscape(army.status || "駐紮") + '｜士氣 ' + number(army.morale) + '</small><p>' + htmlEscape(troops) +
         '</p><small>軍糧 ' + number(army.food) + '｜位置 ' + htmlEscape(NODE_BY_ID.get(army.currentNodeId)?.name || army.currentNodeId) + '</small></div>';
-    }).join("") || '<div class="notice">目前本城尚無出征軍隊。駐軍仍留在城池，由建軍命令編成部隊。</div>';
+    }).join("") || '<div class="notice">目前本城尚無出征軍隊。</div>';
     const battles = (state.pendingBattles ?? []).filter((battle) => battle.locationNodeId === node.id);
     const battleRows = battles.map((battle) => {
       const attacker = (state.armies ?? []).find((army) => army.id === battle.attackerArmyId);
       const defender = (state.armies ?? []).find((army) => army.id === battle.defenderArmyId);
       return '<div class="battle-card"><strong>遭遇戰待處理</strong><p>' +
         htmlEscape(generalName(attacker?.commanderGeneralId)) + ' 對 ' + htmlEscape(generalName(defender?.commanderGeneralId)) +
-        '</p><small>' + (battle.battleType === "pass" ? "關隘遭遇" : "野戰遭遇") + '｜雙方已在同一戰略節點相遇</small>' +
+        '</p><small>' + (battle.battleType === "pass" ? "關隘遭遇" : "野戰遭遇") + '</small>' +
         '<button data-resolve-battle="' + htmlEscape(battle.id) + '">進行戰鬥結算</button></div>';
     }).join("");
+    const availableGenerals = (state.generals ?? []).filter((general) =>
+      controlled && general.factionId === state.playerFactionId && general.location?.type === "city" &&
+      general.location.id === city.id && general.status === "available"
+    );
+    const generalOptions = availableGenerals.map((general) =>
+      '<option value="' + htmlEscape(general.id) + '">' + htmlEscape(generalName(general.id)) +
+      '（統率 ' + number(general.stats?.leadership) + '）</option>'
+    ).join("");
+    const createForm = controlled && availableGenerals.length
+      ? '<div class="section-title">編成出征軍</div><div class="notice">主將與最多兩名副將。兵力與軍糧會從本城扣除，確認季度命令後才正式編成。</div>' +
+        '<label class="army-form-label">主將<select id="army-commander">' + generalOptions + '</select></label>' +
+        '<label class="army-form-label">副將一<select id="army-deputy-1"><option value="">不配置</option>' + generalOptions + '</select></label>' +
+        '<label class="army-form-label">副將二<select id="army-deputy-2"><option value="">不配置</option>' + generalOptions + '</select></label>' +
+        '<div class="army-form-grid"><label class="army-form-label">步兵<input id="army-infantry" type="number" min="0" step="100" value="1000"></label>' +
+        '<label class="army-form-label">騎兵<input id="army-cavalry" type="number" min="0" step="100" value="0"></label>' +
+        '<label class="army-form-label">裝載糧食<input id="army-food" type="number" min="0" step="100" value="900"></label></div>' +
+        '<button id="create-army-button" class="army-command-button">編成軍隊</button>'
+      : controlled ? '<div class="notice">本城沒有可直接出征的武將。請先在人事頁解除職務或調入武將。</div>' : "";
+    const playerArmies = (state.armies ?? []).filter((army) =>
+      controlled && army.factionId === state.playerFactionId && army.currentNodeId === node.id &&
+      army.status !== "retreating" && army.status !== "leaderless"
+    );
+    const moveOptions = WORLD_GEOGRAPHY_190.nodes.filter((target) => target.id !== node.id).map((target) =>
+      '<option value="' + htmlEscape(target.id) + '">' + htmlEscape(target.name) + '</option>'
+    ).join("");
+    const movementForm = playerArmies.map((army) =>
+      '<div class="army-move-row"><strong>' + htmlEscape(generalName(army.commanderGeneralId)) + '之軍</strong>' +
+      '<select data-army-destination="' + htmlEscape(army.id) + '">' + moveOptions + '</select>' +
+      '<button data-queue-move="' + htmlEscape(army.id) + '">下達行軍</button></div>'
+    ).join("");
     $("detail-content").innerHTML = cityStats +
-      '<div class="section-title">軍事部署</div>' +
+      '<div class="section-title">城池駐軍</div>' +
       '<div class="order-item"><span>步兵</span><strong>' + number(city.garrison && city.garrison.infantry) + '</strong></div>' +
       '<div class="order-item"><span>騎兵</span><strong>' + number(city.garrison && city.garrison.cavalry) + '</strong></div>' +
+      createForm + (movementForm ? '<div class="section-title">行軍命令</div>' + movementForm : '') +
       '<div class="section-title">戰略軍隊</div>' + armyRows +
       '<div class="section-title">戰場接觸</div>' + (battleRows || '<div class="notice">本節點目前沒有待處理的敵軍遭遇。</div>');
+    $("create-army-button")?.addEventListener("click", () => queueArmyCreation(city.id));
+    document.querySelectorAll("[data-queue-move]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const select = document.querySelector('[data-army-destination="' + button.dataset.queueMove + '"]');
+        if (select) queueArmyMovement(button.dataset.queueMove, select.value);
+      });
+    });
     document.querySelectorAll("[data-resolve-battle]").forEach((button) => {
       button.addEventListener("click", () => resolveBattle(button.dataset.resolveBattle));
     });
@@ -359,6 +396,43 @@ function render() {
   else if (deployment) renderDeploymentLocation(deployment);
   else if (node) renderLandmark(node);
 }
+function queueArmyCreation(cityId) {
+  const commanderGeneralId = $("army-commander")?.value;
+  const deputyGeneralIds = [$("army-deputy-1")?.value, $("army-deputy-2")?.value].filter(Boolean);
+  const infantry = Number($("army-infantry")?.value ?? 0);
+  const cavalry = Number($("army-cavalry")?.value ?? 0);
+  const foodToLoad = Number($("army-food")?.value ?? 0);
+  if (!commanderGeneralId || !Number.isSafeInteger(infantry) || !Number.isSafeInteger(cavalry) ||
+      !Number.isSafeInteger(foodToLoad) || infantry < 0 || cavalry < 0 || foodToLoad < 0 ||
+      infantry + cavalry <= 0 || deputyGeneralIds.includes(commanderGeneralId) ||
+      new Set(deputyGeneralIds).size !== deputyGeneralIds.length) {
+    setMessage("請檢查主副將、兵力與軍糧設定。");
+    return;
+  }
+  const armyId = "army_" + state.turn.turnNumber + "_" + ((state.armies ?? []).length + 1);
+  const pendingOrders = [...(state.turn.pendingOrders ?? [])];
+  pendingOrders.push({ type: "CREATE_ARMY", armyId, cityId, commanderGeneralId, deputyGeneralIds,
+    troopAllocation: { infantry, cavalry }, foodToLoad });
+  state = { ...state, turn: { ...state.turn, pendingOrders } };
+  pendingPreview = null;
+  setMessage("已下達編軍命令。兵力、糧食與武將配置將在季度預覽中驗證。");
+  render();
+}
+
+function queueArmyMovement(armyId, destinationNodeId) {
+  if (!destinationNodeId) return;
+  const pendingOrders = [...(state.turn.pendingOrders ?? [])];
+  if (pendingOrders.some((order) => order.type === "MOVE_ARMY" && order.armyId === armyId)) {
+    setMessage("這支軍隊已有待執行的行軍命令。");
+    return;
+  }
+  pendingOrders.push({ type: "MOVE_ARMY", armyId, destinationNodeId });
+  state = { ...state, turn: { ...state.turn, pendingOrders } };
+  pendingPreview = null;
+  setMessage("已下達行軍命令。軍隊將依道路、關隘與補給推進。");
+  render();
+}
+
 function queueRecruitment(cityId) {
   const count = Number($("recruit-count").value);
   if (!Number.isSafeInteger(count) || count < 100 || count > 2000 || count % 100 !== 0) {
@@ -426,7 +500,9 @@ function showOrders() {
     RESTORE_PUBLIC_ORDER: "恢復民心",
     UPGRADE_FORTIFICATION: "修築城防",
     APPOINT_GOVERNOR: "任命太守",
-    MOVE_GENERAL: "調動武將"
+    MOVE_GENERAL: "調動武將",
+    CREATE_ARMY: "編成軍隊",
+    MOVE_ARMY: "軍隊行軍"
   };
   const html = orders.length ? orders.map((order) => {
     let detail = order.type === "RECRUIT_TROOPS" ? number(order.count) + "人" :
@@ -471,6 +547,14 @@ function makeTurnPreview() {
     }
     if (order.type === "APPOINT_GOVERNOR") {
       return '<div class="report-city">命令：' + commandLabels[order.type] + '，' + htmlEscape(generalName(order.generalId)) + '已接任太守。</div>';
+    }
+    if (order.type === "CREATE_ARMY") {
+      return '<div class="report-city">命令：編成軍隊，主將 ' + htmlEscape(generalName(order.commanderGeneralId)) +
+        '，兵力 ' + number(order.troopCount) + ' 人，裝載軍糧 ' + number(order.foodLoaded) + '。</div>';
+    }
+    if (order.type === "MOVE_ARMY") {
+      return '<div class="report-city">命令：軍隊行軍，路線 ' +
+        htmlEscape((order.route?.nodeIds ?? []).map((id) => NODE_BY_ID.get(id)?.name || id).join(" → ")) + '。</div>';
     }
     if (order.type === "MOVE_GENERAL") {
       const from = state.cities.find((city) => city.id === order.fromCityId);
