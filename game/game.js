@@ -1,4 +1,5 @@
 import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
+import { drawMapArtwork } from "./map-art.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
@@ -38,6 +39,7 @@ function svgElement(tag, attrs) {
 function renderMap() {
   const svg = $("world-map");
   svg.replaceChildren();
+  drawMapArtwork(svg);
   const positions = new Map(WORLD_GEOGRAPHY_190.nodes.map((node) => [node.id, position(node)]));
   WORLD_GEOGRAPHY_190.edges.forEach((edge) => {
     const a = positions.get(edge.from);
