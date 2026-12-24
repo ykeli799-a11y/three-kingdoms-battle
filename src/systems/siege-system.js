@@ -175,12 +175,17 @@ export function resolvePendingSiege(state, siegeId, action, rules = BATTLE_INTEG
     food: Math.max(0, (city.food ?? 0) - Math.max(100, Math.ceil(total(defenderTroops) / 1000) * CITY_SIEGE_RULES_V1.assaultFoodCostPerThousandGarrison))
   };
   const nextSiege = { ...siege, assaultCount: siege.assaultCount + 1, progress: Math.min(100, siege.progress + CITY_SIEGE_RULES_V1.assaultProgressGain), lastAction: "assault" };
+  const attackerRepulsed = resolved.result.sides.attacker.retreat;
   let nextState = {
     ...state,
     cities: state.cities.map((item) => item.id === city.id ? nextCity : item),
-    armies: state.armies.map((army) => army.id === attacker.id ? { ...attackerAfter, status: "besieging" } : army),
+    armies: state.armies.map((army) => army.id === attacker.id
+      ? { ...attackerAfter, status: attackerRepulsed ? "retreating" : "besieging" }
+      : army),
     generals: applied.generals,
-    pendingSieges: state.pendingSieges.map((item) => item.id === siege.id ? nextSiege : item),
+    pendingSieges: attackerRepulsed
+      ? state.pendingSieges.filter((item) => item.id !== siege.id)
+      : state.pendingSieges.map((item) => item.id === siege.id ? nextSiege : item),
     battleHistory: [...(state.battleHistory ?? []), resolved.result]
   };
   if (total(defenderAfter.troops) === 0) {
