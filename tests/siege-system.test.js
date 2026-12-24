@@ -60,6 +60,9 @@ test("continued siege consumes city food and starves garrison only when food is 
   assert.equal(result.ok, true);
   assert.equal(result.outcome, "continued");
   assert.ok(result.state.cities.find((item) => item.id === "city_b").food < 1000);
+  const repeated = resolvePendingSiege(result.state, scan.created[0].id, "continue");
+  assert.equal(repeated.ok, false);
+  assert.equal(repeated.error, "SIEGE_ALREADY_ADVANCED_THIS_TURN");
   assert.equal(state.cities[1].food, 1000);
 });
 
