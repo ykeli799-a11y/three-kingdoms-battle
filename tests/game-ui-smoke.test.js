@@ -11,6 +11,7 @@ import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { createSaveEnvelope, importGameSave } from "../src/systems/save-system.js";
 import { createTestScenarioState, TEST_SCENARIO_METADATA } from "../game/scenario-test.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
+import { loadSan11Generals } from "../game/personnel.js";
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
   const state = createTestScenarioState();
@@ -88,4 +89,31 @@ test("190 CE historical chronicle records coalition events without inventing cit
       assert.ok(SCENARIO_190_HISTORY.sources.some((source) => source.id === sourceId));
     }
   }
+});
+
+
+test("personnel browser loads normalized San11 records with stable ids and preserved portrait indexes", async () => {
+  const sourceRecords = [{
+    id: 7,
+    name: "于禁",
+    command: 84,
+    mforce: 78,
+    intelligence: 70,
+    politics: 57,
+    charm: 53,
+    pic: "ic_g_yujin",
+    biography: "原始列傳"
+  }];
+  const generals = await loadSan11Generals({
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => sourceRecords
+    })
+  });
+  assert.equal(generals.length, 1);
+  assert.equal(generals[0].id, "general_san11_0007");
+  assert.equal(generals[0].stats.leadership, 84);
+  assert.equal(generals[0].stats.charisma, 53);
+  assert.equal(generals[0].portraitId, "ic_g_yujin");
+  assert.equal(generals[0].source.recordId, "7");
 });
