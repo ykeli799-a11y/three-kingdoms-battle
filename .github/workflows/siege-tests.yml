@@ -1,0 +1,29 @@
+name: City siege tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/systems/siege-system.js"
+      - "src/systems/battle-integration-system.js"
+      - "src/data/city-siege-rules.js"
+      - "tests/siege-system.test.js"
+      - ".github/workflows/siege-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/systems/siege-system.js"
+      - "src/systems/battle-integration-system.js"
+      - "src/systems/turn-system.js"
+      - "src/data/city-siege-rules.js"
+      - "tests/siege-system.test.js"
+      - "tests/turn-system.test.js"
+      - ".github/workflows/siege-tests.yml"
+jobs:
+  siege:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/siege-system.test.js tests/turn-system.test.js
