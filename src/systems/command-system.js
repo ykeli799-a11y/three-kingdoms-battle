@@ -118,6 +118,10 @@ export function executeTurnOrders(state, commands, context = {}) {
           failedCommand: command
         };
       }
+      const recruitmentActorFactionId = context.actorFactionId ?? state.playerFactionId;
+      if (recruitmentActorFactionId && cities[cityIndex].ownerFactionId !== recruitmentActorFactionId) {
+        return { ok: false, error: "CITY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
+      }
       if (!context.economyRules) {
         return {
           ok: false,
@@ -161,6 +165,10 @@ export function executeTurnOrders(state, commands, context = {}) {
       const cityIndex = cities.findIndex((city) => city.id === command.cityId);
       if (cityIndex < 0) {
         return { ok: false, error: "CITY_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
+      }
+      const developmentActorFactionId = context.actorFactionId ?? state.playerFactionId;
+      if (developmentActorFactionId && cities[cityIndex].ownerFactionId !== developmentActorFactionId) {
+        return { ok: false, error: "CITY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
       }
       if (!context.cityDevelopmentRules) {
         return { ok: false, error: "MISSING_CITY_DEVELOPMENT_RULES", failedCommandIndex: index, failedCommand: command };
