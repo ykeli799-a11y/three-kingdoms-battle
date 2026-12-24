@@ -66,12 +66,13 @@ test("command executor applies development orders and rolls back the whole batch
   assert.equal(result.state.cities[0].gold, 4200);
   assert.equal(state.cities[0].agriculture, 40);
 
-  const failed = executeTurnOrders(state, [
+  const lowState = { cities: [makeCity({ gold: 2000 })] };
+  const failed = executeTurnOrders(lowState, [
     { type: "DEVELOP_AGRICULTURE", cityId: "city_test", levels: 1 },
     { type: "DEVELOP_COMMERCE", cityId: "city_test", levels: 3 }
   ], context);
   assert.equal(failed.ok, false);
   assert.equal(failed.error, "INSUFFICIENT_GOLD");
-  assert.equal(state.cities[0].agriculture, 40);
-  assert.equal(state.cities[0].gold, 5000);
+  assert.equal(lowState.cities[0].agriculture, 40);
+  assert.equal(lowState.cities[0].gold, 2000);
 });
