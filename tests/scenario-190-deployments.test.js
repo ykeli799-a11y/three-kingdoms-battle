@@ -18,11 +18,21 @@ test("Yuan Shao's Bohai administrative base is distinct from his Henei field dep
 });
 
 test("uncertain camp locations are not assigned invented map coordinates", () => {
-  for (const id of ["loc_luyang", "loc_yingchuan"]) {
+  for (const id of ["loc_yingchuan"]) {
     const location = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === id);
     assert.equal(location.coordinates, null);
     assert.equal(location.coordinateConfidence, "unresolved");
   }
+});
+
+test("Yuan Shu's Luyang deployment uses only a low-confidence county-area reference", () => {
+  const luyang = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === "loc_luyang");
+  const yuanShu = SCENARIO_190_COALITION_DEPLOYMENTS.find((entry) => entry.generalName === "袁術");
+  assert.deepEqual(luyang.coordinates, { lat: 33.73712, lon: 112.90194 });
+  assert.equal(luyang.coordinateConfidence, "low");
+  assert.match(luyang.coordinateNote, /不代表袁術軍營的實際位置/);
+  assert.ok(luyang.sourceIds.includes("luyang_chgis"));
+  assert.equal(yuanShu.deploymentLocationId, "loc_luyang");
 });
 
 test("Bao Xin's deployment is not guessed", () => {
