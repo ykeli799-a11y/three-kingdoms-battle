@@ -115,12 +115,15 @@ export function createArmy({
     errors.push("Commander and deputy general IDs must be unique.");
   }
 
-  if (!isRecord(city) || !Array.isArray(city.generalIds) || !isRecord(city.garrison) ||\n      !Array.isArray(generals) || !Array.isArray(deputyGeneralIds) || !isRecord(troopAllocation)) {
+  if (!isRecord(city) || !Array.isArray(city.generalIds) || !isRecord(city.garrison) ||
+      !Array.isArray(generals) || !Array.isArray(deputyGeneralIds) || !isRecord(troopAllocation)) {
     return { ok: false, error: "INVALID_ARMY_FORMATION", details: errors };
   }
 
   const selectedGeneralIds = [commanderGeneralId, ...deputyGeneralIds];
-  const generalIds = generals.map((general) => general?.id).filter(isNonEmptyString);\n  if (new Set(generalIds).size !== generalIds.length) errors.push("General IDs must be unique.");\n  const generalById = new Map(generals.map((general) => [general?.id, general]));
+  const generalIds = generals.map((general) => general?.id).filter(isNonEmptyString);
+  if (new Set(generalIds).size !== generalIds.length) errors.push("General IDs must be unique.");
+  const generalById = new Map(generals.map((general) => [general?.id, general]));
   const selectedGenerals = [];
   for (const generalId of selectedGeneralIds) {
     const general = generalById.get(generalId);
