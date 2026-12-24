@@ -40,7 +40,7 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
   const gameCities = Array.isArray(gameState.cities) ? gameState.cities : [];
   const cityGeneralIds = Array.isArray(city?.generalIds) ? city.generalIds : [];
   const selectedGameGeneral = selected ? gameGenerals.find((g) => g.id === selected.id) || null : null;
-  const filtered = generals.filter((g) => !query || g.name.includes(query) || String(g.source.recordId).includes(query));
+  const filtered = generals.filter((g) => !query || g.name.includes(query) || (g.displayName && g.displayName.includes(query)) || String(g.source.recordId).includes(query));
   const roster = filtered.slice(0, 100).map((g) =>
     '<button class="general-row ' + (selected && selected.id === g.id ? "active" : "") + '" data-general-id="' + esc(g.id) + '">' +
     portraitMarkup(g, "general-thumb", "general-thumb-fallback") +
