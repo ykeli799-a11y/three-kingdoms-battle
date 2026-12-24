@@ -190,6 +190,10 @@ export function executeTurnOrders(state, commands, context = {}) {
       if (cityIndex < 0) {
         return { ok: false, error: "CITY_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
       }
+      const actorFactionId = context.actorFactionId ?? state.playerFactionId;
+      if (actorFactionId && cities[cityIndex].ownerFactionId !== actorFactionId) {
+        return { ok: false, error: "CITY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
+      }
       const appointment = appointGovernor(cities[cityIndex], generals, command.generalId);
       if (!appointment.ok) {
         return { ok: false, error: appointment.error, failedCommandIndex: index, failedCommand: command, details: appointment.details ?? [] };
@@ -204,6 +208,17 @@ export function executeTurnOrders(state, commands, context = {}) {
     if (command.type === "MOVE_GENERAL") {
       if (!Array.isArray(state.generals)) {
         return { ok: false, error: "MISSING_GENERAL_DATA", failedCommandIndex: index, failedCommand: command };
+      }
+      const actorFactionId = context.actorFactionId ?? state.playerFactionId;
+      if (actorFactionId) {
+        const origin = cities.find((city) => city.id === command.fromCityId);
+        const destination = cities.find((city) => city.id === command.toCityId);
+        if (!origin || !destination) {
+          return { ok: false, error: "CITY_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
+        }
+        if (origin.ownerFactionId !== actorFactionId || destination.ownerFactionId !== actorFactionId) {
+          return { ok: false, error: "CITY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
+        }
       }
       const transfer = moveGeneralBetweenCities(cities, generals, command.generalId, command.fromCityId, command.toCityId);
       if (!transfer.ok) {
