@@ -352,7 +352,7 @@ function save() {
 function load() {
   const result = loadGame(STORAGE, "manual");
   if (!result.ok) { setMessage("讀檔失敗：" + result.error); return; }
-  state = result.state; selectedNodeId = "node_luoyang"; currentView = "內政"; render(); setMessage("已載入本機存檔。");
+  state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "內政"; render(); setMessage("已載入本機存檔。");
 }
 function downloadJson(raw) {
   const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
@@ -371,7 +371,7 @@ async function importSave(file) {
     const raw = await file.text();
     const result = importGameSave(raw);
     if (!result.ok) { setMessage("匯入失敗：" + result.error); return; }
-    state = result.state; selectedNodeId = "node_luoyang"; currentView = "內政"; render();
+    state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "內政"; render();
     setMessage("匯入成功。請確認劇本與存檔版本後繼續遊玩。");
   } catch { setMessage("無法讀取匯入檔案。"); }
 }
@@ -398,7 +398,9 @@ document.querySelectorAll("[data-start-faction]").forEach((button) => {
   button.addEventListener("click", () => {
     try {
       state = createScenario190State(san11Generals, button.dataset.startFaction);
-      const capital = state.factions.find((faction) => faction.id === state.playerFactionId)?.capitalCityId;
+      const selectedFaction = state.factions.find((faction) => faction.id === state.playerFactionId);
+      selectedGeneralId = selectedFaction?.rulerGeneralId || null;
+      const capital = selectedFaction?.capitalCityId;
       const capitalNode = WORLD_GEOGRAPHY_190.nodes.find((node) => node.cityId === capital);
       selectedNodeId = capitalNode ? capitalNode.id : "node_luoyang";
       currentView = "內政";
@@ -414,6 +416,7 @@ document.querySelectorAll("[data-start-faction]").forEach((button) => {
 loadSan11Generals().then((records) => {
   san11Generals = records;
   state = createScenario190State(records, "faction_dong_zhuo");
+  selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null;
   const mapCheck = validateWorldMap(WORLD_GEOGRAPHY_190);
   if (!mapCheck.valid) setMessage("地圖資料錯誤：" + mapCheck.errors.join(" "));
   render();
