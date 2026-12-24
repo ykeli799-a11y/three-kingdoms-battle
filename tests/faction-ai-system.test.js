@@ -4,7 +4,8 @@ import { planFactionOrders } from "../src/systems/faction-ai-system.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js";
 import { FACTION_AI_RULES_V1 } from "../src/data/faction-ai-rules.js";
-import { previewSettlement } from "../src/systems/turn-system.js";
+import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
+import { executeTurnOrders } from "../src/systems/command-system.js";
 
 function makeCity(id, ownerFactionId, overrides = {}) {
   return {
@@ -59,4 +60,22 @@ test("quarter preview applies rival AI recruitment only to its own city", () => 
   assert.equal(result.aiFactionReports.length, 1);
   assert.equal(result.aiFactionReports[0].factionId, "faction_ai");
   assert.deepEqual(state, before);
+});
+
+test("player cannot recruit troops in a rival faction city", () => {
+  const state = makeState();
+  const result = executeTurnOrders(state, [{
+    type: "RECRUIT_TROOPS", cityId: "city_ai", troopType: "infantry", count: 100
+  }], { economyRules: ECONOMY_RULES_V1 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "CITY_NOT_CONTROLLED_BY_ACTOR");
+});
+
+test("confirmed quarter persists the AI governance result", () => {
+  const state = makeState();
+  const result = settleTurn(state, ECONOMY_RULES_V1, null, null, null, CITY_DEVELOPMENT_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.state.cities.find((city) => city.id === "city_ai").garrison.infantry, 2200);
+  assert.equal(result.report.aiCommandCount, 1);
+  assert.equal(result.state.turn.turnNumber, 2);
 });
