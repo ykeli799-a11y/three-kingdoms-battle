@@ -25,7 +25,7 @@ let san11Generals = [];
 let selectedGeneralId = null;
 
 function number(value) { return new Intl.NumberFormat("zh-TW").format(value == null ? 0 : value); }
-function htmlEscape(value) { return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("\'", "&#39;"); }
+function htmlEscape(value) { return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll(String.fromCharCode(34), "&quot;").replaceAll(String.fromCharCode(39), "&#39;"); }
 function setMessage(message) { $("message-log").textContent = message; }
 function cityForNode(nodeId) {
   const cityId = CITY_BY_NODE.get(nodeId);
