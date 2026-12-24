@@ -8,14 +8,15 @@ export const SCENARIO_190_HISTORY = Object.freeze({
   startLabel: "初平元年正月",
   sources: [
     { id: "sanguozhi_wudi_ji", title: "《三國志·魏書·武帝紀》", url: "https://www.sanguozhi.wiki/zh-Hant/chapters/001", type: "primary_text" },
-    { id: "houhanshu_xiaoxiandi_ji", title: "《後漢書·孝獻帝紀》", url: "https://zh.wikisource.org/zh-hant/後漢書/卷9", type: "primary_text" }
+    { id: "houhanshu_xiaoxiandi_ji", title: "《後漢書·孝獻帝紀》", url: "https://zh.wikisource.org/zh-hant/後漢書/卷9", type: "primary_text" },
+    { id: "zizhi_tongjian_han_51", title: "《資治通鑑》卷五十九・漢紀五十一", url: "https://www.gxdq.com/a/55f/145056d.html", type: "historical_chronicle" }
   ],
   events: [
     {
       id: "190_first_month_coalition",
       date: "初平元年・正月",
       title: "關東州郡起兵討董",
-      summary: "袁術、韓馥、孔伷、劉岱、王匡、袁紹、張邈、橋瑁、袁遺、鮑信等州郡長官起兵，推舉袁紹為盟主；曹操以奮武將軍身分參與。",
+      summary: "袁術、韓馥、孔伷、劉岱、王匡、袁紹、張邈、張超、橋瑁、袁遺、鮑信等州郡長官起兵，推舉袁紹為盟主；曹操以行奮武將軍身分參與。",
       sourceIds: ["sanguozhi_wudi_ji"]
     },
     {
@@ -27,24 +28,25 @@ export const SCENARIO_190_HISTORY = Object.freeze({
     },
     {
       id: "190_second_month_bianshui",
-      date: "初平元年・二月後",
+      date: "初平元年・起兵會盟後",
       title: "曹操西進成皋，汴水交戰",
-      summary: "曹操引兵西向成皋，張邈遣衛茲分兵相助；曹軍在滎陽汴水一帶遭遇董卓部將徐榮，交戰失利。",
+      summary: "曹操在酸棗會合義軍後主張進軍，隨後西向成皋；張邈遣衛茲分兵相助，曹軍在滎陽汴水一帶遭遇董卓部將徐榮，交戰失利。此段行動次序依《三國志·武帝紀》記載整理，不將其硬定為二月某日。",
       sourceIds: ["sanguozhi_wudi_ji"]
     }
   ],
   coalitionLeaders: [
     { name: "袁紹", office: "勃海太守", deployment: "屯河內" },
-    { name: "袁術", office: "後將軍", deployment: "屯南陽" },
+    { name: "袁術", office: "後將軍", deployment: "屯魯陽（南陽郡）" },
     { name: "韓馥", office: "冀州牧", deployment: "留鄴" },
     { name: "孔伷", office: "豫州刺史", deployment: "屯潁川" },
     { name: "劉岱", office: "兗州刺史", deployment: "屯酸棗" },
     { name: "張邈", office: "陳留太守", deployment: "屯酸棗" },
-    { name: "王匡", office: "河內太守", deployment: "史料此段未明載其當時駐地" },
+    { name: "張超", office: "廣陵太守", deployment: "與兄張邈等屯酸棗" },
+    { name: "王匡", office: "河內太守", deployment: "與袁紹屯河內" },
     { name: "橋瑁", office: "東郡太守", deployment: "屯酸棗" },
     { name: "袁遺", office: "山陽太守", deployment: "屯酸棗" },
     { name: "鮑信", office: "濟北相", deployment: "史料此段未明載其當時駐地" },
-    { name: "曹操", office: "行奮武將軍", deployment: "189年冬於己吾起兵；190年二月後西進成皋" }
+    { name: "曹操", office: "行奮武將軍", deployment: "189年冬於己吾起兵；190年初與義軍屯酸棗，後西進成皋" }
   ],
   cityNotes: {
     city_luoyang: {
