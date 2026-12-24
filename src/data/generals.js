@@ -31,7 +31,6 @@ const GENERAL_DISPLAY_NAME_OVERRIDES = Object.freeze({
   "卫兹": "衛茲",
   "徐荣": "徐榮",
   "许攸": "許攸",
-  "徐荣": "徐榮",
   "华雄": "華雄",
   "牛辅": "牛輔",
   "胡轸": "胡軫",
