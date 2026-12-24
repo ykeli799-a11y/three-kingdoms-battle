@@ -148,7 +148,7 @@ test("one invalid city aborts the entire settlement without partial changes", ()
 
 test("rejects unsupported pending orders instead of silently dropping them", () => {
   const state = makeState();
-  state.turn.pendingOrders = [{ type: "MOVE_ARMY", armyId: "army_1" }];
+  state.turn.pendingOrders = [{ type: "DECLARE_WAR" }];
   const result = settleTurn(state, ECONOMY_RULES_V1);
   assert.equal(result.ok, false);
   assert.equal(result.error, "INVALID_TURN_STATE");
