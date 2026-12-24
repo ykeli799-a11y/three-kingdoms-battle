@@ -91,4 +91,36 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     sourceType: "coordinate_reference",
     notes: "Used as an approximate representative coordinate for the archaeological site, not as a claim that the modern Xuchang city centre was the Han county seat."
   }
+  {
+    sourceId: "zhongmu_ancient_city",
+    title: "大河網：七年自證「我是我」——發現古中牟城牆",
+    url: "https://news.dahe.cn/2023/07-03/1264045.html",
+    publisher: "大河網（引述中牟縣文化廣電旅遊體育局）",
+    sourceType: "archaeology_news_report",
+    notes: "報導中牟縣城東關洞上村發現古城牆，初步判定為中牟城遺址；指出最上層夯土可追溯漢代，具體年代與範圍仍待研究。"
+  },
+  {
+    sourceId: "zhongmu_dongguan_coordinates",
+    title: "中牟縣東關村地理位置參照",
+    url: "https://haiba.cn/zhongmu_1576/",
+    publisher: "綠獅海拔相機（地名座標彙整）",
+    sourceType: "modern_coordinate_reference",
+    notes: "東關村現代代表點，用於定位古城牆報導所指東關區域；不是考古城牆的精確測量座標。"
+  },
+  {
+    sourceId: "guandu_battle_location",
+    title: "官渡古戰場位置與歷史沿革",
+    url: "https://travel.sina.com.cn/spot/guandgzc.html?from=wap",
+    publisher: "新浪旅遊（地方文史資料彙整）",
+    sourceType: "historical_battlefield_reference",
+    notes: "將官渡古戰場定位於中牟縣城東北約2.5公里官渡橋村一帶，並記錄建安五年（200）官渡之戰；不代表整個戰場邊界已精確測定。"
+  },
+  {
+    sourceId: "guandu_bridge_coordinates",
+    title: "Amap：官渡橋村地理座標",
+    url: "https://www.amap.com/place/B01730HW08",
+    publisher: "高德地圖",
+    sourceType: "modern_coordinate_reference",
+    notes: "官渡橋村代表點，用作官渡渡口/戰場走廊的近似座標，不是古渡口的考古測量點。"
+  },
 ]);
