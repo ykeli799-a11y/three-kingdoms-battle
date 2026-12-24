@@ -1,0 +1,30 @@
+name: Game UI integration tests
+
+on:
+  pull_request:
+    paths:
+      - "game/**"
+      - "src/data/world-geography.js"
+      - "src/data/economy-rules.js"
+      - "src/data/movement-rules.js"
+      - "src/data/military-rules.js"
+      - "src/systems/**"
+      - "src/map/geography.js"
+      - "tests/game-ui-smoke.test.js"
+      - ".github/workflows/game-ui-tests.yml"
+  push:
+    branches:
+      - main
+
+jobs:
+  game-ui-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run game UI integration tests
+        run: node --experimental-default-type=module --test tests/game-ui-smoke.test.js
