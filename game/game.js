@@ -88,7 +88,7 @@ function renderMap() {
     svg.append(group);
   });
   if (mapMode === "overview") {
-    SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates).forEach((location) => {
+    SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates && !WORLD_GEOGRAPHY_190.nodes.some((node) => node.cityId && node.coordinates.lat === location.coordinates.lat && node.coordinates.lon === location.coordinates.lon)).forEach((location) => {
       const p = position({ coordinates: location.coordinates });
       const group = svgElement("g", {
         transform: "translate(" + p.x + " " + p.y + ")",
