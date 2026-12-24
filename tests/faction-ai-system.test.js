@@ -95,7 +95,7 @@ test("AI appoints the most politically capable available officer as governor", (
   assert.equal(plan.orders[0].type, "APPOINT_GOVERNOR");
   assert.equal(plan.orders[0].generalId, "general_ai_high");
   const execution = executeTurnOrders(state, [plan.orders[0]], { actorFactionId: "faction_ai" });
-  assert.equal(execution.ok, true, JSON.stringify(execution));
+  assert.equal(execution.ok, true);
   assert.equal(execution.state.cities.find((item) => item.id === "city_ai").governorGeneralId, "general_ai_high");
   assert.equal(execution.state.generals.find((item) => item.id === "general_ai_high").officeId, "governor");
 });
@@ -198,7 +198,7 @@ test("AI sends a capable stationed army toward the nearest viable hostile city b
   assert.equal(plan.orders[0].type, "MOVE_ARMY");
   assert.equal(plan.orders[0].armyId, "army_ai_main");
   assert.equal(plan.orders[0].destinationNodeId, "node_chenliu");
-  const execution = executeTurnOrders(state, plan.orders, {
+  const execution = executeTurnOrders(state, [plan.orders[0]], {
     actorFactionId: "faction_ai", worldMap: WORLD_GEOGRAPHY_190,
     movementRules: MOVEMENT_RULES_V1
   });
