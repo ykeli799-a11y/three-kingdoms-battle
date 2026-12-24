@@ -49,6 +49,12 @@ export const SCENARIO_190_DEPLOYMENT_SOURCES = Object.freeze([
     type: "primary_text"
   }),
   Object.freeze({
+    id: "luyang_chgis",
+    title: "CHGIS：魯陽縣（東漢南陽郡）",
+    url: "https://tgaz.fudan.edu.cn/tgaz/placename/hvd_82971",
+    type: "historical_place_authority"
+  }),
+  Object.freeze({
     id: "wan_city_chgis",
     title: "CHGIS：宛縣（南陽郡治，西漢至新莽地名記錄）",
     url: "https://tgaz.fudan.edu.cn/tgaz/placename/hvd_82610",
@@ -137,12 +143,12 @@ export const SCENARIO_190_DEPLOYMENT_LOCATIONS = Object.freeze([
   }),
   Object.freeze({
     id: "loc_luyang",
-    name: "魯陽",
+    name: "魯陽縣域・袁術屯駐參照",
     kind: "military_gathering_area",
-    coordinates: null,
-    coordinateConfidence: "unresolved",
-    coordinateNote: "史料明載袁術屯魯陽；本資料尚未取得足以支持地圖定位的東漢縣治座標，暫不繪製地圖點。",
-    sourceIds: Object.freeze(["sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
+    coordinates: Object.freeze({ lat: 33.73712, lon: 112.90194 }),
+    coordinateConfidence: "low",
+    coordinateNote: "CHGIS魯陽縣條目涵蓋東漢（23–264），並引《後漢書志》南陽郡領魯陽，定位於今河南魯山一帶。此點僅作魯陽縣域低可信度代表位置；歷代城址在附近有移動，不能視為東漢城牆精確座標，更不代表袁術軍營的實際位置。",
+    sourceIds: Object.freeze(["luyang_chgis", "sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
   }),
   Object.freeze({
     id: "loc_yingchuan",
