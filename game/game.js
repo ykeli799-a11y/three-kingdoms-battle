@@ -137,7 +137,7 @@ function renderMap() {
       label.textContent = location.name;
       group.append(label);
       const kind = svgElement("text", { x: 14, y: 10, class: "node-kind" });
-      kind.textContent = location.id === "loc_nanpi" ? "行政根據地" : "歷史駐地";
+      kind.textContent = location.id === "loc_nanpi" ? "行政根據地" : location.id === "loc_suanzao" ? "聯軍會師區・低可信度" : "歷史駐地";
       group.append(kind);
       group.addEventListener("click", () => selectNode(location.id));
       group.addEventListener("keydown", (event) => {

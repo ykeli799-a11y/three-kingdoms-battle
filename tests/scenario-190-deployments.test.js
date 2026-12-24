@@ -18,7 +18,7 @@ test("Yuan Shao's Bohai administrative base is distinct from his Henei field dep
 });
 
 test("uncertain camp locations are not assigned invented map coordinates", () => {
-  for (const id of ["loc_suanzao", "loc_luyang", "loc_yingchuan"]) {
+  for (const id of ["loc_luyang", "loc_yingchuan"]) {
     const location = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === id);
     assert.equal(location.coordinates, null);
     assert.equal(location.coordinateConfidence, "unresolved");
@@ -36,4 +36,15 @@ test("all named coalition deployment records are retained", () => {
   for (const name of ["袁紹", "袁術", "韓馥", "孔伷", "劉岱", "張邈", "張超", "王匡", "橋瑁", "袁遺", "鮑信", "曹操"]) {
     assert.ok(names.includes(name), "missing " + name);
   }
+});
+
+
+test("Suanzao coalition gathering area is plotted only as a low-confidence historical reference", () => {
+  const suanzao = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === "loc_suanzao");
+  assert.deepEqual(suanzao.coordinates, { lat: 35.1501, lon: 114.1072 });
+  assert.equal(suanzao.coordinateConfidence, "low");
+  assert.match(suanzao.coordinateNote, /不代表東漢城牆或190年聯軍營帳的精確位置/);
+  assert.ok(suanzao.sourceIds.includes("suanzao_county_dila"));
+  const deployments = SCENARIO_190_COALITION_DEPLOYMENTS.filter((entry) => entry.deploymentLocationId === "loc_suanzao");
+  assert.deepEqual(deployments.map((entry) => entry.generalName), ["劉岱", "張邈", "張超", "橋瑁", "袁遺", "曹操"]);
 });

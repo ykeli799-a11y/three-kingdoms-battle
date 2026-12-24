@@ -299,13 +299,13 @@ test("key 190 CE leaders have Traditional Chinese display names and are searchab
 
 test("strategic overview map exposes only sourced, coordinate-backed deployment references", () => {
   const mapped = SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates);
-  assert.deepEqual(mapped.map((location) => location.id), ["loc_henei_huai", "loc_ye", "loc_nanpi"]);
+  assert.deepEqual(mapped.map((location) => location.id), ["loc_henei_huai", "loc_ye", "loc_nanpi", "loc_suanzao"]);
   for (const location of mapped) {
     assert.ok(Number.isFinite(location.coordinates.lat));
     assert.ok(Number.isFinite(location.coordinates.lon));
     assert.ok(location.sourceIds.length > 0);
   }
-  for (const id of ["loc_suanzao", "loc_luyang", "loc_yingchuan"]) {
+  for (const id of ["loc_luyang", "loc_yingchuan"]) {
     const location = SCENARIO_190_DEPLOYMENT_LOCATIONS.find((entry) => entry.id === id);
     assert.equal(location.coordinates, null);
     assert.equal(location.coordinateConfidence, "unresolved");
