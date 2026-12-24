@@ -111,6 +111,7 @@ test("returns NO_ROUTE for disconnected nodes", () => {
 
 test("respects one-way connections", () => {
   const map = makeMap();
+  map.edges = map.edges.filter((edge) => edge.id !== "long_a_c");
   map.edges[0].bidirectional = false;
   const forward = findRoute(map, "city_a", "pass_b");
   const reverse = findRoute(map, "pass_b", "city_a");
