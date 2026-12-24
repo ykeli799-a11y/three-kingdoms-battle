@@ -359,3 +359,14 @@ test("game opens on a readable faction overview before city management", () => {
   assert.match(game, /if \(currentView === "天下" && !deployment\) renderWorldOverview\(\)/);
   assert.match(game, /if \(CITY_BY_NODE\.has\(nodeId\) && currentView === "天下"\) currentView = "內政"/);
 });
+
+test("strategic map uses illustrated city, pass, crossing and army banners", () => {
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  for (const marker of ["city-medallion", "city-wall", "city-banner", "pass-symbol", "crossing-symbol", "army-banner-pole"]) {
+    assert.ok(game.includes(marker), "missing map symbol " + marker);
+  }
+  assert.match(css, /\.map-node \.city-medallion/);
+  assert.match(css, /\.army-marker-player/);
+  assert.match(css, /\.army-marker-enemy/);
+});
