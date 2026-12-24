@@ -325,3 +325,14 @@ test("game page includes the overview toggle and renders historical deployment m
   assert.match(js, /function renderDeploymentLocation/);
   assert.match(js, /mapMode = mapMode === "local" \? "overview" : "local"/);
 });
+
+test("military view exposes army formation, route orders, and battle resolution controls", () => {
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(game, /id="army-commander"/);
+  assert.match(game, /id="army-deputy-1"/);
+  assert.match(game, /id="army-deputy-2"/);
+  assert.match(game, /queueArmyCreation/);
+  assert.match(game, /queueArmyMovement/);
+  assert.match(game, /data-queue-move/);
+  assert.match(game, /進行戰鬥結算/);
+});

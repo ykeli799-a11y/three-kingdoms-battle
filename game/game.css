@@ -196,3 +196,13 @@ body{background:#171512;color:#e8dfc9}
 .army-map-marker{pointer-events:none}.army-map-marker path{stroke:#211a12;stroke-width:2}.army-marker-player{fill:#e6c16f}.army-marker-enemy{fill:#b65c4b}.army-map-marker text{font:11px sans-serif;fill:#fff1d0;paint-order:stroke;stroke:#282116;stroke-width:3px;stroke-linejoin:round}
 .army-card,.battle-card{margin:7px 0;padding:9px;background:linear-gradient(145deg,#e9dfc4,#d4c39c);border:1px solid #a68b5b;color:#3d2f1e}
 .army-card strong,.battle-card strong{display:block;color:#593c20;font-size:12px}.army-card small,.battle-card small{display:block;color:#756142;font-size:9px;margin-top:3px}.army-card p,.battle-card p{margin:6px 0;font-size:10px;line-height:1.5}.battle-card{border:2px solid #9c493b;background:linear-gradient(145deg,#f0d6b8,#d7b18d)}.battle-card button{width:100%;margin-top:7px;background:linear-gradient(#923f31,#622a23);border-color:#b66d53;color:#fff0d2;font-size:11px}
+
+
+/* Army formation and march controls */
+.army-form-label{display:flex;flex-direction:column;gap:4px;margin:7px 0;color:#6d5737;font-size:10px}
+.army-form-label select,.army-form-label input,.army-move-row select{width:100%;min-width:0;padding:7px;background:#f0e5c7;border:1px solid #a58e60;border-radius:2px;color:#34291d;font:inherit}
+.army-form-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.army-command-button{width:100%;margin:7px 0;background:linear-gradient(#80633d,#4d3925)!important;border-color:#b39158!important}
+.army-move-row{display:grid;grid-template-columns:1fr 1.2fr auto;align-items:center;gap:5px;padding:6px 0;border-bottom:1px solid #b6a176}
+.army-move-row strong{font-size:10px;color:#513b22}.army-move-row button{padding:6px 7px;font-size:9px;white-space:nowrap}
+@media(max-width:560px){.army-form-grid{grid-template-columns:1fr 1fr}.army-move-row{grid-template-columns:1fr 1fr}.army-move-row button{grid-column:1/-1}}
