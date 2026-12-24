@@ -13,7 +13,7 @@ test("first playable slice has four city nodes, one pass, one crossing and a con
   const cities = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city");
   const passes = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass");
   const crossings = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "river_crossing");
-  assert.equal(cities.length, 4);
+  assert.equal(cities.length, 5);
   assert.equal(passes.length, 1);
   assert.equal(crossings.length, 1);
 
@@ -74,6 +74,18 @@ test("every historical node has an explicit period and coordinate basis", () => 
     assert.ok(node.validFromYear <= node.validToYear);
     assert.ok(typeof node.coordinateBasis === "string" && node.coordinateBasis.length > 0);
   }
+});
+
+test("Ye extends the playable strategic geography using a sourced historical place reference", () => {
+  const ye = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_ye");
+  assert.equal(ye.cityId, "city_ye");
+  assert.equal(ye.name, "鄴");
+  assert.equal(ye.confidence, "medium");
+  assert.ok(ye.sourceRefs.some((source) => source.sourceId === "ye_county_dila"));
+  const route = findRoute(WORLD_GEOGRAPHY_190, "node_chenliu", "node_ye");
+  assert.equal(route.ok, true);
+  assert.deepEqual(route.nodeIds, ["node_chenliu", "node_ye"]);
+  assert.equal(route.distanceKm, 220);
 });
 
 test("Zhongmu and Guandu extend the route network without inventing a city at the battlefield", () => {
