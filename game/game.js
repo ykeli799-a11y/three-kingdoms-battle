@@ -11,6 +11,8 @@ import { createScenario190State, SCENARIO_190_METADATA } from "./scenario-190.js
 import { loadSan11Generals, renderPersonnelView } from "./personnel.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 import { SCENARIO_190_COALITION_DEPLOYMENTS, SCENARIO_190_DEPLOYMENT_LOCATIONS } from "../src/data/scenario-190-deployments.js";
+import { BATTLE_INTEGRATION_RULES_V1 } from "../src/data/battle-integration-rules.js";
+import { resolvePendingStrategicBattle } from "../src/systems/strategic-encounter-system.js";
 
 const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
@@ -85,6 +87,20 @@ function renderMap() {
     group.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(node.id); }
     });
+    svg.append(group);
+  });
+  (state.armies ?? []).forEach((army, index) => {
+    const p = positions.get(army.currentNodeId);
+    if (!p) return;
+    const group = svgElement("g", {
+      transform: "translate(" + (p.x + 17 + (index % 3) * 10) + " " + (p.y + 19 + Math.floor(index / 3) * 9) + ")",
+      class: "army-map-marker",
+      "aria-label": "軍隊 " + army.id
+    });
+    group.append(svgElement("path", { d: "M0 -9 L8 -4 L8 5 L0 10 L-8 5 L-8 -4 Z", class: army.factionId === state.playerFactionId ? "army-marker-player" : "army-marker-enemy" }));
+    const label = svgElement("text", { x: 12, y: 4 });
+    label.textContent = number(Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0)) + "軍";
+    group.append(label);
     svg.append(group);
   });
   if (mapMode === "overview") {
@@ -178,10 +194,32 @@ function renderCityPanel(city, node) {
     return;
   }
   if (currentView === "軍事") {
+    const armies = (state.armies ?? []).filter((army) => army.currentNodeId === node.id || army.originCityId === city.id);
+    const armyRows = armies.map((army) => {
+      const commander = generalName(army.commanderGeneralId);
+      const troops = Object.entries(army.troops ?? {}).map(([type, count]) => type + " " + number(count)).join("／");
+      return '<div class="army-card"><strong>' + htmlEscape(commander) + '之軍</strong><small>' +
+        htmlEscape(army.status || "駐紮") + '｜士氣 ' + number(army.morale) + '</small><p>' + htmlEscape(troops) +
+        '</p><small>軍糧 ' + number(army.food) + '｜位置 ' + htmlEscape(NODE_BY_ID.get(army.currentNodeId)?.name || army.currentNodeId) + '</small></div>';
+    }).join("") || '<div class="notice">目前本城尚無出征軍隊。駐軍仍留在城池，由建軍命令編成部隊。</div>';
+    const battles = (state.pendingBattles ?? []).filter((battle) => battle.locationNodeId === node.id);
+    const battleRows = battles.map((battle) => {
+      const attacker = (state.armies ?? []).find((army) => army.id === battle.attackerArmyId);
+      const defender = (state.armies ?? []).find((army) => army.id === battle.defenderArmyId);
+      return '<div class="battle-card"><strong>遭遇戰待處理</strong><p>' +
+        htmlEscape(generalName(attacker?.commanderGeneralId)) + ' 對 ' + htmlEscape(generalName(defender?.commanderGeneralId)) +
+        '</p><small>' + (battle.battleType === "pass" ? "關隘遭遇" : "野戰遭遇") + '｜雙方已在同一戰略節點相遇</small>' +
+        '<button data-resolve-battle="' + htmlEscape(battle.id) + '">進行戰鬥結算</button></div>';
+    }).join("");
     $("detail-content").innerHTML = cityStats +
-      '<div class="section-title">軍事部署</div><div class="notice">現階段可檢視城池駐軍與徵兵。武將資料已接入；建軍、主副將配置與戰場部署介面仍在整合中。</div>' +
+      '<div class="section-title">軍事部署</div>' +
       '<div class="order-item"><span>步兵</span><strong>' + number(city.garrison && city.garrison.infantry) + '</strong></div>' +
-      '<div class="order-item"><span>騎兵</span><strong>' + number(city.garrison && city.garrison.cavalry) + '</strong></div>';
+      '<div class="order-item"><span>騎兵</span><strong>' + number(city.garrison && city.garrison.cavalry) + '</strong></div>' +
+      '<div class="section-title">戰略軍隊</div>' + armyRows +
+      '<div class="section-title">戰場接觸</div>' + (battleRows || '<div class="notice">本節點目前沒有待處理的敵軍遭遇。</div>');
+    document.querySelectorAll("[data-resolve-battle]").forEach((button) => {
+      button.addEventListener("click", () => resolveBattle(button.dataset.resolveBattle));
+    });
     return;
   }
   if (currentView === "情報") {
@@ -268,6 +306,23 @@ function renderDeploymentLocation(location) {
     '<div class="section-title">相關諸侯</div>' + (people || '<div class="notice">目前沒有已確認的駐軍人物資料。</div>') +
     '<div class="notice">地圖上的菱形標記代表歷史地名的參照位置，不代表軍隊營帳的精確座標，也不代表該城已成為可操作的勢力領地。</div>';
 }
+function resolveBattle(battleId) {
+  const result = resolvePendingStrategicBattle(state, battleId, BATTLE_INTEGRATION_RULES_V1);
+  if (!result.ok) {
+    setMessage("戰鬥無法結算：" + result.error);
+    return;
+  }
+  state = result.state;
+  const place = NODE_BY_ID.get(result.result.locationNodeId)?.name || result.result.locationNodeId;
+  const winnerArmy = state.armies.find((army) => army.id === (result.result.winner === "attacker"
+    ? result.result.sides.attacker.armyId : result.result.sides.defender.armyId));
+  const winnerName = generalName(winnerArmy?.commanderGeneralId);
+  const a = result.result.sides.attacker;
+  const d = result.result.sides.defender;
+  setMessage(place + "戰鬥結束：" + winnerName + "獲勝。雙方傷亡 " + number(a.casualtyCount) + "／" + number(d.casualtyCount) + " 人。");
+  render();
+}
+
 function render() {
   if (!state) {
     setMessage("正在載入初平元年劇本與三國志11武將資料……");
@@ -366,6 +421,14 @@ function makeTurnPreview() {
   const result = previewSettlement(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   if (!result.ok) { setMessage("季度預覽失敗：" + result.error + " " + (result.details || []).join(" ")); return; }
   pendingPreview = result;
+  const encounterRows = (result.newBattles ?? []).map((battle) => {
+    const attacker = (result.armies ?? []).find((army) => army.id === battle.attackerArmyId);
+    const defender = (result.armies ?? []).find((army) => army.id === battle.defenderArmyId);
+    return '<div class="report-city"><strong>軍隊遭遇：</strong>' +
+      htmlEscape(NODE_BY_ID.get(battle.locationNodeId)?.name || battle.locationNodeId) +
+      '，' + htmlEscape(generalName(attacker?.commanderGeneralId)) + '與' +
+      htmlEscape(generalName(defender?.commanderGeneralId)) + '即將交戰。</div>';
+  }).join("");
   const rows = result.cities.map((entry) => {
     const city = state.cities.find((item) => item.id === entry.cityId);
     const b = entry.calculation.breakdown, d = entry.calculation.delta;
@@ -416,7 +479,7 @@ function makeTurnPreview() {
   $("turn-report").innerHTML =
     '<div class="notice">結算預覽不會修改目前存檔。確認後才會套用玩家命令、電腦勢力治理、城池收支與季度推進。</div>' +
     '<p>本季：' + result.from.year + '年 ' + SEASON_NAMES[result.from.season] + ' → 下一季：' + result.to.year + '年 ' + SEASON_NAMES[result.to.season] + '</p>' +
-    orders + aiRows + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
+    orders + aiRows + encounterRows + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
   $("turn-dialog").showModal();
 }
 function confirmTurn() {
@@ -427,7 +490,8 @@ function confirmTurn() {
   pendingPreview = null;
   $("turn-dialog").close();
   render();
-  setMessage("季度結算完成：" + state.turn.year + "年" + SEASON_NAMES[state.turn.season] + "。已處理 " + result.report.cityCount + " 座城池。");
+  const encounterCount = result.report.newBattles?.length ?? 0;
+  setMessage("季度結算完成：" + state.turn.year + "年" + SEASON_NAMES[state.turn.season] + "。已處理 " + result.report.cityCount + " 座城池。" + (encounterCount ? " 新增 " + encounterCount + " 場軍隊遭遇，請至軍事面板處理。" : ""));
 }
 function save() {
   const result = saveGame(STORAGE, "manual", state, { gameVersion: "0.1.0" });
