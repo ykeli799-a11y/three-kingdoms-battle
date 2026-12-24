@@ -88,7 +88,7 @@ function renderMap() {
     svg.append(group);
   });
   if (mapMode === "overview") {
-    SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates).forEach((location) => {
+    SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates && !WORLD_GEOGRAPHY_190.nodes.some((node) => node.cityId && node.coordinates.lat === location.coordinates.lat && node.coordinates.lon === location.coordinates.lon)).forEach((location) => {
       const p = position({ coordinates: location.coordinates });
       const group = svgElement("g", {
         transform: "translate(" + p.x + " " + p.y + ")",
@@ -111,7 +111,7 @@ function renderMap() {
     });
   }
   $("map-mode-toggle").textContent = mapMode === "local" ? "天下概覽" : "中原細圖";
-  $("map-status").textContent = mapMode === "local" ? "中原細圖｜城池、關隘與道路" : "天下概覽｜顯示已考證座標的聯軍駐地";
+  $("map-status").textContent = mapMode === "local" ? "中原細圖｜城池、關隘與道路" : "天下概覽｜顯示城池與已考證座標的歷史駐地";
 }
 function selectNode(nodeId) {
   selectedNodeId = nodeId;
@@ -227,7 +227,7 @@ function renderCityPanel(city, node) {
   const currentFaction = state.factions.find((faction) => faction.id === state.playerFactionId);
   $("detail-content").innerHTML = cityStats +
     '<div class="section-title">劇本設定</div><div class="notice">初平元年正月・反董卓聯軍。當前勢力：' +
-    htmlEscape(currentFaction?.name || "未選擇") + '。本區以史料可支持的兩方作為可選君主；其他州郡勢力將隨天下地圖擴充。</div>' +
+    htmlEscape(currentFaction?.name || "未選擇") + '。本區目前開放董卓、張邈與韓馥三方；其他州郡勢力將隨天下地圖擴充。</div>' +
     '<div class="notice">人口、金錢、糧食、城防與駐軍是遊戲平衡值，不代表190年史實統計。</div>' +
     '<button id="reset-game">重新選擇君主／開始新局</button>';
   $("reset-game").addEventListener("click", () => {
@@ -495,5 +495,5 @@ loadSan11Generals().then((records) => {
   if (!mapCheck.valid) setMessage("地圖資料錯誤：" + mapCheck.errors.join(" "));
   render();
   $("scenario-select-dialog").showModal();
-  setMessage("請選擇本局君主。初平元年正月，反董卓聯軍已經起兵。");
+  setMessage("請選擇本局君主。初平元年正月，反董卓聯軍已經起兵。可選君主：董卓、張邈、韓馥。");
 }).catch((error) => setMessage("無法載入武將資料：" + error.message));

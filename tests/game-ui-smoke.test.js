@@ -25,7 +25,7 @@ test("scenario uses only existing geography nodes and labels sample values as no
     state.cities.map((city) => city.nodeId).sort(),
     WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city").map((node) => node.id).sort()
   );
-  assert.equal(state.cities.length, 4);
+  assert.equal(state.cities.length, 5);
 });
 
 test("player can queue recruitment, preview it, and settle one quarter", () => {
@@ -185,18 +185,21 @@ function makeScenarioGeneral(id, name) {
 test("190 CE playable scenario assigns only historically supported local rulers and cities", () => {
   const database = [
     makeScenarioGeneral("general_san11_0494", "董卓"),
-    makeScenarioGeneral("general_san11_0431", "張邈")
+    makeScenarioGeneral("general_san11_0431", "張邈"),
+    makeScenarioGeneral("general_san11_0121", "韓馥")
   ];
   const state = createScenario190State(database, "faction_zhang_miao");
   assert.equal(SCENARIO_190_METADATA.year, 190);
   assert.equal(state.playerFactionId, "faction_zhang_miao");
   assert.equal(state.scenarioId, "scenario_190_anti_dong_zhuo_local");
-  assert.equal(state.factions.length, 2);
+  assert.equal(state.factions.length, 3);
   assert.equal(state.cities.find((city) => city.id === "city_luoyang").ownerFactionId, "faction_dong_zhuo");
   assert.equal(state.cities.find((city) => city.id === "city_chenliu").ownerFactionId, "faction_zhang_miao");
   assert.equal(state.cities.find((city) => city.id === "city_chenliu").governorGeneralId, "general_san11_0431");
   assert.equal(state.cities.find((city) => city.id === "city_xu").ownerFactionId, null);
   assert.equal(state.cities.find((city) => city.id === "city_zhongmu").ownerFactionId, null);
+  assert.equal(state.cities.find((city) => city.id === "city_ye").ownerFactionId, "faction_han_fu");
+  assert.equal(state.factions.find((faction) => faction.id === "faction_han_fu").rulerGeneralId, "general_san11_0121");
   assert.deepEqual(state.cities.find((city) => city.id === "city_chenliu").generalIds, ["general_san11_0431"]);
   assert.equal(state.generals.find((general) => general.id === "general_san11_0494").factionId, "faction_dong_zhuo");
   assert.equal(state.generals.find((general) => general.id === "general_san11_0431").factionId, "faction_zhang_miao");
@@ -214,14 +217,20 @@ test("190 CE scenario rulers resolve to the actual San11 source records", () => 
   const database = normalizeGeneralRecords(sourceRecords);
   const dongZhuo = database.find((general) => general.source.recordId === "494");
   const zhangMiao = database.find((general) => general.source.recordId === "431");
+  const hanFu = database.find((general) => general.source.recordId === "121");
   assert.equal(dongZhuo.name, "董卓");
   assert.equal(zhangMiao.name, "张邈");
+  assert.equal(hanFu.name, "韩馥");
+  assert.equal(hanFu.id, "general_san11_0121");
   const dongState = createScenario190State(database, "faction_dong_zhuo");
   const zhangState = createScenario190State(database, "faction_zhang_miao");
+  const hanState = createScenario190State(database, "faction_han_fu");
   assert.equal(dongState.generals.find((general) => general.id === "general_san11_0494").name, "董卓");
   assert.equal(zhangState.generals.find((general) => general.id === "general_san11_0431").name, "张邈");
   assert.equal(dongState.playerFactionId, "faction_dong_zhuo");
   assert.equal(zhangState.playerFactionId, "faction_zhang_miao");
+  assert.equal(hanState.playerFactionId, "faction_han_fu");
+  assert.equal(hanState.cities.find((city) => city.id === "city_ye").ownerFactionId, "faction_han_fu");
 });
 
 
@@ -308,6 +317,7 @@ test("game page includes the overview toggle and renders historical deployment m
   const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
   const js = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
   assert.match(html, /id="map-mode-toggle"/);
+  assert.match(html, /data-start-faction="faction_han_fu"/);
   assert.match(js, /mapMode === "overview"/);
   assert.match(js, /class: "map-node deployment-node/);
   assert.match(js, /function renderDeploymentLocation/);

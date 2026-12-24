@@ -6,7 +6,7 @@ export const SCENARIO_190_METADATA = Object.freeze({
   year: 190,
   startLabel: "初平元年正月",
   description: "中原西部首個可玩區域。只設定史料可支持的勢力與城池歸屬；未考證的城池保持中立。",
-  playableFactionIds: Object.freeze(["faction_dong_zhuo", "faction_zhang_miao"])
+  playableFactionIds: Object.freeze(["faction_dong_zhuo", "faction_zhang_miao", "faction_han_fu"])
 });
 
 export const SCENARIO_190_FACTIONS = Object.freeze([
@@ -27,6 +27,15 @@ export const SCENARIO_190_FACTIONS = Object.freeze([
     rulerTitle: "陳留太守",
     capitalCityId: "city_chenliu",
     sourceIds: Object.freeze(["sanguozhi_wudi_ji"])
+  }),
+  Object.freeze({
+    id: "faction_han_fu",
+    name: "韓馥軍",
+    rulerName: "韓馥",
+    rulerGeneralId: "general_san11_0121",
+    rulerTitle: "冀州牧",
+    capitalCityId: "city_ye",
+    sourceIds: Object.freeze(["sanguozhi_wudi_ji", "zizhi_tongjian_han_51"])
   })
 ]);
 
@@ -42,6 +51,11 @@ const CITY_BALANCE = Object.freeze({
     population: 76000, publicOrder: 68, gold: 5200, food: 8500,
     agriculture: 55, commerce: 48, garrison: Object.freeze({ infantry: 3500, cavalry: 500 }),
     fortification: 45, ownerFactionId: "faction_zhang_miao"
+  }),
+  city_ye: Object.freeze({
+    population: 69000, publicOrder: 70, gold: 4800, food: 9000,
+    agriculture: 61, commerce: 52, garrison: Object.freeze({ infantry: 3000, cavalry: 500 }),
+    fortification: 48, ownerFactionId: "faction_han_fu"
   }),
   city_xu: Object.freeze({
     population: 61000, publicOrder: 75, gold: 4300, food: 9200,
@@ -129,7 +143,7 @@ export function createScenario190State(generalDatabase, playerFactionId = "facti
     armies: [],
     events: [{
       id: "event_190_opening",
-      text: "初平元年正月：關東州郡起兵討董。玩家可選擇董卓或陳留太守張邈；本區以外的聯軍駐地先列於史事情報，不虛構為本地城池。"
+      text: "初平元年正月：關東州郡起兵討董。玩家可選擇董卓、張邈或留鄴的冀州牧韓馥；本區以外的聯軍駐地先列於史事情報，不虛構為本地城池。"
     }]
   };
 }

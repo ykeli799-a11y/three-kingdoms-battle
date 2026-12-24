@@ -29,7 +29,7 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
   coordinateSystem: "WGS84",
   scenarioYear: 190,
   regionId: "eastern_han_central_plains_west",
-  regionName: "東漢中原西部：雒陽—虎牢—陳留—許縣",
+  regionName: "東漢中原戰略區：雒陽—虎牢—陳留—許縣—鄴",
   notes: [
     "此為第一塊連續可玩區域，不是完整東漢天下地圖。",
     "城市存在與行政背景優先參照《後漢書·郡國志》；座標以考古遺址或現代地理參照點作低精度定位。",
@@ -113,6 +113,21 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       sourceRefs: refs("hou_hanshu_junguo_zhi", "zhongmu_ancient_city", "zhongmu_dongguan_coordinates")
     },
     {
+      id: "node_ye",
+      cityId: "city_ye",
+      name: "鄴",
+      type: "city",
+      coordinates: { lat: 36.2752, lon: 114.3892 },
+      evidenceType: "historical_attested",
+      confidence: "medium",
+      validFromYear: -221,
+      validToYear: 220,
+      modernReference: "今河北省邯鄲市臨漳縣鄴城遺址一帶",
+      coordinateBasis: "採用中研院地名規範資料庫鄴縣歷史地名代表點；用於戰略地圖定位，不代表190年城牆或營帳的精確測量點。",
+      historicalNotes: "東漢鄴縣為冀州重要城邑。初平元年史料記載冀州牧韓馥留鄴；本劇本據此將鄴列為韓馥勢力的行政根據城，屬合理歷史推定。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "ye_county_dila")
+    },
+    {
       id: "crossing_guandu",
       name: "官渡",
       type: "river_crossing",
@@ -180,6 +195,19 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       distanceBasis: "依陳留與中牟古城區域位置及平原交通走廊估算；非史書里程。",
       historicalNotes: "連接陳留郡與河南尹中牟方向的重建路段，尚無可確認的東漢道路線位。",
       sourceRefs: refs("hou_hanshu_junguo_zhi", "chenliu_historical_geography", "zhongmu_ancient_city")
+    },
+    {
+      id: "road_chenliu_ye",
+      from: "node_chenliu",
+      to: "node_ye",
+      distanceKm: 220,
+      routeKind: "major_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "依陳留與鄴的歷史地名代表點及華北平原南北交通方向估算；非史書里程，也非已確認的單一道路線位。",
+      historicalNotes: "此連線只作本版戰略移動的低可信度路廊重建；東漢具體道路、渡河點與里程仍待考證。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "ye_county_dila")
     },
     {
       id: "road_zhongmu_guandu",

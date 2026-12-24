@@ -108,6 +108,14 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     notes: "東關村現代代表點，用於定位古城牆報導所指東關區域；不是考古城牆的精確測量座標。"
   },
   {
+    sourceId: "ye_county_dila",
+    title: "中央研究院地名規範資料庫：鄴縣",
+    url: "https://authority.dila.edu.tw/place/search.php?code=PL000000001468",
+    publisher: "中央研究院地名規範資料庫",
+    sourceType: "historical_place_authority",
+    notes: "用作東漢鄴縣歷史地名與代表位置的參考；座標是歷史地名代表點，不是190年城牆或韓馥營帳的精確測量點。"
+  },
+  {
     sourceId: "guandu_battle_location",
     title: "官渡古戰場位置與歷史沿革",
     url: "https://travel.sina.com.cn/spot/guandgzc.html?from=wap",
