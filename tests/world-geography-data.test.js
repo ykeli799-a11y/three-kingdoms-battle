@@ -9,7 +9,7 @@ test("190 CE Central Plains geography validates against the shared graph contrac
   assert.equal(result.valid, true, result.errors.join("\n"));
 });
 
-test("first playable slice has four city nodes, one pass, one crossing and a connected route", () => {
+test("playable geography has five city nodes, one pass, one crossing and a connected route", () => {
   const cities = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city");
   const passes = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass");
   const crossings = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "river_crossing");
