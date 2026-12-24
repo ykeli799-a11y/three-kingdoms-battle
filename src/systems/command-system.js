@@ -251,6 +251,10 @@ export function executeTurnOrders(state, commands, context = {}) {
           failedCommand: command
         };
       }
+      const formationActorFactionId = context.actorFactionId ?? state.playerFactionId;
+      if (formationActorFactionId && cities[cityIndex].ownerFactionId !== formationActorFactionId) {
+        return { ok: false, error: "CITY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
+      }
       if (!Array.isArray(state.generals)) {
         return {
           ok: false,
@@ -317,6 +321,10 @@ export function executeTurnOrders(state, commands, context = {}) {
           failedCommandIndex: index,
           failedCommand: command
         };
+      }
+      const movementActorFactionId = context.actorFactionId ?? state.playerFactionId;
+      if (movementActorFactionId && armies[armyIndex].factionId !== movementActorFactionId) {
+        return { ok: false, error: "ARMY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
       }
       if (!context.worldMap || !context.movementRules) {
         return {

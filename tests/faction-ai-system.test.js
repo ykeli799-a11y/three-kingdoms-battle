@@ -4,6 +4,8 @@ import { planFactionOrders } from "../src/systems/faction-ai-system.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js";
 import { FACTION_AI_RULES_V1 } from "../src/data/faction-ai-rules.js";
+import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
+import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { executeTurnOrders } from "../src/systems/command-system.js";
 
@@ -95,4 +97,67 @@ test("AI appoints the most politically capable available officer as governor", (
   assert.equal(execution.ok, true);
   assert.equal(execution.state.cities.find((item) => item.id === "city_ai").governorGeneralId, "general_ai_high");
   assert.equal(execution.state.generals.find((item) => item.id === "general_ai_high").officeId, "governor");
+});
+
+function makeAIMilitaryContext() {
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [{
+      id: "node_ai", cityId: "city_ai", name: "AI City", type: "city",
+      coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection",
+      confidence: "low",
+      sourceRefs: [{ sourceId: "test_source", title: "Synthetic test fixture", url: "https://example.com/test-fixture" }]
+    }],
+    edges: []
+  };
+  return { worldMap };
+}
+
+test("AI forms a supplied field army from its own garrison and available officers", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.nodeId = "node_ai";
+  city.generalIds = ["general_commander", "general_deputy_1", "general_deputy_2", "general_governor"];
+  city.garrison = { infantry: 5000, cavalry: 1000 };
+  city.food = 5000;
+  state.generals = [
+    { id: "general_commander", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 80, war: 80, politics: 30 } },
+    { id: "general_deputy_1", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 70, war: 70, politics: 40 } },
+    { id: "general_deputy_2", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 60, war: 60, politics: 35 } },
+    { id: "general_governor", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", isRuler: false, stats: { leadership: 40, war: 30, politics: 95 } }
+  ];
+  const { worldMap } = makeAIMilitaryContext();
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.orders[0].type, "APPOINT_GOVERNOR");
+  assert.equal(plan.orders[1].type, "CREATE_ARMY");
+  assert.equal(plan.orders[1].commanderGeneralId, "general_commander");
+  assert.deepEqual(plan.orders[1].deputyGeneralIds, ["general_deputy_1", "general_deputy_2"]);
+  const result = executeTurnOrders(state, plan.orders, {
+    actorFactionId: "faction_ai",
+    worldMap,
+    militaryRules: MILITARY_RULES_V1
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.state.armies.length, 1);
+  assert.equal(result.state.armies[0].troops.infantry, 5000);
+  assert.equal(result.state.armies[0].food, 180);
+  assert.equal(result.state.cities.find((item) => item.id === "city_ai").garrison.infantry, 0);
+  assert.equal(result.state.cities.find((item) => item.id === "city_ai").food, 4820);
+  assert.equal(result.state.generals.find((item) => item.id === "general_governor").officeId, "governor");
+});
+
+test("AI does not form a field army without its own officers or a strategic map node", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.garrison = { infantry: 5000, cavalry: 0 };
+  city.nodeId = "node_missing";
+  const { worldMap } = makeAIMilitaryContext();
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.ok(plan.orders.every((order) => order.type !== "CREATE_ARMY"));
 });

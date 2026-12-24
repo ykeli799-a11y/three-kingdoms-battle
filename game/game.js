@@ -406,7 +406,8 @@ function makeTurnPreview() {
         : order.type === "DEVELOP_AGRICULTURE" ? "開發農業"
         : order.type === "DEVELOP_COMMERCE" ? "發展商業"
         : order.type === "RESTORE_PUBLIC_ORDER" ? "恢復民心"
-        : order.type === "APPOINT_GOVERNOR" ? "任命太守：" + generalName(order.generalId) : order.type;
+        : order.type === "APPOINT_GOVERNOR" ? "任命太守：" + generalName(order.generalId)
+        : order.type === "CREATE_ARMY" ? "編成軍隊：" + generalName(order.commanderGeneralId) + "，" + number(Object.values(order.troopAllocation).reduce((sum, count) => sum + count, 0)) + " 人" : order.type;
       return '<div class="report-city">' + htmlEscape(city?.name || decision.cityId) + '：' + action +
         '<br><small>' + htmlEscape(decision.reason) + '</small></div>';
     }).join("");
