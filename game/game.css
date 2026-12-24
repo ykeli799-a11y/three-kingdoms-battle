@@ -150,3 +150,5 @@ body{background:#171512;color:#e8dfc9}
 .history-leader strong{font-size:11px}
 .history-leader span{font-size:10px;text-align:right}
 .history-leader small{grid-column:1/-1;font-size:9px;color:#776548}
+
+.history-source{padding:5px 7px;font-size:10px;border-bottom:1px solid #b6a176}.history-source a{color:#76502b;text-decoration:underline}
