@@ -138,3 +138,5 @@ body{background:#171512;color:#e8dfc9}
 .portrait-credit a{color:#76502b;text-decoration:underline}
 .general-row{min-height:49px}
 .general-profile-head{align-items:center}
+
+.portrait-missing[hidden],.portrait-frame img[hidden]{display:none!important}
