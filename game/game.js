@@ -275,6 +275,21 @@ function renderCityPanel(city, node) {
 }
 function renderLandmark(node) {
   const related = WORLD_GEOGRAPHY_190.edges.filter((edge) => edge.from === node.id || edge.to === node.id);
+  const armies = (state.armies ?? []).filter((army) => army.currentNodeId === node.id);
+  const battles = (state.pendingBattles ?? []).filter((battle) => battle.locationNodeId === node.id);
+  const battleRows = battles.map((battle) => {
+    const attacker = state.armies.find((army) => army.id === battle.attackerArmyId);
+    const defender = state.armies.find((army) => army.id === battle.defenderArmyId);
+    return '<div class="battle-card"><strong>遭遇戰待處理</strong><p>' +
+      htmlEscape(generalName(attacker?.commanderGeneralId)) + ' 對 ' + htmlEscape(generalName(defender?.commanderGeneralId)) +
+      '</p><small>雙方軍隊已在此處相遇</small><button data-resolve-battle="' + htmlEscape(battle.id) + '">進行戰鬥結算</button></div>';
+  }).join("");
+  const armyRows = armies.map((army) =>
+    '<div class="army-card"><strong>' + htmlEscape(generalName(army.commanderGeneralId)) + '之軍</strong><small>' +
+    htmlEscape(army.status) + '｜士氣 ' + number(army.morale) + '</small><p>' +
+    htmlEscape(Object.entries(army.troops ?? {}).map(([type, count]) => type + " " + number(count)).join("／")) +
+    '</p></div>'
+  ).join("");
   $("detail-content").innerHTML =
     '<div class="city-title">' + node.name + '</div><div class="city-subtitle">' + (node.type === "pass" ? "戰略關隘" : "渡口／戰場走廊") + '</div>' +
     '<div class="notice">' + (node.historicalNotes || "") + '</div><div class="section-title">地理資料</div>' +
@@ -282,7 +297,12 @@ function renderLandmark(node) {
     '<div class="order-item"><span>緯度</span><strong>' + node.coordinates.lat.toFixed(4) + '</strong></div>' +
     '<div class="order-item"><span>經度</span><strong>' + node.coordinates.lon.toFixed(4) + '</strong></div>' +
     '<div class="section-title">相連道路</div>' +
-    related.map((edge) => '<div class="order-item"><span>' + edge.routeKind + '</span><strong>' + edge.distanceKm + ' km</strong></div>').join("");
+    related.map((edge) => '<div class="order-item"><span>' + edge.routeKind + '</span><strong>' + edge.distanceKm + ' km</strong></div>').join("") +
+    '<div class="section-title">駐留軍隊</div>' + (armyRows || '<div class="notice">目前沒有軍隊駐留。</div>') +
+    '<div class="section-title">戰場接觸</div>' + (battleRows || '<div class="notice">目前沒有待處理的敵軍遭遇。</div>');
+  document.querySelectorAll("[data-resolve-battle]").forEach((button) => {
+    button.addEventListener("click", () => resolveBattle(button.dataset.resolveBattle));
+  });
 }
 function renderDeploymentLocation(location) {
   const leaders = SCENARIO_190_COALITION_DEPLOYMENTS.filter((leader) =>
