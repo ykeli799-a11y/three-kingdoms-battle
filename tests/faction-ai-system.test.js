@@ -374,3 +374,47 @@ test("AI leaves a city alone when its field army and garrison already outweigh t
   );
   assert.ok(plan.orders.every((order) => order.destinationNodeId !== "node_own"));
 });
+
+
+test("AI sends a defeated retreating army to the nearest friendly city before it can attack again", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  ownCity.nodeId = "node_home";
+  ownCity.name = "本方城";
+  ownCity.garrison = { infantry: 500, cavalry: 0 };
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  enemyCity.nodeId = "node_enemy";
+  enemyCity.name = "敵方城";
+  enemyCity.garrison = { infantry: 0, cavalry: 0 };
+  state.armies = [{
+    id: "army_ai_retreat", factionId: "faction_ai", originCityId: "city_ai",
+    currentNodeId: "node_field", destinationNodeId: null, routeNodeIds: [], routeEdgeIds: [],
+    routeDistanceKm: 0, routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_ai_retreat", deputyGeneralIds: [],
+    troops: { infantry: 1800, cavalry: 0 }, food: 800, morale: 18, status: "retreating"
+  }];
+  state.generals = [{
+    id: "general_ai_retreat", factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: "army_ai_retreat" }, stats: { leadership: 65, war: 70 }
+  }];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_home", cityId: "city_ai", name: "本方城", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
+      { id: "node_enemy", cityId: "city_player", name: "敵方城", type: "city", coordinates: { lat: 35, lon: 111 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
+      { id: "node_field", name: "戰場", type: "landmark", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
+    ],
+    edges: [
+      { id: "edge_field_home", from: "node_field", to: "node_home", distanceKm: 30, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true },
+      { id: "edge_field_enemy", from: "node_field", to: "node_enemy", distanceKm: 5, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true }
+    ]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.orders[0].type, "MOVE_ARMY");
+  assert.equal(plan.orders[0].armyId, "army_ai_retreat");
+  assert.equal(plan.orders[0].destinationNodeId, "node_home");
+  assert.match(plan.decisions[0].reason, /整補/);
+});
