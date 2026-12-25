@@ -1587,5 +1587,5 @@ test("AI economic planning includes the same governor and stationed-officer modi
   assert.equal(settlement.ok, true);
   const aiReport = settlement.aiFactionReports.find((report) => report.factionId === "faction_ai");
   assert.ok(aiReport);
-  assert.equal(aiReport.orders.some((order) => order.type === "DEVELOP_COMMERCE"), false);
+  assert.equal(aiReport.decisions.some((decision) => decision.order.type === "DEVELOP_COMMERCE"), false);
 });
