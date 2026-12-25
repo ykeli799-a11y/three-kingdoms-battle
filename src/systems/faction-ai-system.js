@@ -1,5 +1,26 @@
 import { calculateCityEconomy } from "./economy-system.js";
 import { findRoute } from "../map/geography.js";
+
+const DEVELOPMENT_OFFICER_SPECIALTIES = Object.freeze({
+  DEVELOP_AGRICULTURE: "politics",
+  DEVELOP_COMMERCE: "charisma",
+  RESTORE_PUBLIC_ORDER: "charisma",
+  UPGRADE_FORTIFICATION: "intelligence"
+});
+
+function bestDevelopmentOfficer(city, generals, commandType, usedIds) {
+  const specialty = DEVELOPMENT_OFFICER_SPECIALTIES[commandType];
+  if (!specialty || !Array.isArray(generals) || !Array.isArray(city.generalIds)) return null;
+  return city.generalIds
+    .map((id) => generals.find((general) => general.id === id))
+    .filter((general) => general && general.factionId === city.ownerFactionId &&
+      general.location?.type === "city" && general.location.id === city.id &&
+      ["available", "assigned"].includes(general.status) && !usedIds.has(general.id))
+    .sort((left, right) =>
+      (Number(right.stats?.[specialty]) || 0) - (Number(left.stats?.[specialty]) || 0) ||
+      left.id.localeCompare(right.id)
+    )[0] ?? null;
+}
 function estimateRouteTravelDays(route, worldMap, movementRules) {
   if (!route?.ok || !Array.isArray(route.edgeIds) ||
       movementRules?.schemaVersion !== 1 ||
@@ -867,11 +888,30 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
 
   candidates.sort((a, b) => b.priority - a.priority || a.cityId.localeCompare(b.cityId));
   const selected = [];
+  const usedDevelopmentOfficerIds = new Set();
   for (const candidate of candidates) {
+    // AI cities use the same local officer specialties as player-directed
+    // projects. One stationed officer can lead only one development project
+    // per quarter; military officers away from the city are never selected.
+    const city = state.cities.find((item) => item.id === candidate.cityId);
+    const specialty = DEVELOPMENT_OFFICER_SPECIALTIES[candidate.order.type];
+    let selectedCandidate = candidate;
+    if (specialty && city) {
+      const officer = bestDevelopmentOfficer(city, state.generals ?? [], candidate.order.type, usedDevelopmentOfficerIds);
+      if (officer) {
+        usedDevelopmentOfficerIds.add(officer.id);
+        selectedCandidate = {
+          ...candidate,
+          order: { ...candidate.order, generalId: officer.id },
+          reason: candidate.reason + "；由" + officer.name + "主持（" + specialty + " " +
+            (Number(officer.stats?.[specialty]) || 0) + "）"
+        };
+      }
+    }
     // Coordinated campaign orders intentionally share one target city. Target
     // reservation happens during planning; do not discard the second/third
     // army here or the main force would arrive as a lone detachment.
-    selected.push(candidate);
+    selected.push(selectedCandidate);
     if (selected.length >= aiRules.maxOrdersPerFaction) break;
   }
   return {
