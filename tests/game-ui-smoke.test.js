@@ -104,6 +104,19 @@ test("city intelligence lists stationed officers, governor status and five core 
   assert.match(source, /沒有可用的在城武將/);
 });
 
+test("city management view shows a quarterly economy forecast with shortage warnings and resource breakdown", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /本季收支預測/);
+  assert.match(source, /forecastCard/);
+  assert.match(source, /金錢預估/);
+  assert.match(source, /糧食預估/);
+  assert.match(source, /人口變化/);
+  assert.match(source, /民心變化/);
+  assert.match(source, /糧食不足，預計人口減少/);
+  assert.match(source, /農業產糧/);
+  assert.match(source, /駐軍維持/);
+});
+
 test("190 CE historical chronicle records coalition events without inventing city ownership", () => {
   assert.equal(SCENARIO_190_HISTORY.year, 190);
   assert.equal(SCENARIO_190_HISTORY.events.length, 3);
