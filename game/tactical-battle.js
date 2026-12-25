@@ -188,6 +188,7 @@ function updateActiveCommander(state, unit) {
     unit.name = next.name + "之軍";
     unit.war = next.war;
     unit.leadership = next.leadership;
+    unit.attack = Math.round(220 + unit.initialTroops * (0.012 + next.war / 10000));
   } else {
     unit.name = "失去主將之軍";
     unit.attack = Math.max(80, Math.round(unit.attack * 0.65));
