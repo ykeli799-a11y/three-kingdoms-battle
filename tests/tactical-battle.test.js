@@ -150,7 +150,7 @@ test("individual hero deployment preserves one army and its three-person roster"
 });
 test("commander incapacity transfers command to the first able deputy", () => {
   const { state } = setup();
-  const commander = state.heroes.find((hero) => hero.role === "commander");
+  const commander = state.heroes.find((hero) => hero.role === "commander" && hero.factionId !== state.playerFactionId);
   const deputy = state.heroes.find((hero) => hero.armyId === commander.armyId && hero.role === "deputy");
   const enemy = state.heroes.find((hero) => hero.factionId !== commander.factionId);
   commander.hp = 10;
