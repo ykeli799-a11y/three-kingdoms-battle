@@ -211,7 +211,8 @@ function renderMap() {
       class: "battle-map-marker" + (selectedBattleId === battle.id ? " selected" : ""),
       tabindex: "0", role: "button",
       "aria-label": "待處理會戰：" + node.name + "，" +
-        ((battle.attackerArmyIds ?? [battle.attackerArmyId]).length +
+        (battle.factionArmyIds ? battle.factionArmyIds.reduce((sum, side) => sum + side.armyIds.length, 0) :
+         (battle.attackerArmyIds ?? [battle.attackerArmyId]).length +
          (battle.defenderArmyIds ?? [battle.defenderArmyId]).length) + "支軍隊"
     });
     marker.append(svgElement("circle", { cx: 0, cy: 0, r: 15, class: "battle-marker-ring" }));
@@ -702,8 +703,11 @@ function renderBattlePanel(battleId) {
     return;
   }
   const node = NODE_BY_ID.get(record.locationNodeId);
-  const attackerIds = pending ? (pending.attackerArmyIds ?? [pending.attackerArmyId]) : [];
-  const defenderIds = pending ? (pending.defenderArmyIds ?? [pending.defenderArmyId]) : [];
+  const attackerIds = pending && !pending.factionArmyIds ? (pending.attackerArmyIds ?? [pending.attackerArmyId]) : [];
+  const defenderIds = pending && !pending.factionArmyIds ? (pending.defenderArmyIds ?? [pending.defenderArmyId]) : [];
+  const factionSides = pending?.factionArmyIds ?? result?.factions?.map((side) => ({
+    factionId: side.factionId, armyIds: side.armyIds, armies: side.armies
+  })) ?? [];
   const sideData = result?.sides ?? null;
   const sideMarkup = (sideName, title) => {
     const ids = sideName === "attacker" ? attackerIds : defenderIds;
@@ -737,9 +741,10 @@ function renderBattlePanel(battleId) {
             '軍隊資料已不在目前編制') + '</small></div>';
       }).join("") + '</section>';
   };
-  const pendingCount = attackerIds.length + defenderIds.length;
-  const winnerSide = result?.winner === "attacker" ? "進攻方" : result?.winner === "defender" ? "防守方" : "";
-  const heading = pending ? (pendingCount > 2 ? "多軍野戰會戰" : "戰略遭遇戰") : "會戰結果";
+  const pendingCount = factionSides.length ? factionSides.reduce((sum, side) => sum + (side.armyIds?.length ?? side.armies?.length ?? 0), 0) : attackerIds.length + defenderIds.length;
+  const winnerFaction = result?.winnerFactionId ? (state.factions ?? []).find((item) => item.id === result.winnerFactionId) : null;
+  const winnerSide = winnerFaction ? winnerFaction.name + "勢力" : result?.winner === "attacker" ? "進攻方" : result?.winner === "defender" ? "防守方" : "";
+  const heading = factionSides.length >= 3 ? "三方以上混戰" : pending ? (pendingCount > 2 ? "多軍野戰會戰" : "戰略遭遇戰") : "會戰結果";
   $("panel-view").textContent = "戰場指揮";
   $("detail-content").innerHTML =
     '<div class="battle-panel-title"><small>' + (pending ? "待處理戰事" : "已完成戰事") + '</small><h2>' + heading + '</h2>' +
@@ -749,7 +754,28 @@ function renderBattlePanel(battleId) {
     (sideData ? '<div class="battle-result-banner">' + winnerSide + '獲勝｜戰鬥 ' +
       number(result.rounds) + ' 回合' + '</div>' :
       '<div class="notice">這場戰鬥在同一戰略節點結算。參戰軍隊仍各自保留編制；戰果不會合併軍隊或改寫其原本季末位置。</div>') +
-    '<div class="battle-sides">' + sideMarkup("attacker", "進攻方") + sideMarkup("defender", "防守方") + '</div>' +
+    '<div class="battle-sides">' + (factionSides.length >= 3 ? factionSides.map((side) => {
+      const members = pending
+        ? side.armyIds.map((id) => ({ armyId: id, army: (state.armies ?? []).find((item) => item.id === id) }))
+        : (side.armies ?? []).map((member) => ({ ...member, army: (state.armies ?? []).find((item) => item.id === member.armyId) }));
+      const faction = (state.factions ?? []).find((item) => item.id === side.factionId);
+      const total = members.reduce((sum, member) => sum + Object.values(member.army?.troops ?? member.survivors ?? {}).reduce((subtotal, count) => subtotal + count, 0), 0);
+      const losses = members.reduce((sum, member) => sum + (member.casualtyCount ?? 0), 0);
+      return '<section class="battle-side-card faction-side"><div class="battle-side-heading"><strong>' +
+        htmlEscape(faction?.name || side.factionId) + '勢力</strong><span>' + members.length + ' 支軍隊</span></div>' +
+        '<div class="battle-side-summary"><b>' + number(total) + '</b><small>' + (pending ? '目前兵力' : '戰後存活') +
+        '</small>' + (pending ? '' : '<b>' + number(losses) + '</b><small>傷亡</small>') + '</div>' +
+        members.map((member) => {
+          const army = member.army;
+          const count = Object.values(army?.troops ?? member.survivors ?? {}).reduce((sum, value) => sum + value, 0);
+          const commander = army ? generalName(army.commanderGeneralId) : member.armyId;
+          const deputies = (army?.deputyGeneralIds ?? []).map((id) => generalName(id)).join('、');
+          return '<div class="battle-participant"><strong>' + htmlEscape(commander) + '之軍</strong><span>' +
+            number(pending ? count : member.casualtyCount ?? 0) + (pending ? ' 人' : ' 人傷亡') +
+            '</span><small>兵力 ' + number(count) + (army ? '｜士氣 ' + number(army.morale) + '｜副將：' + htmlEscape(deputies || '未配置') : '') +
+            '</small></div>';
+        }).join('') + '</section>';
+    }).join('') : sideMarkup("attacker", "進攻方") + sideMarkup("defender", "防守方")) + '</div>' +
     (pending ? '<button id="resolve-selected-battle" class="battle-resolve-button">確認並結算這場會戰</button>' :
       '<div class="notice">戰果已寫入戰史。各軍兵力、士氣與將領狀態已回寫。</div>') +
     '<button id="back-to-battle-map" class="army-command-button">返回天下地圖</button>';
