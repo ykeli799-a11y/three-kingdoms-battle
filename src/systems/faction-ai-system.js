@@ -181,7 +181,19 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         const defensePower = defenderCount * (1 + (city.fortification ?? 0) / 150) *
           (0.8 + (city.publicOrder ?? 60) / 500);
         const isCapital = state.factions.find((faction) => faction.id === city.ownerFactionId)?.capitalCityId === city.id;
-        return { city, nodeId, defenderCount, defensePower, capitalBonus: isCapital ? 80 : 0 };
+        // Strategic value is a gameplay priority proxy, not a historical city ranking.
+        // It rewards population, stored resources and developed local economy.
+        const strategicValueBonus = Math.min(45,
+          Math.max(0, city.population ?? 0) / 10000 * 2 +
+          Math.max(0, city.gold ?? 0) / 1000 +
+          Math.max(0, city.food ?? 0) / 2000 +
+          (Math.max(0, city.agriculture ?? 0) + Math.max(0, city.commerce ?? 0)) / 25
+        );
+        return {
+          city, nodeId, defenderCount, defensePower,
+          capitalBonus: isCapital ? 80 : 0,
+          strategicValueBonus
+        };
       })
       .filter((target) => target.nodeId);
     const assignedOffensiveArmyIds = new Set();
@@ -218,7 +230,8 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         if (!route.ok) continue;
         targets.push({
           ...target,
-          score: route.distanceKm + target.defensePower * 0.02 - target.capitalBonus
+          score: route.distanceKm + target.defensePower * 0.02 -
+            target.capitalBonus - target.strategicValueBonus
         });
       }
       targets.sort((left, right) => left.score - right.score || left.city.id.localeCompare(right.city.id));
