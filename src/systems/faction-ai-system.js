@@ -197,7 +197,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       assignedOffensiveArmyIds.add(item.army.id);
       candidates.push({
         priority: coordinated ? 97 : 96,
-        cityId: item.army.army.originCityId ?? item.army.army.id,
+        cityId: item.army.originCityId ?? item.army.id,
         order: { type: "MOVE_ARMY", armyId: item.army.army.id, destinationNodeId: target.nodeId },
         reason: coordinated
           ? "主攻方向集結多支部隊，協同進軍 " + target.city.name
