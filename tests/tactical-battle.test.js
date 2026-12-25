@@ -126,3 +126,16 @@ test("pass and river-crossing battles receive distinct tactical terrain layouts"
   assert.equal(river.terrain[8][3], 3);
   assert.equal(river.terrain[8][6], 0);
 });
+
+
+test("pass cliffs block movement except through the central gate", () => {
+  const { state } = setup();
+  const unit = state.units.find((item) => item.factionId === state.playerFactionId);
+  unit.x = 12; unit.y = 3;
+  assert.equal(state.terrain[3][13], 4);
+  assert.equal(moveTacticalUnit(state, unit.id, 14, 3).ok, false);
+  unit.acted = false;
+  unit.x = 12; unit.y = 8;
+  assert.equal(state.terrain[8][13], 0);
+  assert.equal(moveTacticalUnit(state, unit.id, 14, 8).ok, true);
+});
