@@ -274,6 +274,7 @@ export function renderTacticalBattle(container, state, labels = {}) {
     contour.push('<path d="M0 ' + y + ' Q150 ' + (y - 22 + i * 3) + ' 310 ' + (y + 7) +
       ' T728 ' + (y - 4) + '" class="tactical-contour"/>');
   }
+  const heroMarks = (state.heroes ?? []).map((hero) => hero.hp <= 0 ? "" : '<g class="tactical-hero ' + (hero.factionId === state.playerFactionId ? "friendly" : "hostile") + (hero.id === state.selectedHeroId ? " selected" : "") + (hero.acted ? " acted" : "") + '" data-general-id="' + escapeHtml(hero.generalId) + '" transform="translate(' + (hero.x * size + size / 2) + " " + (hero.y * size + size / 2) + ')"><circle r="7"/><text y="3">' + escapeHtml(hero.name.slice(0,1)) + '</text><title>' + escapeHtml(hero.name) + "｜體力 " + hero.hp + '</title><rect x="-7" y="9" width="14" height="2" class="hero-hp-bg"/><rect x="-7" y="9" width="' + (14 * hero.hp / hero.maxHp) + '" height="2" class="hero-hp"/></g>').join("");
   const units = state.units.map((unit) => {
     if (unit.hp <= 0) return "";
     const selected = unit.id === state.selectedUnitId;
@@ -295,7 +296,7 @@ export function renderTacticalBattle(container, state, labels = {}) {
     escapeHtml((unit.deputyNames ?? []).join("、") || "未配置") + '</small><small>' +
     Math.round(unit.hp) + ' / ' + unit.maxHp + '兵｜士氣 ' + unit.morale + '</small></div>').join("");
   const modeHint = state.commandMode === "move" ? "移動模式：點選可抵達的地面格。" :
-    state.commandMode === "attack" ? "攻擊模式：點選攻擊距離內的敵軍。" : "選擇己方軍隊，再下達軍令。";
+    state.commandMode === "attack" ? "攻擊模式：點選攻擊距離內的敵軍或武將。" : "選擇己方軍隊或武將，再下達軍令。";
   container.innerHTML =
     '<div class="tactical-topline"><div><small>' + escapeHtml(labels.locationName ?? state.locationNodeId) +
     '｜' + escapeHtml(labels.battleType ?? "野戰") + '</small><h2>' +
@@ -305,10 +306,10 @@ export function renderTacticalBattle(container, state, labels = {}) {
     '" role="img" aria-label="戰術戰場地形與軍隊位置"><defs><linearGradient id="tactical-ground" x1="0" y1="0" x2="1" y2="1">' +
     '<stop offset="0%" stop-color="#929071"/><stop offset="55%" stop-color="#737b5c"/><stop offset="100%" stop-color="#4d604b"/>' +
     '</linearGradient></defs><rect width="' + width + '" height="' + height + '" fill="url(#tactical-ground)"/>' +
-    contour.join("") + art.join("") + cells.join("") + units + '</svg><div class="tactical-legend">' +
+    contour.join("") + art.join("") + cells.join("") + units + heroMarks + '</svg><div class="tactical-legend">' +
     names.map((name, i) => '<span><i style="background:' + colors[i] + '"></i>' + name + '</span>').join("") +
     '</div></div><aside class="tactical-command"><h3>軍令</h3><div class="tactical-mode-hint">' + modeHint + '</div>' +
-    (selected ? '<div class="tactical-selected"><strong>' + escapeHtml(selected.name) +
+    (selectedHero ? '<div class="tactical-selected"><strong>' + escapeHtml(selectedHero.name) + '</strong><small>武將體力 ' + selectedHero.hp + '/100｜武力 ' + selectedHero.war + '｜' + (selectedHero.role === "commander" ? "主將" : "副將") + '</small><div class="tactical-command-buttons"><button data-tactical-mode="move">武將移動</button><button data-tactical-mode="attack">武將攻擊</button><button data-tactical-wait>待命</button></div></div>' : selected ? '<div class="tactical-selected"><strong>' + escapeHtml(selected.name) +
       '</strong><small>兵力 ' + Math.round(selected.hp) + '｜士氣 ' + selected.morale +
       '｜移動 ' + selected.moveRange + ' 格｜攻擊 ' + selected.attackRange + ' 格' +
       '｜副將：' + escapeHtml((selected.deputyNames ?? []).join("、") || "未配置") + '</small>' +
