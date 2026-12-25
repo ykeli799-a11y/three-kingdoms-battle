@@ -24,6 +24,8 @@ test("world overview highlights player cities needing a governor or public-order
   assert.match(source, /收入效率/);
   assert.match(source, /publicOrderDelta/);
   assert.match(source, /治理：太守/);
+  assert.match(source, /人口：/);
+  assert.match(source, /民心：/);
 });
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
