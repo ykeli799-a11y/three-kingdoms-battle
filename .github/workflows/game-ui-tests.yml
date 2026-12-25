@@ -33,4 +33,4 @@ jobs:
       - name: Check game page JavaScript syntax
         run: node --experimental-default-type=module --check game/game.js
       - name: Run game UI integration tests
-        run: node --experimental-default-type=module --test tests/city-development-system.test.js tests/game-ui-smoke.test.js tests/scenario-190-rosters.test.js
+        run: node --experimental-default-type=module --test tests/city-development-system.test.js tests/game-ui-smoke.test.js tests/scenario-190-rosters.test.js tests/tactical-battle.test.js
