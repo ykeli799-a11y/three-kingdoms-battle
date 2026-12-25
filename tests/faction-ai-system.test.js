@@ -1051,3 +1051,142 @@ test("AI counts an active siege force before deciding whether to commit reserves
     order.type === "MOVE_ARMY" && order.armyId === "army_siege_reserve"
   ), false);
 });
+
+
+test("AI keeps one capable rear army as a strategic reserve while the frontline attacks", () => {
+  const state = makeState();
+  const frontCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  frontCity.nodeId = "node_front";
+  frontCity.garrison = { infantry: 0, cavalry: 0 };
+  enemyCity.nodeId = "node_enemy";
+  enemyCity.garrison = { infantry: 7000, cavalry: 0 };
+  enemyCity.fortification = 0;
+  const rearCity = makeCity("city_rear_reserve", "faction_ai", {
+    nodeId: "node_rear",
+    name: "後方預備城",
+    garrison: { infantry: 0, cavalry: 0 }
+  });
+  state.cities.push(rearCity);
+  const army = (id, generalId, nodeId) => ({
+    id, factionId: "faction_ai", originCityId: nodeId === "node_rear" ? "city_rear_reserve" : "city_ai",
+    currentNodeId: nodeId, destinationNodeId: null,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: generalId, deputyGeneralIds: [],
+    troops: { infantry: 3000, cavalry: 0 }, food: 3000, morale: 80, status: "stationed"
+  });
+  state.armies = [
+    army("army_front_a", "general_front_a", "node_front"),
+    army("army_front_b", "general_front_b", "node_front"),
+    army("army_rear_reserve", "general_rear_reserve", "node_rear")
+  ];
+  state.generals = state.armies.map((item) => ({
+    id: item.commanderGeneralId, factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: item.id }, stats: { leadership: 80, war: 80 }
+  }));
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, cityId) => ({
+    id, cityId, name: id, type: "city",
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const edge = (id, from, to, distanceKm) => ({
+    id, from, to, distanceKm, routeKind: "regional_road",
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      node("node_front", "city_ai"),
+      node("node_rear", "city_rear_reserve"),
+      node("node_enemy", "city_player")
+    ],
+    edges: [
+      edge("road_front_enemy", "node_front", "node_enemy", 50),
+      edge("road_rear_front", "node_rear", "node_front", 150)
+    ]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const moves = plan.orders.filter((order) => order.type === "MOVE_ARMY");
+  assert.deepEqual(
+    moves.map((order) => order.armyId).sort(),
+    ["army_front_a", "army_front_b"]
+  );
+  assert.equal(moves.some((order) => order.armyId === "army_rear_reserve"), false);
+  assert.ok(moves.every((order) => order.destinationNodeId === "node_enemy"));
+});
+
+test("AI can still deploy its rear reserve to defend an owned city under immediate threat", () => {
+  const state = makeState();
+  const frontCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  frontCity.nodeId = "node_front";
+  frontCity.garrison = { infantry: 0, cavalry: 0 };
+  enemyCity.nodeId = "node_enemy";
+  enemyCity.garrison = { infantry: 0, cavalry: 0 };
+  const rearCity = makeCity("city_rear_reserve", "faction_ai", {
+    nodeId: "node_rear",
+    name: "後方預備城",
+    garrison: { infantry: 0, cavalry: 0 }
+  });
+  state.cities.push(rearCity);
+  const army = (id, generalId, nodeId, faction = "faction_ai", destinationNodeId = null) => ({
+    id, factionId: faction, originCityId: nodeId === "node_rear" ? "city_rear_reserve" : "city_ai",
+    currentNodeId: nodeId, destinationNodeId,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: generalId, deputyGeneralIds: [],
+    troops: { infantry: 3000, cavalry: 0 }, food: 3000, morale: 80, status: destinationNodeId ? "marching" : "stationed"
+  });
+  state.armies = [
+    army("army_rear_reserve", "general_rear_reserve", "node_rear"),
+    army("army_enemy_threat", "general_enemy_threat", "node_enemy", "faction_player", "node_rear")
+  ];
+  state.generals = state.armies.map((item) => ({
+    id: item.commanderGeneralId, factionId: item.factionId, status: "assigned",
+    location: { type: "army", id: item.id }, stats: { leadership: 80, war: 80 }
+  }));
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, cityId) => ({
+    id, cityId, name: id, type: "city",
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const edge = (id, from, to, distanceKm) => ({
+    id, from, to, distanceKm, routeKind: "regional_road",
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      node("node_front", "city_ai"),
+      node("node_rear", "city_rear_reserve"),
+      node("node_enemy", "city_player")
+    ],
+    edges: [
+      edge("road_front_enemy", "node_front", "node_enemy", 50),
+      edge("road_rear_front", "node_rear", "node_front", 150)
+    ]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const reserveOrder = plan.orders.find((order) =>
+    order.type === "MOVE_ARMY" && order.armyId === "army_rear_reserve"
+  );
+  assert.ok(reserveOrder, JSON.stringify(plan));
+  assert.equal(reserveOrder.destinationNodeId, "node_rear");
+  assert.match(
+    plan.decisions.find((decision) => decision.order?.armyId === "army_rear_reserve")?.reason ?? "",
+    /回防/
+  );
+});
