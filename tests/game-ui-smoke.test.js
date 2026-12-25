@@ -17,6 +17,14 @@ import { createScenario190State, SCENARIO_190_METADATA } from "../game/scenario-
 import { SCENARIO_190_ROSTER_ASSIGNMENTS } from "../src/data/scenario-190-rosters.js";
 import { normalizeGeneralRecords } from "../src/data/generals.js";
 
+test("world overview highlights player cities needing a governor or public-order recovery", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /治理待處理/);
+  assert.match(source, /!city\.governorGeneralId \|\| city\.publicOrder < 50/);
+  assert.match(source, /收入效率/);
+  assert.match(source, /governance\.publicOrderDelta/);
+});
+
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
   const state = createTestScenarioState();
   assert.equal(TEST_SCENARIO_METADATA.year, 190);
