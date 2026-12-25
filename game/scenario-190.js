@@ -87,6 +87,16 @@ const CITY_BALANCE = Object.freeze({
     population: 66000, publicOrder: 70, gold: 4200, food: 8600,
     agriculture: 66, commerce: 43, garrison: Object.freeze({ infantry: 0, cavalry: 0 }),
     fortification: 37, ownerFactionId: null
+  }),
+  city_liyang: Object.freeze({
+    population: 54000, publicOrder: 69, gold: 3600, food: 7400,
+    agriculture: 57, commerce: 44, garrison: Object.freeze({ infantry: 0, cavalry: 0 }),
+    fortification: 37, ownerFactionId: null
+  }),
+  city_puyang: Object.freeze({
+    population: 72000, publicOrder: 70, gold: 4700, food: 8900,
+    agriculture: 60, commerce: 55, garrison: Object.freeze({ infantry: 0, cavalry: 0 }),
+    fortification: 42, ownerFactionId: null
   })
 });
 
