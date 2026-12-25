@@ -396,7 +396,7 @@ function renderCityPanel(city, node) {
       const dailyFood = Math.ceil(troopCount / 1000 * MOVEMENT_RULES_V1.foodPer1000TroopsPerDay);
       const capacity = dailyFood * MOVEMENT_RULES_V1.daysPerTurn;
       const canSupply = controlled && army.factionId === state.playerFactionId &&
-        army.currentNodeId === node.id && ["stationed", "arrived"].includes(army.status);
+        army.currentNodeId === node.id && ["stationed", "arrived", "out_of_supply"].includes(army.status);
       const supplyAmount = Math.min(city.food, Math.max(0, capacity - army.food));
       const supplyControl = canSupply && supplyAmount > 0
         ? '<div class="army-supply-row"><label>補給糧食（最多 ' + number(supplyAmount) + '）<input type="number" min="1" max="' + supplyAmount +
@@ -404,7 +404,7 @@ function renderCityPanel(city, node) {
           '<button data-queue-supply="' + htmlEscape(army.id) + '">補給軍糧</button></div>'
         : "";
       return '<div class="army-card"><strong>' + htmlEscape(generalName(army.commanderGeneralId)) + '之軍</strong><small>' +
-        htmlEscape(army.status || "駐紮") + '｜士氣 ' + number(army.morale) + '</small><p>' + htmlEscape(troops) +
+        htmlEscape(army.status === "out_of_supply" ? "斷糧停滯" : army.status === "arrived" ? "已抵達" : army.status === "marching" ? "行軍中" : "駐紮") + '｜士氣 ' + number(army.morale) + '</small><p>' + htmlEscape(troops) +
         '</p><small>軍糧 ' + number(army.food) + ' / ' + number(capacity) + '（約 ' + number(dailyFood ? Math.floor(army.food / dailyFood) : 0) +
         ' 日）｜位置 ' + htmlEscape(NODE_BY_ID.get(army.currentNodeId)?.name || army.currentNodeId) + '</small>' + supplyControl + '</div>';
     }).join("") || '<div class="notice">目前本城尚無出征軍隊。</div>';
