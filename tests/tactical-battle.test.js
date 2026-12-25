@@ -182,10 +182,18 @@ test("hero can move independently and wait without changing army identity", () =
   const hero = state.heroes.find((item) => item.factionId === state.playerFactionId);
   const armyId = hero.armyId;
   assert.equal(selectTacticalHero(state, hero.id).ok, true);
-  const destination = { x: hero.x, y: hero.y + 1 };
-  if (state.terrain[destination.y]?.[destination.x] === 3 || state.terrain[destination.y]?.[destination.x] === 4) {
-    destination.x = hero.x + 1; destination.y = hero.y;
+  let destination = null;
+  for (let y = 1; y < state.height - 1 && !destination; y += 1) {
+    for (let x = 1; x < state.width - 1; x += 1) {
+      if (Math.abs(hero.x-x)+Math.abs(hero.y-y) > 0 && Math.abs(hero.x-x)+Math.abs(hero.y-y) <= 3 &&
+          ![3,4].includes(state.terrain[y][x]) &&
+          !state.units.some((unit) => unit.hp > 0 && unit.x === x && unit.y === y) &&
+          !state.heroes.some((other) => other.hp > 0 && other.id !== hero.id && other.x === x && other.y === y)) {
+        destination = {x,y}; break;
+      }
+    }
   }
+  assert.ok(destination);
   assert.equal(moveTacticalHero(state, hero.id, destination.x, destination.y).ok, true);
   assert.equal(hero.armyId, armyId);
   const other = state.heroes.find((item) => item.factionId === state.playerFactionId && item.id !== hero.id);
