@@ -7,25 +7,37 @@
 <title>三國之戰｜天下</title>
 <link rel="stylesheet" href="./game.css">
 </head>
-<body>
-<header class="topbar">
- <div class="brand"><span class="brand-mark">漢</span><div><strong>三國之戰</strong><small>天下局勢</small></div></div>
- <div class="turn-display"><span id="scenario-name">190年・中原測試劇本</span><strong id="turn-label">初平元年　春</strong></div>
- <div class="top-actions"><button id="preview-turn" class="primary">季度結算</button><button id="save-game">存檔</button><button id="load-game">讀檔</button><button id="export-game">匯出</button><button id="import-game">匯入</button><input id="import-file" type="file" accept="application/json,.json" hidden></div>
+<body class="immersive-game">
+<header class="game-hud-top">
+ <div class="hud-identity"><span class="brand-mark">漢</span><div><strong id="turn-label">初平元年　春</strong><small id="scenario-name">190年・中原</small></div></div>
+ <div class="hud-actions">
+  <button id="preview-turn" class="primary hud-quarter">季度結算</button>
+  <button id="save-game" class="hud-icon" title="存檔" aria-label="存檔">存</button>
+  <button id="load-game" class="hud-icon" title="讀檔" aria-label="讀檔">讀</button>
+  <button id="export-game" class="hud-icon" title="匯出" aria-label="匯出">出</button>
+  <button id="import-game" class="hud-icon" title="匯入" aria-label="匯入">入</button>
+  <input id="import-file" type="file" accept="application/json,.json" hidden>
+ </div>
 </header>
 <main class="game-layout">
-<nav class="side-nav" aria-label="主選單">
- <button class="nav-item active" data-view="天下"><span>勢</span>天下</button><button class="nav-item" data-view="內政"><span>城</span>內政</button><button class="nav-item" data-view="人事"><span>將</span>人事</button><button class="nav-item" data-view="軍事"><span>兵</span>軍事</button><button class="nav-item" data-view="情報"><span>報</span>情報</button><button class="nav-item" data-view="設定"><span>策</span>設定</button>
- <div class="nav-spacer"></div><div class="faction-mark"><small>目前勢力</small><strong id="current-faction-name">載入中</strong><span id="current-ruler-name">載入君主</span></div>
-</nav>
-<section class="map-section">
- <div class="map-heading"><div><small>初平元年・190年戰略區域</small><h1>河內・冀州・東郡・中原・潁川・南陽・汝南戰略圖</h1></div><div class="map-heading-tools"><div class="map-legend"><span><i class="legend-city"></i>城池</span><span><i class="legend-pass"></i>關隘</span><span><i class="legend-road"></i>道路</span><span><i class="legend-river"></i>河流（推定）</span><span><i class="legend-territory"></i>勢力控制區</span><span><i class="legend-deployment"></i>歷史駐地</span></div><button id="map-mode-toggle" type="button">切回中原局部</button></div></div>
- <div class="map-frame"><svg id="world-map" viewBox="0 0 1000 500" role="img" aria-label="河內、冀州南部、東郡、中原、潁川、南陽與汝南戰略地圖"></svg><div class="map-compass">北<br>▲</div><div class="map-scale">地理位置依現有座標資料投影｜色塊依城池歸屬推估，非史實疆界</div></div>
- <div class="map-footer"><span id="map-status">選擇城池查看治理資訊</span><span id="map-coverage">可操作城池與關隘</span></div>
-</section>
-<aside class="detail-panel"><div class="panel-tabs"><span id="panel-view">內政</span><span class="panel-kicker">指令與情報</span></div><div id="detail-content" class="detail-content"></div></aside>
+ <section class="map-section"><div class="map-frame">
+  <svg id="world-map" viewBox="0 0 1000 500" role="img" aria-label="東漢末年戰略地圖"></svg><span class="sr-only">城池、關隘、道路、河流（推定）、勢力控制區、歷史駐地</span>
+  <div class="map-compass">北<br>▲</div><div class="map-scale">漢末天下・戰略地圖</div>
+  <div class="map-zoom-controls"><button id="map-zoom-out" aria-label="縮小">−</button><button id="map-zoom-in" aria-label="放大">＋</button></div>
+  <div id="city-float-card" class="city-float-card" hidden></div>
+ </div></section>
+ <nav class="hud-nav" aria-label="戰略指令">
+  <button class="hud-nav-button active" data-view="勢"><span>勢</span><small>天下</small></button>
+  <button class="hud-nav-button" data-view="內政"><span>城</span><small>內政</small></button>
+  <button class="hud-nav-button" data-view="人事"><span>將</span><small>人事</small></button>
+  <button class="hud-nav-button" data-view="軍事"><span>兵</span><small>軍事</small></button>
+ </nav>
+ <aside id="detail-panel" class="detail-panel" aria-label="指令與情報">
+  <div class="panel-tabs"><span id="panel-view">天下局勢</span><button id="close-detail-panel" class="panel-close" aria-label="關閉">✕</button></div>
+  <div id="detail-content" class="detail-content"></div>
+ </aside>
 </main>
-<footer class="statusbar"><div id="message-log">新局開始。請選擇城池，查看內政與軍事資料。</div><span id="save-status">尚未存檔</span></footer>
+<footer class="statusbar"><div id="message-log">新局開始。請選擇城池。</div><span id="save-status">尚未存檔</span></footer>
 <dialog id="scenario-select-dialog" class="scenario-select-dialog">
  <div class="scenario-select-head"><small>東漢・初平元年正月｜190 CE</small><h2>選擇你的君主</h2><p>關東州郡已起兵討伐董卓。選擇一方，開始經營城池、任用武將與部署軍隊。</p></div>
  <div class="scenario-choice-grid">
@@ -33,13 +45,10 @@
   <button type="button" class="scenario-choice" data-start-faction="faction_zhang_miao"><strong>張邈</strong><small>兗州・陳留｜陳留太守</small><span>以陳留為根據地，加入討董聯軍。</span></button>
   <button type="button" class="scenario-choice" data-start-faction="faction_han_fu"><strong>韓馥</strong><small>冀州・鄴｜冀州牧</small><span>留守鄴城，掌握冀州根據地。</span></button>
  </div>
- <div class="scenario-select-note">本次開放董卓、張邈與韓馥三方。鄴城依韓馥留鄴的史料設定為其行政根據城；許縣、中牟、陽翟、宛、懷縣、平輿、黎陽與濮陽的190年實際控制歸屬尚待考證，開局暫列中立。新納入的懷縣、平輿、黎陽與濮陽以不同程度的區域代表點定位，並非精確城址。人口、金錢、糧食、城防與兵力為遊戲平衡設定，並非史實統計。</div>
+ <div class="scenario-select-note">本次開放董卓、張邈與韓馥三方。部分城池控制歸屬與座標仍待考證；人口、金錢、糧食、城防與兵力為遊戲平衡設定。</div>
 </dialog>
 <dialog id="turn-dialog" class="turn-dialog"><div class="dialog-head"><div><small>季度報告</small><h2>確認本季結算</h2></div><button id="close-dialog" class="icon-button" aria-label="關閉">✕</button></div><div id="turn-report"></div><div class="dialog-actions"><button id="cancel-turn">返回</button><button id="confirm-turn" class="primary">確認結算</button></div></dialog>
-<dialog id="tactical-battle-dialog" class="tactical-battle-dialog" aria-label="戰術戰場">
-  <div class="tactical-dialog-head"><div><small>戰略會戰・戰術指揮</small><h2>戰場部署</h2></div><button id="tactical-dialog-close" type="button" aria-label="關閉戰場">暫離</button></div>
-  <div id="tactical-battle-body" class="tactical-battle-body"></div>
-</dialog>
+<dialog id="tactical-battle-dialog" class="tactical-battle-dialog" aria-label="戰術戰場"><div class="tactical-dialog-head"><div><small>戰略會戰・戰術指揮</small><h2>戰場部署</h2></div><button id="tactical-dialog-close" type="button" aria-label="關閉戰場">暫離</button></div><div id="tactical-battle-body" class="tactical-battle-body"></div></dialog>
 <script type="module" src="./game.js"></script>
 </body>
 </html>

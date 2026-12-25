@@ -32,6 +32,8 @@ const STORAGE = window.localStorage;
 let state = null;
 let selectedNodeId = "node_luoyang";
 let mapMode = "overview";
+let mapZoom = 1;
+let overviewOpen = false;
 let currentView = "天下";
 let pendingPreview = null;
 let san11Generals = [];
@@ -162,13 +164,22 @@ function renderMap() {
       group.append(svgElement("path", { d: "M-9 -2 Q-5 -6 0 -2 T9 -2 M-9 4 Q-5 0 0 4 T9 4", class: "crossing-symbol" }));
     }
     const labelOffset = node.id === "node_zhongmu" ? { x: -62, y: -12 } : node.id === "crossing_guandu" ? { x: 18, y: 24 } : { x: 18, y: -9 };
-    const label = svgElement("text", labelOffset);
+    const label = svgElement("text", { ...labelOffset, class: "node-label" });
     label.textContent = node.name;
     group.append(label);
     const kind = svgElement("text", { x: labelOffset.x, y: labelOffset.y + 18, class: "node-kind" });
     kind.textContent = node.type === "city" ? "城池" : node.type === "pass" ? "關隘" : "渡口";
     group.append(kind);
-    group.addEventListener("click", () => selectNode(node.id));
+    if (city) {
+      const troops = Object.values(city.garrison || {}).reduce((sum, count) => sum + count, 0);
+      if (troops > 0) {
+        group.append(svgElement("rect", { x: -17, y: 16, width: 34, height: 13, rx: 6, class: "troop-badge" }));
+        const troopText = svgElement("text", { x: 0, y: 25, class: "troop-badge-text" });
+        troopText.textContent = troops >= 10000 ? (troops / 10000).toFixed(1) + "萬" : String(troops);
+        group.append(troopText);
+      }
+    }
+    group.addEventListener("click", (event) => { event.stopPropagation(); selectNode(node.id); });
     group.addEventListener("keydown", (event) => {
       if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectNode(node.id); }
     });
@@ -265,17 +276,24 @@ function renderMap() {
       svg.append(group);
     });
   }
-  $("map-mode-toggle").textContent = mapMode === "local" ? "顯示天下全覽" : "切回中原局部";
-  $("map-status").textContent = mapMode === "local" ? "中原核心區｜放大檢視城池與關隘" : "天下全覽｜含河內、冀州南部、東郡、中原、潁川、南陽、汝南與歷史駐地參照";
-  const cityCount = state.cities.length;
-  const passCount = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass").length;
-  $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜仍在擴充的東漢戰略區・色塊非史實國界";
+  const viewWidth = 1000 / mapZoom;
+  const viewHeight = 500 / mapZoom;
+  svg.setAttribute("viewBox", ((1000 - viewWidth) / 2) + " " + ((500 - viewHeight) / 2) + " " + viewWidth + " " + viewHeight);
+  svg.querySelectorAll(".map-node").forEach((group) => {
+    const label = group.querySelector(".node-label");
+    if (label) label.style.opacity = mapZoom >= 1.25 || mapMode === "local" ? "1" : "0";
+    const kind = group.querySelector(".node-kind");
+    if (kind) kind.style.display = mapZoom >= 1.8 ? "block" : "none";
+  });
+  $("map-zoom-in").disabled = mapZoom >= 2.6;
+  $("map-zoom-out").disabled = mapZoom <= 1;
 }
 function selectNode(nodeId) {
   selectedArmyId = null;
   selectedBattleId = null;
   selectedNodeId = nodeId;
-  if (CITY_BY_NODE.has(nodeId) && currentView === "天下") currentView = "內政";
+  currentView = "天下";
+  overviewOpen = false;
   render();
   const node = NODE_BY_ID.get(nodeId);
   const deployment = DEPLOYMENT_LOCATION_BY_ID.get(nodeId);
@@ -286,8 +304,8 @@ function renderHeader() {
   $("turn-label").textContent = state.turn.year + "年　" + (SEASON_NAMES[state.turn.season] || state.turn.season);
   $("scenario-name").textContent = state.scenarioName || SCENARIO_190_METADATA.name;
   const faction = state.factions.find((item) => item.id === state.playerFactionId);
-  $("current-faction-name").textContent = faction ? faction.name : "未選擇勢力";
-  $("current-ruler-name").textContent = faction ? faction.rulerName : "未選擇君主";
+  $("current-faction-name") && ($("current-faction-name").textContent = faction ? faction.name : "未選擇勢力");
+  $("current-ruler-name") && ($("current-ruler-name").textContent = faction ? faction.rulerName : "未選擇君主");
 }
 function stat(label, value, suffix) {
   return '<div class="stat"><span>' + label + '</span><strong>' + number(value) + (suffix || "") + '</strong></div>';
@@ -1085,27 +1103,49 @@ function render() {
     setMessage("正在載入初平元年劇本與三國志11武將資料……");
     return;
   }
-  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === currentView));
+  document.querySelectorAll(".hud-nav-button").forEach((item) => item.classList.toggle("active", item.dataset.view === (overviewOpen || currentView === "天下" ? "勢" : currentView)));
   renderHeader();
   renderMap();
-  if (selectedBattleId) {
-    renderBattlePanel(selectedBattleId);
-    return;
-  }
   const selectedArmy = selectedArmyId ? (state.armies ?? []).find((army) => army.id === selectedArmyId) : null;
-  if (selectedArmy) {
-    renderArmyPanel(selectedArmy);
-    return;
-  }
-  if (selectedArmyId) selectedArmyId = null;
   const node = NODE_BY_ID.get(selectedNodeId);
   const deployment = DEPLOYMENT_LOCATION_BY_ID.get(selectedNodeId);
   const city = cityForNode(selectedNodeId);
-  $("panel-view").textContent = city ? currentView : deployment ? "歷史駐地" : "地理資訊";
-  if (currentView === "天下" && !deployment) renderWorldOverview();
-  else if (city) renderCityPanel(city, node);
-  else if (deployment) renderDeploymentLocation(deployment);
-  else if (node) renderLandmark(node);
+  const panel = $("detail-panel");
+  const card = $("city-float-card");
+  panel.classList.toggle("open", currentView !== "天下" || overviewOpen || Boolean(selectedBattleId) || Boolean(selectedArmy) || Boolean(deployment) || Boolean(node && !city));
+  card.hidden = currentView !== "天下" || overviewOpen || !city;
+  if (selectedBattleId || selectedArmy) {
+    panel.classList.add("open");
+    card.hidden = true;
+    if (selectedBattleId) renderBattlePanel(selectedBattleId);
+    else renderArmyPanel(selectedArmy);
+  } else if (currentView === "天下" && !deployment) {
+    if (overviewOpen) {
+      $("panel-view").textContent = "天下局勢";
+      renderWorldOverview();
+    } else if (city) {
+      const owner = state.factions.find((item) => item.id === city.ownerFactionId);
+      const governor = (state.generals ?? []).find((item) => item.id === city.governorGeneralId);
+      const troops = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
+      card.innerHTML = '<div class="city-float-head"><div class="city-float-seal">城</div><div><div class="city-float-name">' + htmlEscape(city.name) + '</div><div class="city-float-owner">' + htmlEscape(owner?.name || "中立城池") + '｜太守 ' + htmlEscape(governor ? generalName(governor.id) : "未任命") + '</div></div></div>' +
+        '<div class="city-float-stats"><span>兵力 <b>' + number(troops) + '</b></span><span>糧草 <b>' + number(city.food) + '</b></span><span>金 <b>' + number(city.gold) + '</b></span></div>' +
+        '<div class="city-float-actions"><button data-card-view="軍事">⚔ 出征</button><button data-card-view="內政">城池內政</button><button data-card-view="人事">武將</button></div>';
+      card.querySelectorAll("[data-card-view]").forEach((button) => button.addEventListener("click", () => {
+        currentView = button.dataset.cardView;
+        overviewOpen = false;
+        render();
+      }));
+    }
+  } else if (city) {
+    $("panel-view").textContent = currentView;
+    renderCityPanel(city, node);
+  } else if (deployment) {
+    $("panel-view").textContent = "歷史駐地";
+    renderDeploymentLocation(deployment);
+  } else if (node) {
+    $("panel-view").textContent = "地理資訊";
+    renderLandmark(node);
+  }
 }
 function queueArmyCreation(cityId) {
   const commanderGeneralId = $("army-commander")?.value;
@@ -1395,18 +1435,42 @@ async function importSave(file) {
   } catch { setMessage("無法讀取匯入檔案。"); }
 }
 
-document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
+document.querySelectorAll(".hud-nav-button").forEach((button) => button.addEventListener("click", () => {
   selectedArmyId = null;
   selectedBattleId = null;
-  currentView = button.dataset.view;
-  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
+  if (button.dataset.view === "勢") {
+    currentView = "天下";
+    overviewOpen = true;
+  } else {
+    currentView = button.dataset.view;
+    overviewOpen = false;
+  }
+  document.querySelectorAll(".hud-nav-button").forEach((item) => item.classList.toggle("active", item === button));
   render();
 }));
-$("map-mode-toggle").addEventListener("click", () => {
-  mapMode = mapMode === "local" ? "overview" : "local";
-  if (mapMode === "local" && !NODE_BY_ID.has(selectedNodeId)) selectedNodeId = "node_luoyang";
+$("close-detail-panel").addEventListener("click", () => {
+  currentView = "天下";
+  overviewOpen = false;
+  selectedArmyId = null;
+  selectedBattleId = null;
   render();
 });
+$("map-zoom-in").addEventListener("click", () => { mapZoom = Math.min(2.6, +(mapZoom + 0.2).toFixed(2)); renderMap(); });
+$("map-zoom-out").addEventListener("click", () => { mapZoom = Math.max(1, +(mapZoom - 0.2).toFixed(2)); renderMap(); });
+$("world-map").addEventListener("click", (event) => {
+  if (event.target === $("world-map")) {
+    selectedNodeId = "";
+    currentView = "天下";
+    overviewOpen = false;
+    $("city-float-card").hidden = true;
+    render();
+  }
+});
+$("world-map").addEventListener("wheel", (event) => {
+  event.preventDefault();
+  mapZoom = Math.max(1, Math.min(2.6, +(mapZoom + (event.deltaY < 0 ? 0.12 : -0.12)).toFixed(2)));
+  renderMap();
+}, { passive: false });
 $("preview-turn").addEventListener("click", makeTurnPreview);
 $("confirm-turn").addEventListener("click", confirmTurn);
 $("cancel-turn").addEventListener("click", () => $("turn-dialog").close());
