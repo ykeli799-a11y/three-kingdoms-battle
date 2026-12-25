@@ -26,7 +26,28 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       ...(state.pendingBattles ?? []).flatMap((battle) => [battle.attackerArmyId, battle.defenderArmyId]),
       ...(state.pendingSieges ?? []).filter((siege) => siege.status === "active").map((siege) => siege.attackerArmyId)
     ]);
+    // Reserve objectives already under siege or assigned to an army in the field.
+    // This prevents several AI armies from independently choosing the same city.
+    const reservedTargetCityIds = new Set(
+      (state.pendingSieges ?? [])
+        .filter((siege) => siege.status === "active")
+        .map((siege) => siege.cityId)
+    );
     for (const army of state.armies) {
+      if (army.factionId !== factionId || !army.destinationNodeId ||
+          ["destroyed", "disbanded", "leaderless"].includes(army.status)) continue;
+      const destination = worldMap.nodes.find((node) => node.id === army.destinationNodeId);
+      if (destination?.cityId) reservedTargetCityIds.add(destination.cityId);
+    }
+    const fieldArmies = state.armies
+      .filter((army) => army.factionId === factionId)
+      .slice()
+      .sort((left, right) => {
+        const leftCount = Object.values(left.troops ?? {}).reduce((sum, count) => sum + count, 0);
+        const rightCount = Object.values(right.troops ?? {}).reduce((sum, count) => sum + count, 0);
+        return rightCount - leftCount || left.id.localeCompare(right.id);
+      });
+    for (const army of fieldArmies) {
       if (army.factionId !== factionId || busyArmyIds.has(army.id) ||
           !["stationed", "arrived", "retreating"].includes(army.status)) continue;
       const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
@@ -39,8 +60,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       const targets = [];
       for (const city of hostileCities) {
         const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
-        if (!nodeId || nodeId === army.currentNodeId ||
-            (state.pendingSieges ?? []).some((siege) => siege.status === "active" && siege.cityId === city.id)) continue;
+        if (!nodeId || nodeId === army.currentNodeId || reservedTargetCityIds.has(city.id)) continue;
         const route = findRoute(worldMap, army.currentNodeId, nodeId);
         if (!route.ok) continue;
         const defenderCount = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
@@ -54,6 +74,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       targets.sort((left, right) => left.score - right.score || left.city.id.localeCompare(right.city.id));
       const target = targets[0];
       if (target) {
+        reservedTargetCityIds.add(target.city.id);
         candidates.push({
           priority: 96,
           cityId: army.originCityId ?? army.id,
@@ -238,7 +259,14 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
   }
 
   candidates.sort((a, b) => b.priority - a.priority || a.cityId.localeCompare(b.cityId));
-  const selected = candidates.slice(0, aiRules.maxOrdersPerFaction);
+  const selected = [];
+  const selectedCampaignTargets = new Set();
+  for (const candidate of candidates) {
+    if (candidate.targetCityId && selectedCampaignTargets.has(candidate.targetCityId)) continue;
+    selected.push(candidate);
+    if (candidate.targetCityId) selectedCampaignTargets.add(candidate.targetCityId);
+    if (selected.length >= aiRules.maxOrdersPerFaction) break;
+  }
   return {
     ok: true,
     factionId,
