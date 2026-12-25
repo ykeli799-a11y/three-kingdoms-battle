@@ -1135,18 +1135,26 @@ test("AI can still deploy its rear reserve to defend an owned city under immedia
     name: "後方預備城",
     garrison: { infantry: 0, cavalry: 0 }
   });
-  state.cities.push(rearCity);
+  const threatenedCity = makeCity("city_threatened_rear", "faction_ai", {
+    nodeId: "node_threatened",
+    name: "遭威脅後方城",
+    garrison: { infantry: 0, cavalry: 0 }
+  });
+  state.cities.push(rearCity, threatenedCity);
   const army = (id, generalId, nodeId, faction = "faction_ai", destinationNodeId = null) => ({
     id, factionId: faction, originCityId: nodeId === "node_rear" ? "city_rear_reserve" : "city_ai",
     currentNodeId: nodeId, destinationNodeId,
     routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
     routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
     commanderGeneralId: generalId, deputyGeneralIds: [],
-    troops: { infantry: 3000, cavalry: 0 }, food: 3000, morale: 80, status: destinationNodeId ? "marching" : "stationed"
+    troops: { infantry: 3000, cavalry: 0 }, food: 3000, morale: 80,
+    status: destinationNodeId ? "marching" : "stationed"
   });
   state.armies = [
-    army("army_rear_reserve", "general_rear_reserve", "node_rear"),
-    army("army_enemy_threat", "general_enemy_threat", "node_enemy", "faction_player", "node_rear")
+    army("army_a_reserve", "general_a_reserve", "node_rear"),
+    army("army_b_rear", "general_b_rear", "node_rear"),
+    army("army_c_rear", "general_c_rear", "node_rear"),
+    army("army_enemy_threat", "general_enemy_threat", "node_enemy", "faction_player", "node_threatened")
   ];
   state.generals = state.armies.map((item) => ({
     id: item.commanderGeneralId, factionId: item.factionId, status: "assigned",
@@ -1169,11 +1177,13 @@ test("AI can still deploy its rear reserve to defend an owned city under immedia
     nodes: [
       node("node_front", "city_ai"),
       node("node_rear", "city_rear_reserve"),
+      node("node_threatened", "city_threatened_rear"),
       node("node_enemy", "city_player")
     ],
     edges: [
       edge("road_front_enemy", "node_front", "node_enemy", 50),
-      edge("road_rear_front", "node_rear", "node_front", 150)
+      edge("road_rear_front", "node_rear", "node_front", 150),
+      edge("road_rear_threatened", "node_rear", "node_threatened", 50)
     ]
   };
   const plan = planFactionOrders(
@@ -1181,12 +1191,12 @@ test("AI can still deploy its rear reserve to defend an owned city under immedia
     FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
   );
   const reserveOrder = plan.orders.find((order) =>
-    order.type === "MOVE_ARMY" && order.armyId === "army_rear_reserve"
+    order.type === "MOVE_ARMY" && order.armyId === "army_a_reserve"
   );
   assert.ok(reserveOrder, JSON.stringify(plan));
-  assert.equal(reserveOrder.destinationNodeId, "node_rear");
+  assert.equal(reserveOrder.destinationNodeId, "node_threatened");
   assert.match(
-    plan.decisions.find((decision) => decision.order?.armyId === "army_rear_reserve")?.reason ?? "",
+    plan.decisions.find((decision) => decision.order?.armyId === "army_a_reserve")?.reason ?? "",
     /回防/
   );
 });
