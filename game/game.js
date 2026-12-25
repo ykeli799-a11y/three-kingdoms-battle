@@ -125,11 +125,13 @@ function renderMap() {
     const city = node.cityId ? state.cities.find((item) => item.id === node.cityId) : null;
     const isPlayerCity = Boolean(city && city.ownerFactionId === state.playerFactionId);
     const isEnemyCity = Boolean(city && city.ownerFactionId && city.ownerFactionId !== state.playerFactionId);
+    const activeSieges = city ? (state.pendingSieges ?? []).filter((siege) => siege.cityId === city.id && siege.status === "active") : [];
     const typeClass = node.type === "city" ? (isPlayerCity ? "city-player" : isEnemyCity ? "city-enemy" : "city-neutral") : node.type === "pass" ? "pass" : "crossing";
     const group = svgElement("g", {
       transform: "translate(" + p.x + " " + p.y + ")",
-      class: "map-node " + typeClass + (selectedNodeId === node.id ? " selected" : ""),
-      tabindex: "0", role: "button", "aria-label": node.name
+      class: "map-node " + typeClass + (selectedNodeId === node.id ? " selected" : "") + (activeSieges.length ? " siege-underway" : ""),
+      tabindex: "0", role: "button", "aria-label": node.name + (activeSieges.length ? "，遭受圍城" : ""),
+      ...(activeSieges.length ? { "data-siege-count": activeSieges.length } : {})
     });
     group.append(svgElement("circle", { r: node.type === "city" ? 22 : 17, class: "node-ring" }));
     if (node.type === "city") {
@@ -139,6 +141,12 @@ function renderMap() {
       group.append(svgElement("path", { d: "M-3 7 V1 Q0 -4 3 1 V7 Z", class: "city-gate" }));
       group.append(svgElement("path", { d: "M11 -14 V-29", class: "city-banner-pole" }));
       group.append(svgElement("path", { d: "M12 -28 L27 -25 L22 -19 L12 -20 Z", fill: bannerColor, class: "city-banner" }));
+      if (activeSieges.length) {
+        group.append(svgElement("circle", { cx: "-17", cy: "17", r: "8", class: "city-siege-badge" }));
+        const siegeLabel = svgElement("text", { x: "-17", y: "21", class: "city-siege-label" });
+        siegeLabel.textContent = "圍";
+        group.append(siegeLabel);
+      }
     } else if (node.type === "pass") {
       group.append(svgElement("circle", { r: 11, class: "pass-medallion" }));
       group.append(svgElement("path", { d: "M-9 7 L-5 -5 L0 1 L5 -9 L10 7 Z M-3 7 V3 Q0 -1 3 3 V7", class: "pass-symbol" }));
