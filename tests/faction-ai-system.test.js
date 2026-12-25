@@ -825,7 +825,8 @@ test("AI chooses one strategic main theater for coordinated force before assigni
   });
   state.armies = [
     army("army_main_a", "general_main_a"),
-    army("army_main_b", "general_main_b")
+    army("army_main_b", "general_main_b"),
+    army("army_main_c", "general_main_c")
   ];
   state.generals = state.armies.map((item) => ({
     id: item.commanderGeneralId, factionId: "faction_ai", status: "assigned",
@@ -856,12 +857,12 @@ test("AI chooses one strategic main theater for coordinated force before assigni
     FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
   );
   const moves = plan.orders.filter((order) => order.type === "MOVE_ARMY");
-  assert.equal(moves.length, 2, JSON.stringify(plan));
+  assert.equal(moves.length, 3, JSON.stringify(plan));
   assert.deepEqual(
     moves.filter((order) => order.destinationNodeId === "node_capital").map((order) => order.armyId).sort(),
     ["army_main_a", "army_main_b"]
   );
-  assert.equal(moves.filter((order) => order.destinationNodeId === "node_weak_enemy").length, 0);
+  assert.equal(moves.filter((order) => order.destinationNodeId === "node_weak_enemy").length, 1);
   assert.ok(plan.decisions.filter((decision) => decision.order?.destinationNodeId === "node_capital")
     .every((decision) => /主攻方向/.test(decision.reason)));
 });
