@@ -4,7 +4,6 @@ import {
   calculateCityEconomy,
   calculateRecruitment,
   settleCityEconomy,
-  calculateCityGovernance
 } from "../src/systems/economy-system.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 
