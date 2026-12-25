@@ -438,8 +438,13 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
     const garrison = Object.values(city.garrison || {}).reduce((sum, count) => sum + count, 0);
     const targetGarrison = Math.floor(city.population * aiRules.targetGarrisonPopulationRate);
     const recruitment = aiRules.maxRecruitmentPerCity;
-    const affordableGold = Math.floor(Math.max(0, city.gold - aiRules.goldReserve) / economyRules.recruitment.goldPerTroop);
-    const affordableFood = Math.floor(Math.max(0, city.food - aiRules.foodReserve) / economyRules.recruitment.foodPerTroop);
+    // Judge recruitment against the coming settlement, not only today's stock.
+    // This prevents the AI from levying troops that consume the reserve needed
+    // to survive the next quarter.
+    const projectedGoldReserve = Math.min(city.gold, economy.projected.gold);
+    const projectedFoodReserve = Math.min(city.food, economy.projected.food);
+    const affordableGold = Math.floor(Math.max(0, projectedGoldReserve - aiRules.goldReserve) / economyRules.recruitment.goldPerTroop);
+    const affordableFood = Math.floor(Math.max(0, projectedFoodReserve - aiRules.foodReserve) / economyRules.recruitment.foodPerTroop);
     const populationLimit = Math.floor(city.population * economyRules.recruitment.maxPopulationRate);
     const recruitCount = Math.min(
       Math.max(0, targetGarrison - garrison),
@@ -449,6 +454,10 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       affordableGold,
       affordableFood
     );
+    const foodReserveIsUnsafe = economy.projected.food < Math.max(
+      aiRules.foodReserve, aiRules.lowFoodThreshold
+    );
+    const treasuryReserveIsUnsafe = economy.projected.gold < aiRules.goldReserve;
 
     if (city.publicOrder < aiRules.lowPublicOrderThreshold) {
       const rule = developmentRules.developments.publicOrder;
@@ -456,44 +465,55 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         candidates.push({
           priority: 80, cityId: city.id,
           order: { type: "RESTORE_PUBLIC_ORDER", cityId: city.id, levels: 1 },
-          reason: "民心低落，優先恢復治安與民心",
+          reason: "民心低落，暫停徵兵，先恢復治安與民心",
           estimatedCost: { gold: rule.goldCostPerLevel, food: 0 }
         });
         continue;
       }
     }
 
-    if (economy.projected.food < aiRules.lowFoodThreshold && city.agriculture < developmentRules.developments.agriculture.maximum) {
-      const rule = developmentRules.developments.agriculture;
-      if (city.gold >= rule.goldCostPerLevel + aiRules.goldReserve) {
+    const agricultureRule = developmentRules.developments.agriculture;
+    const foodProductionDeficit = economy.delta.food < 0;
+    const foodPressure = foodReserveIsUnsafe ||
+      (foodProductionDeficit && economy.projected.food < economy.breakdown.foodConsumption * 3);
+    if (foodPressure && city.agriculture < agricultureRule.maximum) {
+      if (city.gold >= agricultureRule.goldCostPerLevel + aiRules.goldReserve) {
         candidates.push({
           priority: 70, cityId: city.id,
           order: { type: "DEVELOP_AGRICULTURE", cityId: city.id, levels: 1 },
-          reason: "糧食儲備偏低，擴充農業",
-          estimatedCost: { gold: rule.goldCostPerLevel, food: 0 }
+          reason: foodReserveIsUnsafe
+            ? "預計本季結算後糧食儲備不足，優先擴充農業"
+            : "糧食產量低於消耗且儲備不足以支撐後續季度，擴充農業",
+          estimatedCost: { gold: agricultureRule.goldCostPerLevel, food: 0 }
         });
         continue;
       }
     }
 
-    if (economy.projected.gold < aiRules.lowGoldThreshold && city.commerce < developmentRules.developments.commerce.maximum) {
-      const rule = developmentRules.developments.commerce;
-      if (city.gold >= rule.goldCostPerLevel + aiRules.goldReserve) {
+    const commerceRule = developmentRules.developments.commerce;
+    const treasuryPressure = economy.projected.gold < aiRules.lowGoldThreshold ||
+      economy.delta.gold < 0;
+    if (treasuryPressure && city.commerce < commerceRule.maximum) {
+      if (city.gold >= commerceRule.goldCostPerLevel + aiRules.goldReserve) {
         candidates.push({
           priority: 60, cityId: city.id,
           order: { type: "DEVELOP_COMMERCE", cityId: city.id, levels: 1 },
-          reason: "財政收入不足，發展商業",
-          estimatedCost: { gold: rule.goldCostPerLevel, food: 0 }
+          reason: economy.delta.gold < 0
+            ? "預估季度財政支出超過收入，發展商業改善長期收入"
+            : "國庫儲備偏低，發展商業增加後續收入",
+          estimatedCost: { gold: commerceRule.goldCostPerLevel, food: 0 }
         });
       }
     }
 
-    if (recruitCount >= aiRules.minimumRecruitment) {
+    const canRecruitSafely = !foodReserveIsUnsafe && !treasuryReserveIsUnsafe &&
+      city.publicOrder >= aiRules.lowPublicOrderThreshold;
+    if (canRecruitSafely && recruitCount >= aiRules.minimumRecruitment) {
       candidates.push({
         priority: 50,
         cityId: city.id,
         order: { type: "RECRUIT_TROOPS", cityId: city.id, troopType: "infantry", count: recruitCount },
-        reason: "補足城池常備兵力",
+        reason: "糧食、國庫與民心足以支應下一季度，補足城池常備兵力",
         estimatedCost: { gold: recruitCount * economyRules.recruitment.goldPerTroop, food: recruitCount * economyRules.recruitment.foodPerTroop }
       });
     }
