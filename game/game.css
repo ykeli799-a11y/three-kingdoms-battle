@@ -260,3 +260,15 @@ body{background:#171512;color:#e8dfc9}
 .territory-cell{fill-opacity:.19;stroke:#ead7a5;stroke-opacity:.22;stroke-width:1.2;stroke-linejoin:round;filter:drop-shadow(0 2px 3px #18201855)}
 .map-legend .legend-territory{width:11px;height:11px;border-radius:2px;background:linear-gradient(135deg,#a64f3e 0 50%,#526f83 50%);border:1px solid #e5d2a4}
 @media(max-width:760px){.map-legend .legend-territory{width:9px;height:9px}}
+
+
+/* Selectable army markers and strategic march routes */
+.army-route-layer{pointer-events:none}
+.army-route{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:8 6;opacity:.58;filter:drop-shadow(0 1px 2px #17110b)}
+.army-route.player{stroke:#f2c56c}
+.army-route.enemy{stroke:#e28b75}
+.army-route.selected{stroke-width:7;opacity:.96;stroke-dasharray:12 5}
+.army-map-marker{pointer-events:auto;cursor:pointer;outline:none}
+.army-map-marker.selected .army-marker-base{stroke:#fff2b8;stroke-width:3;r:6}
+.army-map-marker:focus .army-marker-base{stroke:#fff2b8;stroke-width:3;r:7}
+.army-map-marker:hover .army-banner-pole{stroke:#fff1b7;stroke-width:3}
