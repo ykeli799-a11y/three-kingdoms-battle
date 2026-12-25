@@ -1,4 +1,5 @@
 name: Faction AI tests
+# Includes coordinated campaign regression coverage.
 
 on:
   pull_request:
