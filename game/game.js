@@ -655,8 +655,10 @@ function renderWorldOverview() {
     ((state.pendingBattles ?? []).length ? '<div class="battle-list">' +
       (state.pendingBattles ?? []).map((battle) => {
         const node = NODE_BY_ID.get(battle.locationNodeId);
-        const count = (battle.attackerArmyIds ?? [battle.attackerArmyId]).length +
-          (battle.defenderArmyIds ?? [battle.defenderArmyId]).length;
+        const count = battle.factionArmyIds
+          ? battle.factionArmyIds.reduce((sum, side) => sum + side.armyIds.length, 0)
+          : (battle.attackerArmyIds ?? [battle.attackerArmyId]).length +
+            (battle.defenderArmyIds ?? [battle.defenderArmyId]).length;
         return '<button class="battle-list-item" data-open-battle="' + htmlEscape(battle.id) + '">' +
           '<strong>' + htmlEscape(node?.name || battle.locationNodeId) + '・待處理會戰</strong>' +
           '<small>' + count + ' 支軍隊參戰｜' +
@@ -666,15 +668,19 @@ function renderWorldOverview() {
     ((state.battleHistory ?? []).length ? '<div class="section-title">近期戰果</div>' +
       (state.battleHistory ?? []).slice(-3).reverse().map((battle) => {
         const node = NODE_BY_ID.get(battle.locationNodeId);
-        const winner = battle.sides?.[battle.winner];
+        const winner = battle.winnerFactionId
+          ? (state.factions ?? []).find((faction) => faction.id === battle.winnerFactionId)
+          : battle.sides?.[battle.winner];
         const members = winner?.armies ?? (winner ? [winner] : []);
-        const leader = members[0] ? generalName((state.armies ?? []).find((army) => army.id === members[0].armyId)?.commanderGeneralId) : "勝方";
-        const totalLoss = ["attacker", "defender"].reduce((sum, side) => {
-          const value = battle.sides?.[side];
-          return sum + (value?.casualtyCount ?? (value?.armies ?? []).reduce((subtotal, member) => subtotal + (member.casualtyCount ?? 0), 0));
-        }, 0);
+        const leader = members[0] ? generalName((state.armies ?? []).find((army) => army.id === members[0].armyId)?.commanderGeneralId) : (winner?.name || "勝方");
+        const totalLoss = battle.factions
+          ? battle.factions.reduce((sum, side) => sum + (side.casualtyCount ?? 0), 0)
+          : ["attacker", "defender"].reduce((sum, side) => {
+            const value = battle.sides?.[side];
+            return sum + (value?.casualtyCount ?? (value?.armies ?? []).reduce((subtotal, member) => subtotal + (member.casualtyCount ?? 0), 0));
+          }, 0);
         return '<div class="battle-history-row"><strong>' + htmlEscape(node?.name || battle.locationNodeId) +
-          '・' + htmlEscape(leader) + '勝</strong><small>雙方傷亡 ' + number(totalLoss) + ' 人</small></div>';
+          '・' + htmlEscape(leader) + '勝</strong><small>' + (battle.factions ? battle.factions.length + ' 方混戰' : '雙方會戰') + '｜總傷亡 ' + number(totalLoss) + ' 人</small></div>';
       }).join("") + '</div>' : '') +
     '<div class="notice">地圖目前開放河內、冀州南部、東郡、中原、潁川、南陽與汝南的已建置城池。歷史駐地參照不等於可操作領土；其他州郡仍在擴充中。</div>';
   document.querySelectorAll("[data-overview-node]").forEach((button) => {
@@ -751,7 +757,7 @@ function renderBattlePanel(battleId) {
     '<p>' + htmlEscape(node?.name || record.locationNodeId) + '｜' +
     (record.battleType === "pass" ? "關隘地形" : record.battleType === "river_crossing" ? "河渡地形" : "野戰地形") +
     (record.routeCrossing ? '｜行軍途中接戰' : '') + '</p></div>' +
-    (sideData ? '<div class="battle-result-banner">' + winnerSide + '獲勝｜戰鬥 ' +
+    (result ? '<div class="battle-result-banner">' + winnerSide + '獲勝｜戰鬥 ' +
       number(result.rounds) + ' 回合' + '</div>' :
       '<div class="notice">這場戰鬥在同一戰略節點結算。參戰軍隊仍各自保留編制；戰果不會合併軍隊或改寫其原本季末位置。</div>') +
     '<div class="battle-sides">' + (factionSides.length >= 3 ? factionSides.map((side) => {
