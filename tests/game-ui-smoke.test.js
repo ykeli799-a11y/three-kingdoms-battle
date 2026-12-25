@@ -408,3 +408,16 @@ test("strategic map draws the historical waterway layer independently from roads
   assert.match(css, /\.map-river\.major/);
   assert.match(html, /河流（推定）/);
 });
+
+
+test("strategic map marks besieged cities with a visible badge and accessible siege label", () => {
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(game, /const activeSieges = city \?/);
+  assert.match(game, /class: "map-node " \+ typeClass[\s\S]*siege-underway/);
+  assert.match(game, /遭受圍城/);
+  assert.match(game, /city-siege-badge/);
+  assert.match(game, /siegeLabel\.textContent = "圍"/);
+  assert.match(css, /\.map-node\.siege-underway/);
+  assert.match(css, /\.city-siege-badge/);
+});
