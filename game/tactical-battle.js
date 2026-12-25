@@ -8,16 +8,16 @@ function buildTerrain(seed, battleType) {
   const grid = Array.from({ length: HEIGHT }, (_, y) => Array.from({ length: WIDTH }, (_, x) => terrainAt(x, y, seed)));
   for (let y = 2; y < HEIGHT - 2; y++) for (let x = 2; x < WIDTH - 2; x++) if (x % 5 === 0 || y % 6 === 0) grid[y][x] = Math.min(grid[y][x], 1);
   if (battleType === "pass") {
-    for (let y = 2; y < HEIGHT - 2; y++) {
-      grid[y][13] = y >= 7 && y <= 10 ? 0 : 2;
+    for (let y = 1; y < HEIGHT - 1; y++) {
+      grid[y][13] = y >= 7 && y <= 10 ? 0 : 4;
       if (y < 7 || y > 10) { grid[y][12] = 2; grid[y][14] = 2; }
     }
   } else if (battleType === "river_crossing") {
     for (let x = 2; x < WIDTH - 2; x++) { grid[8][x] = 3; grid[9][x] = 3; }
     for (const x of [6, 7, 20, 21]) { grid[8][x] = 0; grid[9][x] = 0; }
   } else if (battleType === "city_siege") {
-    for (let x = 9; x <= 18; x++) { grid[5][x] = 3; grid[12][x] = 3; }
-    for (let y = 5; y <= 12; y++) { grid[y][9] = 3; grid[y][18] = 3; }
+    for (let x = 9; x <= 18; x++) { grid[5][x] = 4; grid[12][x] = 4; }
+    for (let y = 5; y <= 12; y++) { grid[y][9] = 4; grid[y][18] = 4; }
     for (const x of [13, 14]) { grid[5][x] = 0; grid[12][x] = 0; }
   }
   return grid;
@@ -47,13 +47,13 @@ function finishIfDecided(state) {
 function nearestEnemy(state, unit) { return state.units.filter((other) => other.hp > 0 && other.factionId !== unit.factionId).sort((a, b) => manhattan(unit, a) - manhattan(unit, b) || a.id.localeCompare(b.id))[0] ?? null; }
 function attackDamage(unit, target, random) { const defense = target.terrain === 2 ? 1.22 : target.terrain === 1 ? 1.12 : 1; return Math.max(40, Math.round(unit.attack * (0.65 + unit.morale / 250) * (0.88 + random() * 0.24) / defense)); }
 function performAttack(state, attacker, target, random) { const damage = Math.min(target.hp, attackDamage(attacker, target, random)); target.hp = Math.max(0, target.hp - damage); attacker.acted = true; attacker.morale = Math.max(0, attacker.morale - 1); target.morale = Math.max(0, target.morale - (target.hp === 0 ? 16 : 4)); state.log.unshift(attacker.name + "攻擊" + target.name + "，造成 " + damage + " 兵力損失。"); if (target.hp === 0) state.log.unshift(target.name + "所部失去戰力。"); finishIfDecided(state); return state; }
-function walkable(state, x, y) { return x >= 1 && y >= 1 && x < WIDTH - 1 && y < HEIGHT - 1 && state.terrain[y][x] !== 3; }
+function walkable(state, x, y) { return x >= 1 && y >= 1 && x < WIDTH - 1 && y < HEIGHT - 1 && state.terrain[y][x] !== 3 && state.terrain[y][x] !== 4; }
 function findSpawnCell(terrain, units, originX, originY) {
   for (let radius = 0; radius < Math.max(WIDTH, HEIGHT); radius += 1) {
     for (let y = Math.max(1, originY - radius); y <= Math.min(HEIGHT - 2, originY + radius); y++) {
       for (let x = Math.max(1, originX - radius); x <= Math.min(WIDTH - 2, originX + radius); x++) {
         if (Math.abs(x - originX) + Math.abs(y - originY) > radius + 1) continue;
-        if (terrain[y][x] !== 3 && !units.some((unit) => unit.x === x && unit.y === y)) return { x, y };
+        if (terrain[y][x] !== 3 && terrain[y][x] !== 4 && !units.some((unit) => unit.x === x && unit.y === y)) return { x, y };
       }
     }
   }
@@ -157,8 +157,8 @@ export function attackTacticalUnit(state, unitId, targetId) { const unit = unitB
 export function endTacticalPlayerTurn(state) { if (!state || state.finished || state.phase !== "player") return { ok: false, error: "TACTICAL_TURN_NOT_ACTIVE" }; const pending = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted); if (pending.length) return { ok: false, error: "TACTICAL_UNITS_UNACTED", remaining: pending.length }; state.phase = "ai"; runAiPhase(state); if (!state.finished) { state.round += 1; state.units.forEach((unit) => { if (unit.hp > 0) unit.acted = false; }); state.phase = "player"; state.selectedUnitId = null; state.log.unshift("第 " + state.round + " 回合開始。"); finishIfDecided(state); } return { ok: true, state }; }
 export function tacticalBattleReport(state) { if (!state || !state.finished) return { ok: false, error: "TACTICAL_BATTLE_NOT_FINISHED" }; const armyResults = {}; for (const unit of state.units) { const remainingTroops = Math.max(0, Math.min(unit.initialTroops, Math.round(unit.hp))); armyResults[unit.armyId] = { initialTroops: unit.initialTroops, remainingTroops, lossRatio: unit.initialTroops > 0 ? 1 - remainingTroops / unit.initialTroops : 1, morale: unit.morale, defeated: remainingTroops === 0 }; } return { ok: true, report: { schemaVersion: 1, battleId: state.battleId, winnerFactionId: state.winnerFactionId, rounds: state.round, armyResults, log: state.log.slice(0, 40) } }; }
 export function renderTacticalBattle(container, state, labels = {}) {
-  const names = ["平地", "林地", "高地", "水障"];
-  const colors = ["#777b5e", "#405a42", "#aaa18a", "#42616c"];
+  const names = ["平地", "林地", "高地", "河水", "山崖"];
+  const colors = ["#777b5e", "#405a42", "#aaa18a", "#42616c", "#454944"];
   const size = 26;
   const width = state.width * size;
   const height = state.height * size;
@@ -185,6 +185,10 @@ export function renderTacticalBattle(container, state, labels = {}) {
         art.push('<g class="terrain-art water" transform="translate(' + (cx + jx) + ' ' + (cy + jy) + ')">' +
           '<path d="M-17 -3 Q-9 -10 0 -4 T17 -4 L16 7 Q7 13 -1 7 T-17 8Z"/>' +
           '<path d="M-10 0 Q-4 -3 2 0 T12 0" class="water-line"/></g>');
+      } else if (type === 4) {
+        art.push('<g class="terrain-art cliff" transform="translate(' + (cx + jx) + ' ' + (cy + jy) + ')">' +
+          '<path d="M-17 8 L-13 -5 L-5 -13 L2 -8 L9 -15 L17 -3 L14 10 L3 14 L-8 11Z"/>' +
+          '<path d="M-9 5 L-3 -5 L2 -1 L8 -9" class="cliff-line"/></g>');
       }
       cells.push('<rect x="' + x * size + '" y="' + y * size + '" width="' + size + '" height="' + size +
         '" class="tactical-cell" data-cell-x="' + x + '" data-cell-y="' + y + '"/>');
