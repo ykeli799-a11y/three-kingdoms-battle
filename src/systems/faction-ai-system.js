@@ -155,52 +155,99 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         targetCityId: target.city.id
       });
     }
+    // Plan the offensive front as a whole. A city may receive a coordinated
+    // force when no single army is strong enough, but only one group is formed
+    // for each objective and each army receives at most one order.
     const fieldArmies = state.armies
-      .filter((army) => army.factionId === factionId && !defendingArmyIds.has(army.id) && !recoveringArmyIds.has(army.id))
-      .slice()
-      .sort((left, right) => {
-        const leftCount = Object.values(left.troops ?? {}).reduce((sum, count) => sum + count, 0);
-        const rightCount = Object.values(right.troops ?? {}).reduce((sum, count) => sum + count, 0);
-        return rightCount - leftCount || left.id.localeCompare(right.id);
-      });
-    for (const army of fieldArmies) {
-      if (army.factionId !== factionId || busyArmyIds.has(army.id) ||
-          !["stationed", "arrived"].includes(army.status)) continue;
-      const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
-      if (troopCount <= 0) continue;
-      const commander = state.generals?.find((general) => general.id === army.commanderGeneralId);
-      const leadership = commander?.stats?.leadership ?? 50;
-      const war = commander?.stats?.war ?? 50;
-      const moraleFactor = 0.5 + (army.morale ?? 50) / 200;
-      const armyPower = troopCount * (1 + leadership / 200 + war / 400) * moraleFactor;
-      const targets = [];
-      for (const city of hostileCities) {
+      .filter((army) => army.factionId === factionId &&
+        !defendingArmyIds.has(army.id) && !recoveringArmyIds.has(army.id) &&
+        !busyArmyIds.has(army.id) && ["stationed", "arrived"].includes(army.status))
+      .map((army) => {
+        const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+        const commander = state.generals?.find((general) => general.id === army.commanderGeneralId);
+        const leadership = commander?.stats?.leadership ?? 50;
+        const war = commander?.stats?.war ?? 50;
+        const power = troopCount * (1 + leadership / 200 + war / 400) *
+          (0.5 + (army.morale ?? 50) / 200);
+        return { army, troopCount, power };
+      })
+      .filter((item) => item.troopCount > 0)
+      .sort((left, right) => right.power - left.power || left.army.id.localeCompare(right.army.id));
+    const offensiveTargets = hostileCities
+      .filter((city) => !reservedTargetCityIds.has(city.id))
+      .map((city) => {
         const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
-        if (!nodeId || nodeId === army.currentNodeId || reservedTargetCityIds.has(city.id)) continue;
-        const route = findRoute(worldMap, army.currentNodeId, nodeId);
-        if (!route.ok) continue;
         const defenderCount = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
         const defensePower = defenderCount * (1 + (city.fortification ?? 0) / 150) *
           (0.8 + (city.publicOrder ?? 60) / 500);
-        if (defenderCount > 0 && armyPower < defensePower * 0.85) continue;
         const isCapital = state.factions.find((faction) => faction.id === city.ownerFactionId)?.capitalCityId === city.id;
-        const score = route.distanceKm + defensePower * 0.02 - (isCapital ? 80 : 0);
-        targets.push({ city, nodeId, score, distanceKm: route.distanceKm, defensePower });
+        return { city, nodeId, defenderCount, defensePower, capitalBonus: isCapital ? 80 : 0 };
+      })
+      .filter((target) => target.nodeId);
+    const assignedOffensiveArmyIds = new Set();
+    const getReachable = (target, pool) => pool
+      .map((item) => {
+        const route = findRoute(worldMap, item.army.currentNodeId, target.nodeId);
+        return route.ok ? { ...item, distanceKm: route.distanceKm } : null;
+      })
+      .filter(Boolean)
+      .sort((left, right) => left.distanceKm - right.distanceKm ||
+        right.power - left.power || left.army.id.localeCompare(right.army.id));
+    const addOffensiveOrder = (item, target, coordinated) => {
+      assignedOffensiveArmyIds.add(item.army.id);
+      candidates.push({
+        priority: coordinated ? 97 : 96,
+        cityId: item.army.originCityId ?? item.army.id,
+        order: { type: "MOVE_ARMY", armyId: item.army.id, destinationNodeId: target.nodeId },
+        reason: coordinated
+          ? "主攻方向集結多支部隊，協同進軍 " + target.city.name
+          : "依道路距離、敵城守軍與城防評估可攻目標，向 " + target.city.name + " 推進",
+        estimatedCost: { gold: 0, food: 0 },
+        targetCityId: target.city.id
+      });
+    };
+
+    // First allocate armies that can independently take a viable objective.
+    for (const item of fieldArmies) {
+      const targets = [];
+      for (const target of offensiveTargets) {
+        if (reservedTargetCityIds.has(target.city.id) || !target.nodeId ||
+            target.nodeId === item.army.currentNodeId) continue;
+        if (target.defenderCount > 0 && item.power < target.defensePower * 0.85) continue;
+        const route = findRoute(worldMap, item.army.currentNodeId, target.nodeId);
+        if (!route.ok) continue;
+        targets.push({
+          ...target,
+          score: route.distanceKm + target.defensePower * 0.02 - target.capitalBonus
+        });
       }
       targets.sort((left, right) => left.score - right.score || left.city.id.localeCompare(right.city.id));
       const target = targets[0];
-      if (target) {
-        reservedTargetCityIds.add(target.city.id);
-        candidates.push({
-          priority: 96,
-          cityId: army.originCityId ?? army.id,
-          order: { type: "MOVE_ARMY", armyId: army.id, destinationNodeId: target.nodeId },
-          reason: "依道路距離、敵城守軍與城防評估可攻目標，向 " + target.city.name + " 推進",
-          estimatedCost: { gold: 0, food: 0 },
-          targetCityId: target.city.id
-        });
-      }
+      if (!target) continue;
+      addOffensiveOrder(item, target, false);
+      reservedTargetCityIds.add(target.city.id);
     }
+
+    // Remaining forces may combine against a fortified objective. Only send
+    // the smallest reachable group whose combined power reaches the safety
+    // margin; never dispatch a lone weak army on a hopeless assault.
+    const unassigned = fieldArmies.filter((item) => !assignedOffensiveArmyIds.has(item.army.id));
+    for (const target of offensiveTargets) {
+      if (reservedTargetCityIds.has(target.city.id) || target.defenderCount <= 0) continue;
+      const reachable = getReachable(target, unassigned);
+      if (reachable.length < 2 || reachable[0].power >= target.defensePower * 0.85) continue;
+      const group = [];
+      let combinedPower = 0;
+      for (const item of reachable) {
+        group.push(item);
+        combinedPower += item.power;
+        if (combinedPower >= target.defensePower * 1.15) break;
+      }
+      if (combinedPower < target.defensePower * 1.15 || group.length < 2) continue;
+      for (const item of group) addOffensiveOrder(item, target, true);
+      reservedTargetCityIds.add(target.city.id);
+    }
+
   }
   for (const city of state.cities) {
     if (city.ownerFactionId !== factionId) continue;
