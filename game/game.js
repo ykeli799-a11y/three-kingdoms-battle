@@ -19,7 +19,7 @@ import { resolvePendingStrategicBattle } from "../src/systems/strategic-encounte
 import { resolvePendingSiege } from "../src/systems/siege-system.js";
 import {
   createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit,
-  endTacticalPlayerTurn, tacticalBattleReport, renderTacticalBattle
+  endTacticalPlayerTurn, waitTacticalUnit, tacticalBattleReport, renderTacticalBattle
 } from "./tactical-battle.js";
 
 const $ = (id) => document.getElementById(id);
@@ -633,6 +633,12 @@ function renderTacticalBattleScreen() {
     storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
     renderTacticalBattleScreen();
   }));
+  body.querySelector("[data-tactical-wait]")?.addEventListener("click", () => {
+    if (!tacticalBattleState.selectedUnitId) return;
+    waitTacticalUnit(tacticalBattleState, tacticalBattleState.selectedUnitId);
+    storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
+    renderTacticalBattleScreen();
+  });
   body.querySelectorAll("[data-tactical-mode]").forEach((button) => button.addEventListener("click", () => {
     tacticalBattleState.commandMode = button.dataset.tacticalMode;
     renderTacticalBattleScreen();
