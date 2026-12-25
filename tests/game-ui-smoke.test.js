@@ -470,3 +470,16 @@ test("battle UI supports three-or-more faction pending battles and result histor
   assert.match(source, /三方以上混戰/);
   assert.match(source, /battle\.factions/);
 });
+
+
+test("strategic battle panel opens the playable tactical battlefield and persists its report", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
+  assert.match(source, /createTacticalBattle/);
+  assert.match(source, /openTacticalBattle/);
+  assert.match(source, /storeTacticalBattle/);
+  assert.match(source, /tacticalReport/);
+  assert.match(source, /進入戰術戰場/);
+  assert.match(html, /id="tactical-battle-dialog"/);
+  assert.match(html, /id="tactical-battle-body"/);
+});
