@@ -26,7 +26,7 @@ test("scenario uses only existing geography nodes and labels sample values as no
     state.cities.map((city) => city.nodeId).sort(),
     WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city").map((node) => node.id).sort()
   );
-  assert.equal(state.cities.length, 7);
+  assert.equal(state.cities.length, 11);
 });
 
 test("player can queue recruitment, preview it, and settle one quarter", () => {
@@ -202,6 +202,10 @@ test("190 CE playable scenario assigns only historically supported local rulers 
   assert.equal(state.cities.find((city) => city.id === "city_zhongmu").ownerFactionId, null);
   assert.equal(state.cities.find((city) => city.id === "city_yangzhai").ownerFactionId, null);
   assert.equal(state.cities.find((city) => city.id === "city_wan").ownerFactionId, null);
+  assert.equal(state.cities.find((city) => city.id === "city_huai").ownerFactionId, null);
+  assert.equal(state.cities.find((city) => city.id === "city_pingyu").ownerFactionId, null);
+  assert.equal(state.cities.find((city) => city.id === "city_liyang").ownerFactionId, null);
+  assert.equal(state.cities.find((city) => city.id === "city_puyang").ownerFactionId, null);
   assert.equal(state.cities.find((city) => city.id === "city_ye").ownerFactionId, "faction_han_fu");
   assert.equal(state.factions.find((faction) => faction.id === "faction_han_fu").rulerGeneralId, "general_san11_0121");
   assert.deepEqual(state.cities.find((city) => city.id === "city_chenliu").generalIds, ["general_san11_0431"]);
