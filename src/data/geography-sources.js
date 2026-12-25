@@ -162,8 +162,7 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     publisher: "公開遺址座標彙整",
     sourceType: "coordinate_reference",
     notes: "僅用作漢宛城遺址區域代表點；不代表190年城牆邊界或精確城門位置。"
-  }
-
+  },
   {
     sourceId: "henei_commandery_dila",
     title: "中央研究院地名規範資料庫：東漢河內郡治懷縣",
