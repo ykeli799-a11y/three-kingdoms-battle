@@ -371,7 +371,7 @@ export function executeTurnOrders(state, commands, context = {}) {
       const cityNodeId = city.nodeId ??
         context.worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
       if (!cityNodeId || army.currentNodeId !== cityNodeId ||
-          !["stationed", "arrived"].includes(army.status)) {
+          !["stationed", "arrived", "out_of_supply"].includes(army.status)) {
         return { ok: false, error: "ARMY_NOT_AT_SUPPLY_CITY", failedCommandIndex: index, failedCommand: command };
       }
       if (!Number.isSafeInteger(command.foodAmount) || command.foodAmount <= 0) {
