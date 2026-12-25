@@ -194,10 +194,14 @@ export function advanceArmyMovement(army, worldMap, rules, daysAvailable = rules
     return { ok: false, error: "INVALID_DAYS_AVAILABLE" };
   }
   if (army.status !== "marching" && army.status !== "out_of_supply") {
+    const report = {
+      daysMoved: 0, foodConsumed: 0, distanceTravelledKm: 0,
+      remainingDistanceKm: 0, status: army.status, traversedNodes: []
+    };
     return {
       ok: true,
-      army: { ...army, troops: { ...army.troops } },
-      report: { daysMoved: 0, foodConsumed: 0, distanceTravelledKm: 0, remainingDistanceKm: 0, status: army.status }
+      army: { ...army, troops: { ...army.troops }, lastMovement: report },
+      report
     };
   }
 
@@ -215,6 +219,7 @@ export function advanceArmyMovement(army, worldMap, rules, daysAvailable = rules
   let foodConsumed = 0;
   let distanceMoved = 0;
   let stoppedForSupply = false;
+  const traversedNodes = [];
 
   for (let day = 0; day < daysAvailable; day += 1) {
     if (nextArmy.routeSegmentIndex >= nextArmy.routeEdgeIds.length) break;
@@ -246,6 +251,7 @@ export function advanceArmyMovement(army, worldMap, rules, daysAvailable = rules
         nextArmy.routeSegmentProgressKm = 0;
         nextArmy.routeSegmentIndex += 1;
         nextArmy.currentNodeId = nextArmy.routeNodeIds[nextArmy.routeSegmentIndex];
+        traversedNodes.push({ nodeId: nextArmy.currentNodeId, day: daysMoved });
       }
       if (segmentSpeed <= 0) break;
     }
@@ -269,7 +275,8 @@ export function advanceArmyMovement(army, worldMap, rules, daysAvailable = rules
     remainingDistanceKm: Math.round(remainingDistanceKm * 1000) / 1000,
     dailyFood,
     status: nextArmy.status,
-    arrived
+    arrived,
+    traversedNodes
   };
   nextArmy.lastMovement = report;
 
