@@ -368,3 +368,142 @@ export function applyMultiArmyBattleResultToArmies(armies, result, generals) {
   }
   return { ok: true, armies: nextArmies, generals: nextGenerals, reports };
 }
+
+
+// Three-or-more faction free-for-all encounters. Each faction remains an
+// independent side; this deliberately does not invent alliances or diplomacy.
+export function createMultiFactionBattleEncounter({ battleId, battleType = "field",
+  locationNodeId, factionArmies, seed = 1 }, rules) {
+  const errors = [];
+  if (rules?.schemaVersion !== 1) errors.push("Unsupported battle rules schema.");
+  if (typeof battleId !== "string" || !battleId) errors.push("battleId is required.");
+  if (!["field", "city_siege", "pass", "river_crossing"].includes(battleType)) errors.push("Unsupported battleType.");
+  if (typeof locationNodeId !== "string" || !locationNodeId) errors.push("locationNodeId is required.");
+  if (!Array.isArray(factionArmies) || factionArmies.length < 3) errors.push("At least three faction sides are required.");
+  const sides = Array.isArray(factionArmies) ? factionArmies : [];
+  const seenFactions = new Set();
+  const seenArmies = new Set();
+  for (let i = 0; i < sides.length; i += 1) {
+    const side = sides[i];
+    if (!isRecord(side) || typeof side.factionId !== "string" || !side.factionId ||
+        !Array.isArray(side.armies) || side.armies.length === 0) {
+      errors.push("factionArmies[" + i + "] is invalid.");
+      continue;
+    }
+    if (seenFactions.has(side.factionId)) errors.push("Faction sides must be unique.");
+    seenFactions.add(side.factionId);
+    for (const army of side.armies) {
+      errors.push(...validateSide(army, "factionArmies[" + i + "].army"));
+      if (army?.factionId !== side.factionId) errors.push("Army faction does not match its side.");
+      if (seenArmies.has(army?.id)) errors.push("Army IDs must be unique.");
+      seenArmies.add(army?.id);
+      if (army?.currentNodeId !== locationNodeId) errors.push("Every army must be present at the encounter node.");
+    }
+  }
+  if (errors.length) return { ok: false, error: "INVALID_MULTI_FACTION_BATTLE", details: errors };
+  return { ok: true, encounter: { schemaVersion: 1, battleId, battleType, locationNodeId,
+    seed, factions: structuredClone(sides) } };
+}
+
+export function resolveMultiFactionBattleEncounter(encounter, generals, rules) {
+  if (!isRecord(encounter) || encounter.schemaVersion !== 1 || !Array.isArray(generals) ||
+      rules?.schemaVersion !== 1 || !Array.isArray(encounter.factions)) {
+    return { ok: false, error: "INVALID_MULTI_FACTION_BATTLE_INPUT" };
+  }
+  const checked = createMultiFactionBattleEncounter({
+    battleId: encounter.battleId, battleType: encounter.battleType,
+    locationNodeId: encounter.locationNodeId, factionArmies: encounter.factions,
+    seed: encounter.seed
+  }, rules);
+  if (!checked.ok) return checked;
+  const rng = seededRandom(encounter.seed);
+  const factions = encounter.factions.map((side) => ({
+    factionId: side.factionId,
+    armies: side.armies,
+    power: side.armies.reduce((sum, army) => sum + sidePower(army, generals, rules), 0)
+  }));
+  const ranked = [...factions].sort((a, b) => b.power - a.power || a.factionId.localeCompare(b.factionId));
+  const winnerFactionId = ranked[0].factionId;
+  const totalPower = factions.reduce((sum, side) => sum + side.power, 0);
+  const rounds = Math.max(2, Math.min(rules.maxRounds,
+    Math.round(3 + (factions.length - 2) * 1.2 + Math.log(Math.max(1, totalPower / Math.max(1, ranked[0].power))) * 1.5)));
+  const results = factions.map((side) => {
+    const sideWon = side.factionId === winnerFactionId;
+    const hostilePower = Math.max(1, totalPower - side.power);
+    const lossRatio = Math.min(0.68, rules.baseCasualtyRatePerRound * rounds *
+      (0.72 + hostilePower / Math.max(1, side.power) * 0.28) * (0.9 + rng() * 0.2));
+    const members = side.armies.map((army) => {
+      const losses = applyLosses(army.troops, lossRatio);
+      const fates = resolveOfficerFates(army, generals, lossRatio, sideWon, rng, rules);
+      return {
+        armyId: army.id, factionId: army.factionId,
+        survivors: losses.survivors, casualties: losses.casualties,
+        casualtyCount: losses.total,
+        morale: Math.max(0, Math.min(100, army.morale + (sideWon ? 5 : -18))),
+        retreat: !sideWon, officerFates: fates.fates,
+        incapacitatedGeneralIds: fates.incapacitated,
+        generalUpdates: fates.generalUpdates
+      };
+    });
+    return { factionId: side.factionId, power: Math.round(side.power),
+      armyIds: members.map((member) => member.armyId), armies: members,
+      casualtyCount: members.reduce((sum, member) => sum + member.casualtyCount, 0),
+      retreat: !sideWon, winner: sideWon };
+  });
+  return { ok: true, result: {
+    schemaVersion: 1, battleId: encounter.battleId, battleType: encounter.battleType,
+    locationNodeId: encounter.locationNodeId, winner: "multi_faction",
+    winnerFactionId, factions: results, rounds, seed: encounter.seed,
+    totalPower: Math.round(totalPower)
+  } };
+}
+
+export function applyMultiFactionBattleResultToArmies(armies, result, generals) {
+  if (!Array.isArray(armies) || !Array.isArray(generals) || !isRecord(result) ||
+      result.schemaVersion !== 1 || !Array.isArray(result.factions)) {
+    return { ok: false, error: "INVALID_MULTI_FACTION_BATTLE_RESULT" };
+  }
+  const members = result.factions.flatMap((side) => Array.isArray(side.armies) ? side.armies : []);
+  const ids = members.map((member) => member.armyId);
+  if (ids.length < 3 || ids.some((id) => typeof id !== "string" || !id) ||
+      new Set(ids).size !== ids.length) return { ok: false, error: "INVALID_MULTI_FACTION_BATTLE_PARTICIPANTS" };
+  const indexes = ids.map((id) => armies.findIndex((army) => army.id === id));
+  if (indexes.some((index) => index < 0)) return { ok: false, error: "BATTLE_ARMY_NOT_FOUND" };
+  const nextArmies = armies.map((army) => ({ ...army, troops: { ...army.troops } }));
+  const nextGenerals = generals.map((general) => ({
+    ...general,
+    ...(isRecord(general.location) ? { location: { ...general.location } } : {}),
+    ...(isRecord(general.stats) ? { stats: { ...general.stats } } : {})
+  }));
+  const reports = [];
+  for (let i = 0; i < members.length; i += 1) {
+    const member = members[i];
+    const army = nextArmies[indexes[i]];
+    if (!isCountMap(member.survivors) || !isCountMap(member.casualties) ||
+        Object.keys(member.survivors).some((key) => !Object.hasOwn(army.troops, key)) ||
+        Object.keys(member.casualties).some((key) => !Object.hasOwn(army.troops, key))) {
+      return { ok: false, error: "BATTLE_RESULT_TROOP_TYPES_MISMATCH" };
+    }
+    for (const type of new Set([...Object.keys(army.troops), ...Object.keys(member.survivors), ...Object.keys(member.casualties)])) {
+      if ((member.survivors[type] ?? 0) + (member.casualties[type] ?? 0) !== (army.troops[type] ?? 0)) {
+        return { ok: false, error: "BATTLE_RESULT_TROOP_TOTAL_MISMATCH" };
+      }
+    }
+    army.troops = { ...member.survivors };
+    army.morale = member.morale;
+    army.status = member.retreat ? "retreating" : "stationed";
+    army.lastBattleId = result.battleId;
+    for (const update of member.generalUpdates ?? []) {
+      const general = nextGenerals.find((item) => item.id === update.generalId);
+      if (!general) return { ok: false, error: "BATTLE_GENERAL_NOT_FOUND" };
+      general.status = update.status;
+      general.location = { ...update.location };
+    }
+    const command = resolveArmyCommander(army, nextGenerals, member.incapacitatedGeneralIds ?? []);
+    if (command.ok) Object.assign(army, command.army);
+    reports.push({ armyId: army.id, factionId: army.factionId,
+      casualtyCount: member.casualtyCount, retreat: member.retreat,
+      commanderGeneralId: army.commanderGeneralId ?? null });
+  }
+  return { ok: true, armies: nextArmies, generals: nextGenerals, reports };
+}
