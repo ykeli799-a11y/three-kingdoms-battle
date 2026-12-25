@@ -381,3 +381,15 @@ test("strategic map uses illustrated city, pass, crossing and army banners", () 
   assert.match(css, /\.army-marker-player/);
   assert.match(css, /\.army-marker-enemy/);
 });
+
+
+test("strategic map draws the historical waterway layer independently from roads and armies", () => {
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
+  assert.match(game, /WORLD_WATERWAYS_190/);
+  assert.match(game, /class: "map-river-under/);
+  assert.match(game, /class: "map-river-label"/);
+  assert.match(css, /\.map-river\.major/);
+  assert.match(html, /河流（推定）/);
+});
