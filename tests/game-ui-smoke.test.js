@@ -592,3 +592,11 @@ test("city floating card has an explicit close control and dismisses on outside 
   assert.match(css, /\.city-float-close/);
   assert.match(css, /max-height:min\(42dvh,300px\)/);
 });
+
+
+test("mobile city card stays compact instead of covering the strategic map", () => {
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(css, /width:min\(280px,calc\(100vw - 24px\)\)/);
+  assert.match(css, /max-height:32dvh/);
+  assert.match(css, /\.city-float-actions button\{padding:7px 3px;font-size:11px\}/);
+});
