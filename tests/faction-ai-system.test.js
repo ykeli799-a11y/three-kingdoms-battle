@@ -312,7 +312,7 @@ test("AI recalls a field army to defend an owned city threatened by an enemy mar
     nodes: [
       { id: "node_own", cityId: "city_ai", name: "Own City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
       { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35, lon: 111 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
-      { id: "node_field", name: "Field", type: "junction", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
+      { id: "node_field", name: "Field", type: "landmark", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
     ],
     edges: [
       { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", bidirectional: true },
@@ -351,7 +351,7 @@ test("AI leaves a city alone when its field army and garrison already outweigh t
     nodes: [
       { id: "node_own", cityId: "city_ai", name: "Own City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
       { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35, lon: 111 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
-      { id: "node_field", name: "Field", type: "junction", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
+      { id: "node_field", name: "Field", type: "landmark", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
     ],
     edges: [
       { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", bidirectional: true },
