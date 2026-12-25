@@ -25,6 +25,18 @@ test("development rules validate and all four city orders update their intended 
   }
 });
 
+test("a capable governor reduces development cost while an ungoverned owned city pays a surcharge", () => {
+  const capable = applyCityDevelopment(makeCity(), { type: "DEVELOP_AGRICULTURE", levels: 1 },
+    CITY_DEVELOPMENT_RULES_V1, 0.92);
+  assert.equal(capable.ok, true);
+  assert.equal(capable.result.goldCost, 460);
+  assert.equal(capable.result.governanceCostModifier, 0.92);
+  const ungoverned = applyCityDevelopment(makeCity(), { type: "DEVELOP_AGRICULTURE", levels: 1 },
+    CITY_DEVELOPMENT_RULES_V1, 1.1);
+  assert.equal(ungoverned.ok, true);
+  assert.equal(ungoverned.result.goldCost, 550);
+});
+
 test("development is atomic and does not mutate the source city", () => {
   const city = makeCity();
   const before = structuredClone(city);
@@ -51,6 +63,24 @@ test("rejects insufficient gold, cap overflow, invalid levels and unknown orders
     applyCityDevelopment(makeCity(), { type: "UNKNOWN", levels: 1 }, CITY_DEVELOPMENT_RULES_V1).error,
     "UNSUPPORTED_DEVELOPMENT"
   );
+});
+
+test("command executor derives construction cost from the stationed governor", () => {
+  const city = makeCity({ ownerFactionId: "faction_a", governorGeneralId: "governor" });
+  const state = {
+    playerFactionId: "faction_a",
+    cities: [city],
+    generals: [{
+      id: "governor", factionId: "faction_a", location: { type: "city", id: city.id },
+      stats: { politics: 90 }
+    }]
+  };
+  const result = executeTurnOrders(state, [
+    { type: "DEVELOP_AGRICULTURE", cityId: "city_test", levels: 1 }
+  ], { cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1 });
+  assert.equal(result.ok, true);
+  assert.equal(result.results[0].goldCost, 460);
+  assert.equal(result.state.cities[0].gold, 4540);
 });
 
 test("command executor applies development orders and rolls back the whole batch on failure", () => {
