@@ -592,3 +592,12 @@ test("city floating card has an explicit close control and dismisses on outside 
   assert.match(css, /\.city-float-close/);
   assert.match(css, /max-height:min\(42dvh,300px\)/);
 });
+
+
+test("city close action uses persistent delegated pointerup handling for mobile touch", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /\$\("city-float-card"\)\.addEventListener\("pointerup"/);
+  assert.match(source, /event\.target\.closest\?\.\("\[data-city-card-close\]"\)/);
+  assert.doesNotMatch(source, /card\.querySelector\("\[data-city-card-close\]"\)\?\.addEventListener/);
+  assert.match(source, /Enforce the dismissed visual state after render has updated all panels/);
+});
