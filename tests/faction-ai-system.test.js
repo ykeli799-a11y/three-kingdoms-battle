@@ -315,8 +315,8 @@ test("AI recalls a field army to defend an owned city threatened by an enemy mar
       { id: "node_field", name: "Field", type: "landmark", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
     ],
     edges: [
-      { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", bidirectional: true },
-      { id: "edge_field_own", from: "node_field", to: "node_own", distanceKm: 40, routeKind: "regional_road", bidirectional: true }
+      { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true },
+      { id: "edge_field_own", from: "node_field", to: "node_own", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true }
     ]
   };
   state.armies = [
@@ -354,8 +354,8 @@ test("AI leaves a city alone when its field army and garrison already outweigh t
       { id: "node_field", name: "Field", type: "landmark", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
     ],
     edges: [
-      { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", bidirectional: true },
-      { id: "edge_field_own", from: "node_field", to: "node_own", distanceKm: 40, routeKind: "regional_road", bidirectional: true }
+      { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true },
+      { id: "edge_field_own", from: "node_field", to: "node_own", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true }
     ]
   };
   state.armies = [
