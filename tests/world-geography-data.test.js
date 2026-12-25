@@ -13,9 +13,9 @@ test("playable geography has five city nodes, one pass, one crossing and a conne
   const cities = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city");
   const passes = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass");
   const crossings = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "river_crossing");
-  assert.equal(cities.length, 9);
+  assert.equal(cities.length, 11);
   assert.equal(passes.length, 1);
-  assert.equal(crossings.length, 2);
+  assert.equal(crossings.length, 3);
 
   const route = findRoute(WORLD_GEOGRAPHY_190, "node_luoyang", "node_xu");
   assert.equal(route.ok, true);
@@ -143,4 +143,24 @@ test("Henei, Mengjin ferry corridor and Runan expand the playable 190 CE map", (
   assert.equal(southernRoute.ok, true);
   assert.deepEqual(southernRoute.nodeIds, ["node_xu", "node_pingyu"]);
   assert.equal(southernRoute.distanceKm, 165);
+});
+
+test("Dongjun and Liyang expand the northern and eastern strategic theatre", () => {
+  const liyang = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_liyang");
+  const puyang = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_puyang");
+  const yanjin = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "crossing_yanjin");
+  assert.equal(liyang.cityId, "city_liyang");
+  assert.equal(liyang.name, "黎陽");
+  assert.equal(liyang.confidence, "low");
+  assert.ok(liyang.sourceRefs.some((source) => source.sourceId === "liyang_city_archaeology"));
+  assert.equal(puyang.cityId, "city_puyang");
+  assert.equal(puyang.name, "濮陽");
+  assert.equal(puyang.confidence, "low");
+  assert.ok(puyang.sourceRefs.some((source) => source.sourceId === "puyang_dongjun_historical_seat"));
+  assert.equal(yanjin.type, "river_crossing");
+  assert.match(yanjin.historicalNotes, /不代表一座可治理城池/);
+  const route = findRoute(WORLD_GEOGRAPHY_190, "node_ye", "node_puyang");
+  assert.equal(route.ok, true);
+  assert.deepEqual(route.nodeIds, ["node_ye", "node_liyang", "node_puyang"]);
+  assert.equal(route.distanceKm, 165);
 });
