@@ -10,6 +10,7 @@ on:
       - "src/data/military-rules.js"
       - "src/data/movement-rules.js"
       - "tests/faction-ai-system.test.js"
+      - "tests/ai-campaign-concentration.test.js"
       - "tests/command-system.test.js"
       - ".github/workflows/faction-ai-tests.yml"
   push:
@@ -27,4 +28,4 @@ jobs:
         with:
           node-version: 22
       - name: Run faction AI tests
-        run: node --experimental-default-type=module --test tests/faction-ai-system.test.js tests/command-system.test.js
+        run: node --experimental-default-type=module --test tests/faction-ai-system.test.js tests/command-system.test.js tests/ai-campaign-concentration.test.js
