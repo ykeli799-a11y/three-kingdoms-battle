@@ -153,7 +153,7 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
   return { ok: true, state: { schemaVersion: 1, battleId: pendingBattle.id,
     locationNodeId: pendingBattle.locationNodeId, battleType: pendingBattle.battleType,
     seed, width: WIDTH, height: HEIGHT, terrain, units, heroes, factionOrder,
-    playerFactionId: player, round: 1, phase: "player", selectedUnitId: null,
+    playerFactionId: player, round: 1, phase: "player", selectedUnitId: null, selectedHeroId: null,
     commandMode: "select", finished: false, winnerFactionId: null,
     log: ["戰場部署完成。選擇己方軍隊，再選擇移動或攻擊。"],
     initialTroopsByArmy: Object.fromEntries(units.map((unit) => [unit.id, unit.initialTroops])) } };
@@ -287,8 +287,8 @@ export function renderTacticalBattle(container, state, labels = {}) {
       '<rect x="-13" y="14" width="26" height="3" rx="1" class="unit-hp-bg"/>' +
       '<rect x="-13" y="14" width="' + (26 * unit.hp / unit.maxHp) + '" height="3" rx="1" class="unit-hp"/></g>';
   }).join("");
-  const selected = unitById(state, state.selectedUnitId);
-  const unacted = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted).length;
+  const selected = unitById(state, state.selectedUnitId);\n  const selectedHero = heroById(state, state.selectedHeroId);
+  const unacted = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted).length + (state.heroes ?? []).filter((hero) => hero.factionId === state.playerFactionId && hero.hp > 0 && !hero.acted).length;
   const roster = state.units.map((unit) => '<div class="tactical-roster-row ' +
     (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
     '"><strong>' + escapeHtml(unit.name) + '</strong><span>' +
