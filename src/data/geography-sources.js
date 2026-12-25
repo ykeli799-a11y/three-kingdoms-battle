@@ -226,8 +226,7 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     publisher: "OpenStreetMap / GeoNames 彙整",
     sourceType: "modern_coordinate_reference",
     notes: "以會盟鎮作孟津古渡區域的現代定位參考；不是漢代孟津渡、孟津關或小平津的精確座標。"
-  }
-
+  },
   {
     sourceId: "puyang_gaocheng_archaeology",
     title: "河南省文物考古研究院：2020年度濮陽高城遺址發掘",
