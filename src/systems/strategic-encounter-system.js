@@ -134,7 +134,7 @@ export function detectStrategicEncounters(armies, worldMap, existingBattles = []
 }
 
 function applyTacticalReport(result, report, armies) {
-  if (!report || report.schemaVersion !== 1 || report.battleId !== result.battleId ||
+  if (!report || ![1, 2].includes(report.schemaVersion) || report.battleId !== result.battleId ||
       !report.armyResults || typeof report.armyResults !== "object") return;
   const applyMember = (member) => {
     const tactical = report.armyResults[member.armyId];
