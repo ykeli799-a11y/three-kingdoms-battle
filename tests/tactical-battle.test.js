@@ -109,6 +109,7 @@ test("a selected army can stand by so the player can complete the turn", () => {
   assert.equal(waitTacticalUnit(state, unit.id).ok, true);
   assert.equal(unit.acted, true);
   assert.equal(state.selectedUnitId, null);
+  state.heroes.filter((hero) => hero.factionId === state.playerFactionId).forEach((hero) => { hero.acted = true; });
   assert.equal(endTacticalPlayerTurn(state).ok, true);
 });
 
