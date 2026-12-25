@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit,
-  endTacticalPlayerTurn, tacticalBattleReport
+  endTacticalPlayerTurn, waitTacticalUnit, tacticalBattleReport
 } from "../game/tactical-battle.js";
 
 function army(id, factionId, overrides = {}) {
@@ -99,4 +99,15 @@ test("end player turn runs opposing factions and tactical result records per-arm
     assert.ok(result.remainingTroops <= result.initialTroops);
     assert.ok(result.lossRatio >= 0 && result.lossRatio <= 1);
   }
+});
+
+
+test("a selected army can stand by so the player can complete the turn", () => {
+  const { state } = setup();
+  const unit = state.units.find((item) => item.factionId === state.playerFactionId);
+  assert.equal(selectTacticalUnit(state, unit.id).ok, true);
+  assert.equal(waitTacticalUnit(state, unit.id).ok, true);
+  assert.equal(unit.acted, true);
+  assert.equal(state.selectedUnitId, null);
+  assert.equal(endTacticalPlayerTurn(state).ok, true);
 });
