@@ -84,6 +84,22 @@ function runAiPhase(state) {
   for (const factionId of state.factionOrder.filter((id) => id !== state.playerFactionId)) {
     const units = state.units.filter((unit) => unit.factionId === factionId && unit.hp > 0).sort((a, b) => b.attack - a.attack || a.id.localeCompare(b.id));
     for (const unit of units) { if (state.finished) break; const target = nearestEnemy(state, unit); if (!target) break; if (manhattan(unit, target) <= unit.attackRange) performAttack(state, unit, target, random); else { const step = findStep(state, unit, target); if (step) { unit.x = step.x; unit.y = step.y; unit.terrain = state.terrain[step.y][step.x]; unit.acted = true; unit.morale = Math.max(0, unit.morale - 1); state.log.unshift(unit.name + "向敵軍推進。"); } else unit.acted = true; } }
+    const heroes = (state.heroes ?? []).filter((hero) => hero.factionId === factionId && hero.hp > 0 && !hero.acted);
+    for (const hero of heroes) {
+      const target = (state.heroes ?? []).filter((other) => other.hp > 0 && other.factionId !== factionId)
+        .sort((a,b) => manhattan(hero,a)-manhattan(hero,b))[0];
+      if (!target) continue;
+      if (manhattan(hero,target) <= 1) {
+        const damage = Math.max(18,Math.round(18+hero.war*0.42));
+        target.hp = Math.max(0,target.hp-damage); hero.acted = true;
+        if (target.hp === 0) { const army = unitById(state,target.armyId); if (army?.activeCommanderGeneralId === target.generalId) updateActiveCommander(state,army); }
+      } else {
+        const cells = [[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:hero.x+dx,y:hero.y+dy}))
+          .filter((p)=>walkable(state,p.x,p.y)&&!heroCellOccupied(state,p.x,p.y)&&!cellOccupied(state,p.x,p.y));
+        cells.sort((a,b)=>manhattan(a,target)-manhattan(b,target));
+        if(cells[0]){hero.x=cells[0].x;hero.y=cells[0].y;} hero.acted=true;
+      }
+    }
   }
   finishIfDecided(state); return state;
 }
