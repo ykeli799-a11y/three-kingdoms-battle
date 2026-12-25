@@ -392,9 +392,21 @@ function renderCityPanel(city, node) {
     const armies = (state.armies ?? []).filter((army) => army.currentNodeId === node.id || army.originCityId === city.id);
     const armyRows = armies.map((army) => {
       const troops = Object.entries(army.troops ?? {}).map(([type, count]) => type + " " + number(count)).join("／");
+      const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      const dailyFood = Math.ceil(troopCount / 1000 * MOVEMENT_RULES_V1.foodPer1000TroopsPerDay);
+      const capacity = dailyFood * MOVEMENT_RULES_V1.daysPerTurn;
+      const canSupply = controlled && army.factionId === state.playerFactionId &&
+        army.currentNodeId === node.id && ["stationed", "arrived"].includes(army.status);
+      const supplyAmount = Math.min(city.food, Math.max(0, capacity - army.food));
+      const supplyControl = canSupply && supplyAmount > 0
+        ? '<div class="army-supply-row"><label>補給糧食（最多 ' + number(supplyAmount) + '）<input type="number" min="1" max="' + supplyAmount +
+          '" step="10" value="' + Math.min(300, supplyAmount) + '" data-army-supply-amount="' + htmlEscape(army.id) + '"></label>' +
+          '<button data-queue-supply="' + htmlEscape(army.id) + '">補給軍糧</button></div>'
+        : "";
       return '<div class="army-card"><strong>' + htmlEscape(generalName(army.commanderGeneralId)) + '之軍</strong><small>' +
         htmlEscape(army.status || "駐紮") + '｜士氣 ' + number(army.morale) + '</small><p>' + htmlEscape(troops) +
-        '</p><small>軍糧 ' + number(army.food) + '｜位置 ' + htmlEscape(NODE_BY_ID.get(army.currentNodeId)?.name || army.currentNodeId) + '</small></div>';
+        '</p><small>軍糧 ' + number(army.food) + ' / ' + number(capacity) + '（約 ' + number(dailyFood ? Math.floor(army.food / dailyFood) : 0) +
+        ' 日）｜位置 ' + htmlEscape(NODE_BY_ID.get(army.currentNodeId)?.name || army.currentNodeId) + '</small>' + supplyControl + '</div>';
     }).join("") || '<div class="notice">目前本城尚無出征軍隊。</div>';
     const sieges = (state.pendingSieges ?? []).filter((siege) => siege.cityId === city.id);
     const siegeRows = sieges.map((siege) => {
@@ -465,6 +477,9 @@ function renderCityPanel(city, node) {
         const select = document.querySelector('[data-army-destination="' + button.dataset.queueMove + '"]');
         if (select) queueArmyMovement(button.dataset.queueMove, select.value);
       });
+    });
+    document.querySelectorAll("[data-queue-supply]").forEach((button) => {
+      button.addEventListener("click", () => queueArmySupply(button.dataset.queueSupply, city.id));
     });
     document.querySelectorAll("[data-open-battle]").forEach((button) => {
       button.addEventListener("click", () => openBattlePanel(button.dataset.openBattle));
@@ -1127,6 +1142,20 @@ function queueArmyMovement(armyId, destinationNodeId) {
   state = { ...state, turn: { ...state.turn, pendingOrders } };
   pendingPreview = null;
   setMessage("已下達行軍命令。軍隊將依道路、關隘與補給推進。");
+  render();
+}
+
+function queueArmySupply(armyId, cityId) {
+  const input = document.querySelector('[data-army-supply-amount="' + armyId + '"]');
+  const foodAmount = Number(input?.value ?? 0);
+  if (!Number.isSafeInteger(foodAmount) || foodAmount <= 0) {
+    setMessage("補給糧食必須是正整數。");
+    return;
+  }
+  state = { ...state, turn: { ...state.turn, pendingOrders: [...(state.turn.pendingOrders ?? []),
+    { type: "SUPPLY_ARMY", armyId, cityId, foodAmount }] } };
+  pendingPreview = null;
+  setMessage("已下達軍糧補給命令；糧食將由本城轉入軍隊，並在季度預覽中驗證。");
   render();
 }
 
