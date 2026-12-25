@@ -9,6 +9,7 @@ import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { planArmyMovement } from "../src/systems/movement-system.js";
 import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
+import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js";
 
 function makeCity(id, overrides = {}) {
   return {
