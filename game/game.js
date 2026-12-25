@@ -18,7 +18,7 @@ import { BATTLE_INTEGRATION_RULES_V1 } from "../src/data/battle-integration-rule
 import { resolvePendingStrategicBattle } from "../src/systems/strategic-encounter-system.js";
 import { resolvePendingSiege } from "../src/systems/siege-system.js";
 import {
-  createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit,
+  createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit, selectTacticalHero, moveTacticalHero, attackTacticalHero, waitTacticalHero,
   endTacticalPlayerTurn, waitTacticalUnit, tacticalBattleReport, renderTacticalBattle
 } from "./tactical-battle.js";
 
