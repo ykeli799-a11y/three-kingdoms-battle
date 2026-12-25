@@ -578,3 +578,17 @@ test("new game, load and import start with no selected city and full-map zoom", 
   assert.match(source, /Start on the complete strategic map; do not preselect the player's capital\./);
   assert.doesNotMatch(source, /selectedNodeId = "node_luoyang"/);
 });
+
+
+test("city floating card has an explicit close control and dismisses on outside taps", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(source, /data-city-card-close/);
+  assert.match(source, /function dismissCityCard\(\)/);
+  assert.match(source, /document\.addEventListener\("pointerdown"/);
+  assert.match(source, /dismissCityCard\(\)/);
+  assert.match(html, /id="city-float-card"/);
+  assert.match(css, /\.city-float-close/);
+  assert.match(css, /max-height:min\(42dvh,300px\)/);
+});

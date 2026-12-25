@@ -288,6 +288,16 @@ function renderMap() {
   $("map-zoom-in").disabled = mapZoom >= 2.6;
   $("map-zoom-out").disabled = mapZoom <= 1;
 }
+function dismissCityCard() {
+  selectedNodeId = "";
+  selectedArmyId = null;
+  selectedBattleId = null;
+  currentView = "天下";
+  overviewOpen = false;
+  const card = $("city-float-card");
+  if (card) card.hidden = true;
+  render();
+}
 function selectNode(nodeId) {
   selectedArmyId = null;
   selectedBattleId = null;
@@ -1127,9 +1137,10 @@ function render() {
       const owner = state.factions.find((item) => item.id === city.ownerFactionId);
       const governor = (state.generals ?? []).find((item) => item.id === city.governorGeneralId);
       const troops = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
-      card.innerHTML = '<div class="city-float-head"><div class="city-float-seal">城</div><div><div class="city-float-name">' + htmlEscape(city.name) + '</div><div class="city-float-owner">' + htmlEscape(owner?.name || "中立城池") + '｜太守 ' + htmlEscape(governor ? generalName(governor.id) : "未任命") + '</div></div></div>' +
+      card.innerHTML = '<button type="button" class="city-float-close" data-city-card-close aria-label="關閉城池卡片">×</button><div class="city-float-head"><div class="city-float-seal">城</div><div><div class="city-float-name">' + htmlEscape(city.name) + '</div><div class="city-float-owner">' + htmlEscape(owner?.name || "中立城池") + '｜太守 ' + htmlEscape(governor ? generalName(governor.id) : "未任命") + '</div></div></div>' +
         '<div class="city-float-stats"><span>兵力 <b>' + number(troops) + '</b></span><span>糧草 <b>' + number(city.food) + '</b></span><span>金 <b>' + number(city.gold) + '</b></span></div>' +
         '<div class="city-float-actions"><button data-card-view="軍事">⚔ 出征</button><button data-card-view="內政">城池內政</button><button data-card-view="人事">武將</button></div>';
+      card.querySelector("[data-city-card-close]")?.addEventListener("click", (event) => { event.stopPropagation(); dismissCityCard(); });
       card.querySelectorAll("[data-card-view]").forEach((button) => button.addEventListener("click", () => {
         currentView = button.dataset.cardView;
         overviewOpen = false;
@@ -1467,6 +1478,12 @@ $("world-map").addEventListener("click", (event) => {
   $("city-float-card").hidden = true;
   render();
 });
+document.addEventListener("pointerdown", (event) => {
+  const card = $("city-float-card");
+  if (!card || card.hidden || card.contains(event.target)) return;
+  if (event.target.closest?.(".map-node, .army-map-marker, .battle-map-marker, .deployment-node")) return;
+  dismissCityCard();
+}, true);
 $("world-map").addEventListener("wheel", (event) => {
   event.preventDefault();
   mapZoom = Math.max(1, Math.min(2.6, +(mapZoom + (event.deltaY < 0 ? 0.12 : -0.12)).toFixed(2)));

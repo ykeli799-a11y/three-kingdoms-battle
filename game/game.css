@@ -485,3 +485,40 @@ body.immersive-game .detail-content button{color:#f1dfb9}
  .map-zoom-controls{right:8px;bottom:70px}
 }
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+
+/* City card must always be dismissible on touch screens. */
+body.immersive-game .city-float-card{
+  width:min(360px,calc(100vw - 28px));
+  max-width:calc(100vw - 28px);
+  max-height:min(42dvh,300px);
+  overflow:auto;
+  box-sizing:border-box;
+  padding:14px 42px 12px 14px;
+  z-index:40;
+}
+body.immersive-game .city-float-close{
+  position:absolute;
+  top:6px;
+  right:7px;
+  width:30px;
+  height:30px;
+  display:grid;
+  place-items:center;
+  border:1px solid #b99a62;
+  border-radius:50%;
+  background:#171712eF;
+  color:#f4dfb1;
+  font-size:22px;
+  line-height:1;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+@media(max-width:700px){
+  body.immersive-game .city-float-card{
+    left:50%;
+    bottom:calc(74px + env(safe-area-inset-bottom));
+    width:min(340px,calc(100vw - 24px));
+    max-height:38dvh;
+  }
+}
