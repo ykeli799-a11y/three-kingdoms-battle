@@ -439,7 +439,10 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
             const foodToLoad = Math.ceil(actualTroops / 1000 * foodRate) * foodDays;
             const deputies = availableOfficers.slice(1, 3).map((general) => general.id);
             candidates.push({
-              priority: 85,
+              // A city with a hostile city inside the official-road threat
+              // radius is the preferred mobilization source. Rear cities remain
+              // available as secondary reserves, but never outrank the front.
+              priority: isFrontlineCity ? 89 : 82,
               cityId: city.id,
               order: {
                 type: "CREATE_ARMY",
@@ -450,7 +453,9 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
                 troopAllocation,
                 foodToLoad
               },
-              reason: "依現有駐軍、將領統率與糧食儲備編成出征軍",
+              reason: isFrontlineCity
+                ? "依敵對勢力道路威脅，優先由前線城池動員並保留較高守軍"
+                : "前線動員不足時，由後方城池提供次級兵力並保留最低守軍",
               estimatedCost: { gold: 0, food: foodToLoad },
               troopCount: actualTroops
             });
