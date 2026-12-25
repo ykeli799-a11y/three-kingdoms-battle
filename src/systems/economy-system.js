@@ -73,7 +73,11 @@ export function validateEconomyRules(rules) {
     ["recruitment.foodPerTroop", rules.recruitment?.foodPerTroop, "nonNegative"],
     ["recruitment.maxTroopsPerTurn", rules.recruitment?.maxTroopsPerTurn, "positiveInteger"],
     ["recruitment.maxPopulationRate", rules.recruitment?.maxPopulationRate, "rate"],
-    ["recruitment.publicOrderLossPer1000", rules.recruitment?.publicOrderLossPer1000, "nonNegative"]
+    ["recruitment.publicOrderLossPer1000", rules.recruitment?.publicOrderLossPer1000, "nonNegative"],
+    ["population.growthRatePerQuarter", rules.population?.growthRatePerQuarter, "rate"],
+    ["population.minimumPublicOrderForGrowth", rules.population?.minimumPublicOrderForGrowth, "percentage"],
+    ["population.maxLossRatePerQuarter", rules.population?.maxLossRatePerQuarter, "rate"],
+    ["population.maxPublicOrderLossPerQuarter", rules.population?.maxPublicOrderLossPerQuarter, "nonNegative"]
   ];
 
   for (const [path, value, kind] of required) {
@@ -81,6 +85,7 @@ export function validateEconomyRules(rules) {
     if (kind === "positiveInteger") valid = Number.isSafeInteger(value) && value > 0;
     if (kind === "nonNegative") valid = isNonNegativeNumber(value);
     if (kind === "rate") valid = typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 1;
+    if (kind === "percentage") valid = typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
     if (!valid) errors.push(`rules.${path} is invalid.`);
   }
 
@@ -188,6 +193,31 @@ export function calculateCityEconomy(city, rules, generals = null) {
   const foodDelta = agricultureFood - foodConsumption;
   const projectedGold = city.gold + goldDelta;
   const projectedFood = city.food + foodDelta;
+  const foodShortageRatio = foodDelta < 0
+    ? Math.abs(foodDelta) / Math.max(1, foodConsumption)
+    : 0;
+  const foodShortagePublicOrderLoss = foodDelta < 0
+    ? Math.min(rules.population.maxPublicOrderLossPerQuarter, Math.ceil(foodShortageRatio * 10))
+    : 0;
+  const effectivePublicOrder = Math.max(0, Math.min(100,
+    city.publicOrder + governance.publicOrderDelta - foodShortagePublicOrderLoss));
+  let populationGrowth = 0;
+  let populationLoss = 0;
+  if (foodDelta < 0) {
+    populationLoss = Math.min(city.population, Math.ceil(
+      city.population * Math.min(rules.population.maxLossRatePerQuarter,
+        foodShortageRatio * rules.population.maxLossRatePerQuarter)
+    ));
+  } else if (foodDelta > 0 && effectivePublicOrder >= rules.population.minimumPublicOrderForGrowth) {
+    const orderFactor = (effectivePublicOrder - rules.population.minimumPublicOrderForGrowth) /
+      Math.max(1, 100 - rules.population.minimumPublicOrderForGrowth);
+    const naturalGrowth = Math.floor(city.population * rules.population.growthRatePerQuarter * orderFactor);
+    const foodSupportedGrowth = Math.floor(
+      foodDelta / rules.consumption.foodPer1000Population * 1000
+    );
+    populationGrowth = Math.min(naturalGrowth, foodSupportedGrowth);
+  }
+  const populationDelta = populationGrowth - populationLoss;
 
   return {
     ok: true,
@@ -206,9 +236,18 @@ export function calculateCityEconomy(city, rules, generals = null) {
     },
     governance,
     delta: { gold: goldDelta, food: foodDelta },
+    effects: {
+      populationGrowth,
+      populationLoss,
+      populationDelta,
+      foodShortagePublicOrderLoss,
+      publicOrderDelta: governance.publicOrderDelta - foodShortagePublicOrderLoss
+    },
     projected: {
       gold: Math.max(0, projectedGold),
-      food: Math.max(0, projectedFood)
+      food: Math.max(0, projectedFood),
+      population: Math.max(0, city.population + populationDelta),
+      publicOrder: effectivePublicOrder
     },
     shortage: {
       gold: Math.max(0, -projectedGold),
@@ -233,13 +272,15 @@ export function settleCityEconomy(city, rules, generals = null) {
       garrison: { ...city.garrison },
       gold: calculation.projected.gold,
       food: calculation.projected.food,
-      publicOrder: Math.max(0, Math.min(100,
-        Math.round((city.publicOrder + calculation.governance.publicOrderDelta) * 10) / 10))
+      population: calculation.projected.population,
+      publicOrder: Math.round(calculation.projected.publicOrder * 10) / 10
     },
     calculation,
     warnings: [
       ...(calculation.shortage.gold > 0 ? ["GOLD_SHORTAGE"] : []),
-      ...(calculation.shortage.food > 0 ? ["FOOD_SHORTAGE"] : [])
+      ...(calculation.shortage.food > 0 ? ["FOOD_SHORTAGE"] : []),
+      ...(calculation.effects.populationLoss > 0 ? ["POPULATION_DECLINE"] : []),
+      ...(calculation.effects.foodShortagePublicOrderLoss > 0 ? ["PUBLIC_ORDER_DECLINE"] : [])
     ]
   };
 }
