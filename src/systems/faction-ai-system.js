@@ -1,5 +1,44 @@
 import { calculateCityEconomy } from "./economy-system.js";
 import { findRoute } from "../map/geography.js";
+function estimateRouteTravelDays(route, worldMap, movementRules) {
+  if (!route?.ok || !Array.isArray(route.edgeIds) ||
+      movementRules?.schemaVersion !== 1 ||
+      !Number.isFinite(movementRules.baseSpeedKmPerDay) ||
+      movementRules.baseSpeedKmPerDay <= 0) return Number.POSITIVE_INFINITY;
+  const edgeById = new Map(worldMap.edges.map((edge) => [edge.id, edge]));
+  let days = 0;
+  for (const edgeId of route.edgeIds) {
+    const edge = edgeById.get(edgeId);
+    if (!edge) return Number.POSITIVE_INFINITY;
+    const multiplier = movementRules.routeKindSpeedMultipliers?.[edge.routeKind] ??
+      movementRules.defaultRouteKindMultiplier;
+    if (!Number.isFinite(multiplier) || multiplier <= 0) return Number.POSITIVE_INFINITY;
+    days += edge.distanceKm / (movementRules.baseSpeedKmPerDay * multiplier);
+  }
+  return days;
+}
+
+function estimateArmyArrivalDaysAtRouteNode(army, routeNodeIndex, worldMap, movementRules) {
+  if (!Array.isArray(army.routeNodeIds) || !Array.isArray(army.routeEdgeIds) ||
+      !Number.isSafeInteger(army.routeSegmentIndex) ||
+      routeNodeIndex <= army.routeSegmentIndex ||
+      routeNodeIndex >= army.routeNodeIds.length) return Number.POSITIVE_INFINITY;
+  const edgeById = new Map(worldMap.edges.map((edge) => [edge.id, edge]));
+  let days = 0;
+  for (let index = army.routeSegmentIndex; index < routeNodeIndex; index += 1) {
+    const edge = edgeById.get(army.routeEdgeIds[index]);
+    if (!edge) return Number.POSITIVE_INFINITY;
+    const multiplier = movementRules.routeKindSpeedMultipliers?.[edge.routeKind] ??
+      movementRules.defaultRouteKindMultiplier;
+    if (!Number.isFinite(multiplier) || multiplier <= 0) return Number.POSITIVE_INFINITY;
+    const progress = index === army.routeSegmentIndex
+      ? Math.max(0, army.routeSegmentProgressKm ?? 0) : 0;
+    const remaining = Math.max(0, edge.distanceKm - progress);
+    days += remaining / (movementRules.baseSpeedKmPerDay * multiplier);
+  }
+  return days;
+}
+
 function hasFoodForRoute(army, route, worldMap, movementRules) {
   if (!army || !route?.ok || !Array.isArray(route.edgeIds) ||
       movementRules?.schemaVersion !== 1 || !Number.isFinite(movementRules.baseSpeedKmPerDay) ||
@@ -269,6 +308,95 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       return troops * (1 + (commander?.stats?.leadership ?? 50) / 200 +
         (commander?.stats?.war ?? 50) / 400) * (0.5 + (army.morale ?? 50) / 200);
     };
+    // Intercept hostile columns before they pass a nearby strategic choke point.
+    // Movement records the exact day each army reaches a node, allowing the
+    // encounter resolver to catch opposing forces that cross the same pass
+    // during one quarter even if they finish the season at different nodes.
+    const ownedCityNodeIds = state.cities
+      .filter((city) => city.ownerFactionId === factionId)
+      .map((city) => city.nodeId ??
+        worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id)
+      .filter(Boolean);
+    const interceptionThreats = new Map();
+    for (const enemyArmy of state.armies) {
+      if (enemyArmy.factionId === factionId || enemyArmy.status !== "marching" ||
+          !Array.isArray(enemyArmy.routeNodeIds) || !Array.isArray(enemyArmy.routeEdgeIds) ||
+          enemyArmy.routeSegmentIndex >= enemyArmy.routeEdgeIds.length) continue;
+      for (let routeIndex = enemyArmy.routeSegmentIndex + 1;
+        routeIndex < enemyArmy.routeNodeIds.length; routeIndex += 1) {
+        const nodeId = enemyArmy.routeNodeIds[routeIndex];
+        const node = worldMap.nodes.find((item) => item.id === nodeId);
+        if (!node || !["pass", "river_crossing"].includes(node.type)) continue;
+        const enemyArrivalDays = estimateArmyArrivalDaysAtRouteNode(
+          enemyArmy, routeIndex, worldMap, movementRules
+        );
+        if (!Number.isFinite(enemyArrivalDays)) continue;
+        const nearFriendlyTerritory = ownedCityNodeIds.some((cityNodeId) => {
+          const route = findRoute(worldMap, nodeId, cityNodeId);
+          return route.ok && route.distanceKm <= frontlineThreatDistance;
+        });
+        if (!nearFriendlyTerritory) continue;
+        const threat = interceptionThreats.get(nodeId) ?? {
+          node, enemyArmies: [], earliestArrivalDays: Number.POSITIVE_INFINITY
+        };
+        threat.enemyArmies.push({ army: enemyArmy, arrivalDays: enemyArrivalDays });
+        threat.earliestArrivalDays = Math.min(threat.earliestArrivalDays, enemyArrivalDays);
+        interceptionThreats.set(nodeId, threat);
+      }
+    }
+    const orderedInterceptions = [...interceptionThreats.values()]
+      .sort((left, right) =>
+        left.earliestArrivalDays - right.earliestArrivalDays ||
+        right.enemyArmies.length - left.enemyArmies.length ||
+        left.node.id.localeCompare(right.node.id)
+      );
+    for (const threat of orderedInterceptions) {
+      // The current battle resolver is a two-army encounter. Do not send a
+      // lone interceptor into a pass occupied by multiple hostile columns.
+      if (threat.enemyArmies.length !== 1) continue;
+      const enemyArmy = threat.enemyArmies[0].army;
+      const enemyCommander = state.generals?.find((general) =>
+        general.id === enemyArmy.commanderGeneralId
+      );
+      const enemyTroops = Object.values(enemyArmy.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      const enemyPower = enemyTroops *
+        (1 + (enemyCommander?.stats?.leadership ?? 50) / 200 +
+          (enemyCommander?.stats?.war ?? 50) / 400) *
+        (0.5 + (enemyArmy.morale ?? 50) / 200);
+      const interceptors = fieldArmies
+        .filter((item) => !assignedOffensiveArmyIds.has(item.army.id))
+        .map((item) => {
+          const route = findRoute(worldMap, item.army.currentNodeId, threat.node.id);
+          const arrivalDays = estimateRouteTravelDays(route, worldMap, movementRules);
+          const supplied = route.ok &&
+            (route.edgeIds.length === 0 || hasFoodForRoute(item.army, route, worldMap, movementRules));
+          return supplied && arrivalDays <= threat.earliestArrivalDays
+            ? { ...item, route, arrivalDays } : null;
+        })
+        .filter((item) => item && item.power >= enemyPower * 1.1)
+        .sort((left, right) =>
+          left.arrivalDays - right.arrivalDays ||
+          right.power - left.power ||
+          left.army.id.localeCompare(right.army.id)
+        );
+      const interceptor = interceptors[0];
+      if (!interceptor) continue;
+      assignedOffensiveArmyIds.add(interceptor.army.id);
+      candidates.push({
+        priority: 106,
+        cityId: interceptor.army.originCityId ?? interceptor.army.id,
+        order: {
+          type: "MOVE_ARMY",
+          armyId: interceptor.army.id,
+          destinationNodeId: threat.node.id
+        },
+        reason: "預判敵軍將經過 " + threat.node.name +
+          "，依抵達時間與兵力優勢提前設伏截擊",
+        estimatedCost: { gold: 0, food: 0 },
+        targetCityId: null
+      });
+    }
+
     const addCampaignCommitment = (city, army, allowSiegeLocked = false) => {
       if (!city || city.ownerFactionId === factionId || !army ||
           army.factionId !== factionId || (!allowSiegeLocked && busyArmyIds.has(army.id)) ||

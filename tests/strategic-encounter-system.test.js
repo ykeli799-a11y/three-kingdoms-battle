@@ -65,3 +65,73 @@ test("empty army lists remain valid during early-game settlements", () => {
   assert.deepEqual(scan.pendingBattles, []);
   assert.deepEqual(scan.created, []);
 });
+
+
+test("detects hostile armies crossing the same pass on the same day even when they finish elsewhere", () => {
+  const initial = state();
+  const armies = [
+    { ...initial.armies[0], currentNodeId: "north_road",
+      lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 12 }] } },
+    { ...initial.armies[1], currentNodeId: "south_road",
+      lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 12 }] } }
+  ];
+  const map = {
+    nodes: [
+      { id: "pass_hulao", name: "虎牢關", type: "pass" },
+      { id: "north_road", name: "北路", type: "landmark" },
+      { id: "south_road", name: "南路", type: "landmark" }
+    ]
+  };
+  const scan = detectStrategicEncounters(armies, map, [], 4);
+  assert.equal(scan.ok, true);
+  assert.equal(scan.created.length, 1);
+  assert.equal(scan.created[0].routeCrossing, true);
+  assert.equal(scan.created[0].encounterDay, 12);
+  assert.equal(scan.created[0].locationNodeId, "pass_hulao");
+});
+
+test("does not create a crossing encounter when armies pass the node on different days", () => {
+  const initial = state();
+  const armies = [
+    { ...initial.armies[0], currentNodeId: "north_road",
+      lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 12 }] } },
+    { ...initial.armies[1], currentNodeId: "south_road",
+      lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 13 }] } }
+  ];
+  const map = {
+    nodes: [
+      { id: "pass_hulao", name: "虎牢關", type: "pass" },
+      { id: "north_road", name: "北路", type: "landmark" },
+      { id: "south_road", name: "南路", type: "landmark" }
+    ]
+  };
+  const scan = detectStrategicEncounters(armies, map, [], 4);
+  assert.equal(scan.ok, true);
+  assert.equal(scan.created.length, 0);
+});
+
+test("resolves a route-crossing battle against the recorded movement positions", () => {
+  const initial = state();
+  const armies = [
+    { ...initial.armies[0], currentNodeId: "north_road",
+      lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 12 }] } },
+    { ...initial.armies[1], currentNodeId: "south_road",
+      lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 12 }] } }
+  ];
+  const map = {
+    nodes: [
+      { id: "pass_hulao", name: "虎牢關", type: "pass" },
+      { id: "north_road", name: "北路", type: "landmark" },
+      { id: "south_road", name: "南路", type: "landmark" }
+    ]
+  };
+  const scan = detectStrategicEncounters(armies, map, [], 4);
+  const pendingState = { ...initial, armies, pendingBattles: scan.pendingBattles };
+  const result = resolvePendingStrategicBattle(
+    pendingState, scan.created[0].id, BATTLE_INTEGRATION_RULES_V1
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.state.pendingBattles.length, 0);
+  assert.equal(result.state.armies.find((item) => item.id === armies[0].id).currentNodeId, "north_road");
+  assert.equal(result.state.armies.find((item) => item.id === armies[1].id).currentNodeId, "south_road");
+});

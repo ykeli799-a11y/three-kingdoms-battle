@@ -167,3 +167,25 @@ test("movement functions never mutate their input army", () => {
   assert.equal(planned.ok, true);
   assert.deepEqual(army, before);
 });
+
+
+test("movement records the exact day armies cross strategic nodes", () => {
+  const map = makeMap();
+  const planned = planArmyMovement(makeArmy(), map, "city_b", MOVEMENT_RULES_V1);
+  const moved = advanceArmyMovement(planned.army, map, MOVEMENT_RULES_V1);
+  assert.equal(moved.ok, true);
+  assert.deepEqual(moved.report.traversedNodes, [
+    { nodeId: "pass_x", day: 5 },
+    { nodeId: "city_b", day: 15 }
+  ]);
+  assert.deepEqual(moved.army.lastMovement.traversedNodes, moved.report.traversedNodes);
+});
+
+test("stationed armies clear prior-quarter crossing records", () => {
+  const map = makeMap();
+  const stationary = makeArmy({
+    lastMovement: { traversedNodes: [{ nodeId: "pass_x", day: 5 }] }
+  });
+  const moved = advanceArmyMovement(stationary, map, MOVEMENT_RULES_V1);
+  assert.deepEqual(moved.army.lastMovement.traversedNodes, []);
+});

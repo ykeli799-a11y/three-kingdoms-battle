@@ -19,6 +19,7 @@ export const BATTLE_INTEGRATION_RULES_V1 = Object.freeze({
   terrainDefense: Object.freeze({
     field: 1,
     city_siege: 1.25,
-    pass: 1.2
+    pass: 1.2,
+    river_crossing: 1.15
   })
 });
