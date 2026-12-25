@@ -163,4 +163,69 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     sourceType: "coordinate_reference",
     notes: "僅用作漢宛城遺址區域代表點；不代表190年城牆邊界或精確城門位置。"
   }
+
+  {
+    sourceId: "henei_commandery_dila",
+    title: "中央研究院地名規範資料庫：東漢河內郡治懷縣",
+    url: "https://authority.dila.edu.tw/place/search.php?code=PL000000024557",
+    publisher: "中央研究院地名規範資料庫",
+    sourceType: "historical_place_authority",
+    notes: "記錄東漢24至220年河內郡級行政中心在懷縣；條目座標使用GRS67，本專案不直接將其當成WGS84城址座標。"
+  },
+  {
+    sourceId: "huai_county_site_wuzhi_annals",
+    title: "《武陟縣志》卷十九：懷縣故城",
+    url: "https://www.shidianguji.com/zh/book/NLG312001059871/chapter/1l3gt5qinsmix",
+    publisher: "識典古籍",
+    sourceType: "historical_geography_text",
+    notes: "記載懷城即漢懷縣故城，在後世武陟縣西十一里張村一帶；僅提供區域方位，不代表精確城牆座標。"
+  },
+  {
+    sourceId: "wuzhi_modern_reference",
+    title: "武陟縣現代地理位置",
+    url: "https://mapcarta.com/15927364",
+    publisher: "OpenStreetMap / GeoNames 彙整",
+    sourceType: "modern_coordinate_reference",
+    notes: "以現代武陟縣代表點作為懷縣故城區域定位的方向基準，再依縣志所載向西偏移估算；不是漢代城址測量點。"
+  },
+  {
+    sourceId: "pingyu_historical_seat",
+    title: "《讀史方輿紀要》卷五十：平輿城",
+    url: "https://zh.wikisource.org/zh/%E8%AE%80%E5%8F%B2%E6%96%B9%E8%BC%BF%E7%B4%80%E8%A6%81/%E5%8D%B7%E4%BA%94%E5%8D%81",
+    publisher: "維基文庫",
+    sourceType: "historical_geography_text",
+    notes: "記載漢置平輿縣並為汝南郡治；所述古城位置相對後世府城，不能直接視為現代平輿縣城中心或精確漢代城址。"
+  },
+  {
+    sourceId: "pingyu_modern_reference",
+    title: "平輿縣現代地理位置",
+    url: "https://mapcarta.com/15942914",
+    publisher: "OpenStreetMap / GeoNames 彙整",
+    sourceType: "modern_coordinate_reference",
+    notes: "只用現代平輿縣代表點作汝南地區的低可信度區域定位；漢代平輿故城與現代縣城的精確重合關係未確認。"
+  },
+  {
+    sourceId: "mengjin_ferry_eight_passes",
+    title: "孟津地名探究：孟津渡與小平津的區別",
+    url: "https://www.thepaper.cn/newsDetail_forward_29151789",
+    publisher: "澎湃新聞政務號（引述《孟津縣志》）",
+    sourceType: "historical_local_geography",
+    notes: "指出孟津渡與東漢184年設置的小平津是不同渡口，並列入洛陽八關；渡口群位置因黃河改道仍有爭議。"
+  },
+  {
+    sourceId: "mengjin_ferry_research",
+    title: "人文地理：孟津渡渡口分布與位置考證",
+    url: "https://www.jstage.jst.go.jp/article/jjhg/72/1/72_21/_pdf",
+    publisher: "人文地理學會",
+    sourceType: "peer_reviewed_historical_geography",
+    notes: "研究討論孟津渡南北兩岸多處渡口及其位置辨識問題；本專案只標示渡口區域，不指定未經證實的精確登岸點。"
+  },
+  {
+    sourceId: "huimeng_modern_reference",
+    title: "會盟鎮現代地理位置",
+    url: "https://mapcarta.com/29800132",
+    publisher: "OpenStreetMap / GeoNames 彙整",
+    sourceType: "modern_coordinate_reference",
+    notes: "以會盟鎮作孟津古渡區域的現代定位參考；不是漢代孟津渡、孟津關或小平津的精確座標。"
+  }
 ]);
