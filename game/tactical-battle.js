@@ -37,6 +37,17 @@ function nearestEnemy(state, unit) { return state.units.filter((other) => other.
 function attackDamage(unit, target, random) { const defense = target.terrain === 2 ? 1.22 : target.terrain === 1 ? 1.12 : 1; return Math.max(40, Math.round(unit.attack * (0.65 + unit.morale / 250) * (0.88 + random() * 0.24) / defense)); }
 function performAttack(state, attacker, target, random) { const damage = Math.min(target.hp, attackDamage(attacker, target, random)); target.hp = Math.max(0, target.hp - damage); attacker.acted = true; attacker.morale = Math.max(0, attacker.morale - 1); target.morale = Math.max(0, target.morale - (target.hp === 0 ? 16 : 4)); state.log.unshift(attacker.name + "攻擊" + target.name + "，造成 " + damage + " 兵力損失。"); if (target.hp === 0) state.log.unshift(target.name + "所部失去戰力。"); finishIfDecided(state); return state; }
 function walkable(state, x, y) { return x >= 1 && y >= 1 && x < WIDTH - 1 && y < HEIGHT - 1 && state.terrain[y][x] !== 3; }
+function findSpawnCell(terrain, units, originX, originY) {
+  for (let radius = 0; radius < Math.max(WIDTH, HEIGHT); radius += 1) {
+    for (let y = Math.max(1, originY - radius); y <= Math.min(HEIGHT - 2, originY + radius); y++) {
+      for (let x = Math.max(1, originX - radius); x <= Math.min(WIDTH - 2, originX + radius); x++) {
+        if (Math.abs(x - originX) + Math.abs(y - originY) > radius + 1) continue;
+        if (terrain[y][x] !== 3 && !units.some((unit) => unit.x === x && unit.y === y)) return { x, y };
+      }
+    }
+  }
+  return null;
+}
 function movementDistance(state, unit, targetX, targetY) {
   const queue = [{ x: unit.x, y: unit.y, distance: 0 }];
   const visited = new Set([unit.x + "," + unit.y]);
@@ -95,7 +106,9 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
     else if (sideIndex === 1) { x = WIDTH - 3 - (armyIndex % 3) * 2; y = 3 + Math.floor(armyIndex / 3) * 3; }
     else { const angle = Math.PI * 2 * sideIndex / sides.length + (armyIndex % 2) * 0.12; x = Math.round(WIDTH / 2 + Math.cos(angle) * 10); y = Math.round(HEIGHT / 2 + Math.sin(angle) * 6); }
     x = Math.max(1, Math.min(WIDTH - 2, x)); y = Math.max(1, Math.min(HEIGHT - 2, y));
-    while (units.some((unit) => unit.x === x && unit.y === y)) { x = Math.min(WIDTH - 2, x + 1); y = Math.min(HEIGHT - 2, y + (x % 2)); }
+    const spawn = findSpawnCell(terrain, units, x, y);
+    if (!spawn) return;
+    x = spawn.x; y = spawn.y;
     const war = commander?.stats?.war ?? 50; const leadership = commander?.stats?.leadership ?? 50;
     const deputyWar = deputies.length ? deputies.reduce((sum, general) => sum + (general.stats?.war ?? 50), 0) / deputies.length : 50;
     const attack = Math.round(220 + total * (0.012 + war / 10000) + deputyWar * 1.2);
