@@ -51,7 +51,9 @@ test("resolves pending encounter, writes battle history, and preserves army troo
   assert.equal(result.state.armies.length, 2);
   for (const armyResult of result.state.armies) {
     const oldArmy = initial.armies.find((army) => army.id === armyResult.id);
-    const battleSide = Object.values(result.result.sides).find((side) => side.armyId === armyResult.id);
+    const battleSide = Object.values(result.result.sides)
+      .flatMap((side) => side.armies ?? [side])
+      .find((side) => side.armyId === armyResult.id);
     const survivors = Object.values(armyResult.troops).reduce((sum, count) => sum + count, 0);
     assert.equal(survivors + battleSide.casualtyCount,
       Object.values(oldArmy.troops).reduce((sum, count) => sum + count, 0));
