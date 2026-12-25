@@ -212,7 +212,8 @@ export function renderTacticalBattle(container, state, labels = {}) {
   const roster = state.units.map((unit) => '<div class="tactical-roster-row ' +
     (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
     '"><strong>' + escapeHtml(unit.name) + '</strong><span>' +
-    escapeHtml(labels.factionName?.(unit.factionId) ?? unit.factionId) + '</span><small>' +
+    escapeHtml(labels.factionName?.(unit.factionId) ?? unit.factionId) + '</span><small>副將：' +
+    escapeHtml((unit.deputyNames ?? []).join("、") || "未配置") + '</small><small>' +
     Math.round(unit.hp) + ' / ' + unit.maxHp + '兵｜士氣 ' + unit.morale + '</small></div>').join("");
   const modeHint = state.commandMode === "move" ? "移動模式：點選可抵達的地面格。" :
     state.commandMode === "attack" ? "攻擊模式：點選攻擊距離內的敵軍。" : "選擇己方軍隊，再下達軍令。";
