@@ -547,3 +547,21 @@ test("military city panel allows stranded friendly armies to resupply and labels
   assert.match(source, /army\.status === "out_of_supply" \? "斷糧停滯"/);
   assert.match(source, /data-queue-supply/);
 });
+
+test("T070 immersive strategic map removes dashboard chrome and exposes contextual HUD", () => {
+  const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(html, /class="game-hud-top"/);
+  assert.match(html, /id="city-float-card"/);
+  assert.match(html, /class="hud-nav"/);
+  assert.doesNotMatch(html, /class="topbar"/);
+  assert.doesNotMatch(html, /class="side-nav"/);
+  assert.match(css, /body\.immersive-game \.game-layout\{position:fixed;inset:0;width:100vw/);
+  assert.match(css, /body\.immersive-game \.detail-panel\.open\{display:flex\}/);
+  assert.match(source, /overviewOpen = true/);
+  assert.match(source, /data-card-view="內政"/);
+  assert.match(source, /mapZoom >= 1\.25/);
+  assert.match(source, /troop-badge/);
+  assert.match(source, /map-zoom-in/);
+});
