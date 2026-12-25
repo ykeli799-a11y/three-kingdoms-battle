@@ -539,3 +539,11 @@ test("personnel view previews a selected stationed governor's governance effects
   assert.match(source, /candidateGovernance/);
   assert.match(source, /不會提前任命或改變命令/);
 });
+
+
+test("military city panel allows stranded friendly armies to resupply and labels their status in Chinese", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /\["stationed", "arrived", "out_of_supply"\]\.includes\(army\.status\)/);
+  assert.match(source, /army\.status === "out_of_supply" \? "斷糧停滯"/);
+  assert.match(source, /data-queue-supply/);
+});
