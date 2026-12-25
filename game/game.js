@@ -569,12 +569,16 @@ function resolveBattle(battleId) {
   }
   state = result.state;
   const place = NODE_BY_ID.get(result.result.locationNodeId)?.name || result.result.locationNodeId;
-  const winnerArmy = state.armies.find((army) => army.id === (result.result.winner === "attacker"
-    ? result.result.sides.attacker.armyId : result.result.sides.defender.armyId));
+  const winnerSide = result.result.sides[result.result.winner];
+  const winnerMembers = winnerSide.armies ?? [winnerSide];
+  const winnerArmy = state.armies.find((army) => army.id === winnerMembers[0]?.armyId);
   const winnerName = generalName(winnerArmy?.commanderGeneralId);
   const a = result.result.sides.attacker;
   const d = result.result.sides.defender;
-  setMessage(place + "戰鬥結束：" + winnerName + "獲勝。雙方傷亡 " + number(a.casualtyCount) + "／" + number(d.casualtyCount) + " 人。");
+  const casualties = (side) => side.casualtyCount ?? (side.armies ?? []).reduce((sum, member) => sum + (member.casualtyCount ?? 0), 0);
+  selectedBattleId = battleId;
+  setMessage(place + "會戰結束：" + winnerName + "所屬勢力獲勝。雙方傷亡 " +
+    number(casualties(a)) + "／" + number(casualties(d)) + " 人。");
   render();
 }
 
@@ -653,6 +657,83 @@ function renderWorldOverview() {
   });
 }
 
+function openBattlePanel(battleId) {
+  selectedArmyId = null;
+  selectedBattleId = battleId;
+  currentView = "軍事";
+  render();
+}
+
+function renderBattlePanel(battleId) {
+  const pending = (state.pendingBattles ?? []).find((battle) => battle.id === battleId) ?? null;
+  const result = pending ? null : (state.battleHistory ?? []).find((battle) => battle.battleId === battleId) ?? null;
+  const record = pending ?? result;
+  if (!record) {
+    selectedBattleId = null;
+    currentView = "天下";
+    render();
+    return;
+  }
+  const node = NODE_BY_ID.get(record.locationNodeId);
+  const attackerIds = pending ? (pending.attackerArmyIds ?? [pending.attackerArmyId]) : [];
+  const defenderIds = pending ? (pending.defenderArmyIds ?? [pending.defenderArmyId]) : [];
+  const sideData = result?.sides ?? null;
+  const sideMarkup = (sideName, title) => {
+    const ids = sideName === "attacker" ? attackerIds : defenderIds;
+    const sideResult = sideData?.[sideName];
+    const members = pending
+      ? ids.map((id) => ({ armyId: id, army: (state.armies ?? []).find((item) => item.id === id), casualtyCount: null, survivors: null }))
+      : (sideResult?.armies ?? (sideResult ? [sideResult] : [])).map((member) => ({
+          ...member, army: (state.armies ?? []).find((item) => item.id === member.armyId)
+        }));
+    const factionId = pending ? members[0]?.army?.factionId : sideResult?.factionId;
+    const faction = (state.factions ?? []).find((item) => item.id === factionId);
+    const total = members.reduce((sum, member) => sum + Object.values(
+      member.army?.troops ?? member.survivors ?? {}
+    ).reduce((subtotal, count) => subtotal + count, 0), 0);
+    const losses = members.reduce((sum, member) => sum + (member.casualtyCount ?? 0), 0);
+    return '<section class="battle-side-card ' + sideName + '"><div class="battle-side-heading">' +
+      '<strong>' + title + '・' + htmlEscape(faction?.name || factionId || "勢力") + '</strong>' +
+      '<span>' + members.length + ' 支軍隊</span></div><div class="battle-side-summary">' +
+      '<b>' + number(total) + '</b><small>' + (pending ? "目前兵力" : "戰後存活") + '</small>' +
+      (pending ? '' : '<b>' + number(losses) + '</b><small>傷亡</small>') + '</div>' +
+      members.map((member) => {
+        const army = member.army;
+        const general = army ? generalName(army.commanderGeneralId) : member.armyId;
+        const deputies = (army?.deputyGeneralIds ?? []).map((id) => generalName(id)).join("、");
+        const count = Object.values(army?.troops ?? member.survivors ?? {}).reduce((sum, value) => sum + value, 0);
+        return '<div class="battle-participant"><strong>' + htmlEscape(general) + '之軍</strong>' +
+          '<span>' + number(pending ? count : member.casualtyCount ?? 0) +
+          (pending ? ' 人' : ' 人傷亡') + '</span><small>' +
+          (army ? '兵力 ' + number(count) + '｜士氣 ' + number(army.morale) +
+            '｜' + (deputies ? '副將：' + htmlEscape(deputies) : '未配置副將') :
+            '軍隊資料已不在目前編制') + '</small></div>';
+      }).join("") + '</section>';
+  };
+  const pendingCount = attackerIds.length + defenderIds.length;
+  const winnerSide = result?.winner === "attacker" ? "進攻方" : result?.winner === "defender" ? "防守方" : "";
+  const heading = pending ? (pendingCount > 2 ? "多軍野戰會戰" : "戰略遭遇戰") : "會戰結果";
+  $("panel-view").textContent = "戰場指揮";
+  $("detail-content").innerHTML =
+    '<div class="battle-panel-title"><small>' + (pending ? "待處理戰事" : "已完成戰事") + '</small><h2>' + heading + '</h2>' +
+    '<p>' + htmlEscape(node?.name || record.locationNodeId) + '｜' +
+    (record.battleType === "pass" ? "關隘地形" : record.battleType === "river_crossing" ? "河渡地形" : "野戰地形") +
+    (record.routeCrossing ? '｜行軍途中接戰' : '') + '</p></div>' +
+    (sideData ? '<div class="battle-result-banner">' + winnerSide + '獲勝｜戰鬥 ' +
+      number(result.rounds) + ' 回合' + '</div>' :
+      '<div class="notice">這場戰鬥在同一戰略節點結算。參戰軍隊仍各自保留編制；戰果不會合併軍隊或改寫其原本季末位置。</div>') +
+    '<div class="battle-sides">' + sideMarkup("attacker", "進攻方") + sideMarkup("defender", "防守方") + '</div>' +
+    (pending ? '<button id="resolve-selected-battle" class="battle-resolve-button">確認並結算這場會戰</button>' :
+      '<div class="notice">戰果已寫入戰史。各軍兵力、士氣與將領狀態已回寫。</div>') +
+    '<button id="back-to-battle-map" class="army-command-button">返回天下地圖</button>';
+  $("resolve-selected-battle")?.addEventListener("click", () => resolveBattle(battleId));
+  $("back-to-battle-map")?.addEventListener("click", () => {
+    selectedBattleId = null;
+    currentView = "天下";
+    render();
+  });
+}
+
 function renderArmyPanel(army) {
   const faction = state.factions.find((item) => item.id === army.factionId);
   const currentNode = NODE_BY_ID.get(army.currentNodeId);
@@ -724,6 +805,10 @@ function render() {
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === currentView));
   renderHeader();
   renderMap();
+  if (selectedBattleId) {
+    renderBattlePanel(selectedBattleId);
+    return;
+  }
   const selectedArmy = selectedArmyId ? (state.armies ?? []).find((army) => army.id === selectedArmyId) : null;
   if (selectedArmy) {
     renderArmyPanel(selectedArmy);
