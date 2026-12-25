@@ -227,4 +227,69 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     sourceType: "modern_coordinate_reference",
     notes: "以會盟鎮作孟津古渡區域的現代定位參考；不是漢代孟津渡、孟津關或小平津的精確座標。"
   }
+
+  {
+    sourceId: "puyang_gaocheng_archaeology",
+    title: "河南省文物考古研究院：2020年度濮陽高城遺址發掘",
+    url: "https://www.hnswwkgyjy.cn/NewsView.php?News_ID=2052",
+    publisher: "河南省文物考古研究院",
+    sourceType: "official_archaeology_record",
+    notes: "高城遺址位於濮陽縣五星鄉西高城村一帶，城牆地層包含秦漢時段；與其他研究合讀，作濮陽古城區域定位依據，不宣稱漢代城牆全部保存。"
+  },
+  {
+    sourceId: "puyang_dongjun_historical_seat",
+    title: "袁廣闊：河南黃河故道兩岸古文化資源保護和利用探索",
+    url: "https://www.aisixiang.com/data/190062.html",
+    publisher: "愛思想（考古研究者文章）",
+    sourceType: "historical_archaeology_research",
+    notes: "指出濮陽高城遺址與秦漢東郡郡治所在地的歷史地理關係；本專案據此標示濮陽區域，不推定190年具體守將或勢力歸屬。"
+  },
+  {
+    sourceId: "puyang_gaocheng_coordinates",
+    title: "濮陽衛國故城／高城遺址代表座標",
+    url: "https://zh.wikipedia.org/wiki/%E6%BF%AE%E9%99%BD%E8%A1%9B%E5%9C%8B%E6%95%85%E5%9F%8E",
+    publisher: "公開文物地理資訊彙整",
+    sourceType: "coordinate_reference",
+    notes: "使用高城遺址公開代表點作區域定位；遺址範圍廣大，代表點不等於東漢城門或城牆中心。"
+  },
+  {
+    sourceId: "liyang_city_archaeology",
+    title: "河南省文物考古研究院：浚縣黎陽城遺址考古調查及勘探",
+    url: "https://www.hnswwkgyjy.cn/ueditor/php/upload/file/20200918/1600400874947904.pdf",
+    publisher: "河南省文物考古研究院",
+    sourceType: "official_archaeology_record",
+    notes: "考古調查指出黎陽城遺址位於浚縣黎陽街道河道村東，為西漢至北宋故城；本專案以現代黎陽區域代表點定位，非精確城址中心。"
+  },
+  {
+    sourceId: "liyang_han_county_history",
+    title: "《嘉慶重修一統志》：黎陽故城",
+    url: "https://zh.wikisource.org/zh/%E5%98%89%E6%85%B6%E9%87%8D%E4%BF%AE%E4%B8%80%E7%B5%B1%E5%BF%97_%28%E5%9B%9B%E9%83%A8%E5%8F%A2%E5%88%8A%E6%9C%AC%29/%E5%8D%B7%E4%B8%80%E7%99%BE%E4%B9%9D%E5%8D%81%E5%85%AB%E8%87%B3%E4%BA%8C%E7%99%BE",
+    publisher: "維基文庫",
+    sourceType: "historical_geography_text",
+    notes: "記載黎陽故城位於濬縣東北，漢置黎陽縣屬魏郡；行政沿革與現代故城位置仍須分別處理。"
+  },
+  {
+    sourceId: "liyang_modern_reference",
+    title: "黎陽廣場與浚縣現代地理參照",
+    url: "https://mapcarta.com/W698095140",
+    publisher: "OpenStreetMap / GeoNames 彙整",
+    sourceType: "modern_coordinate_reference",
+    notes: "使用黎陽廣場附近現代代表點作黎陽故城區域定位；古城遺址在河道村東，點位僅作低可信度地圖代表，不表示精確遺址中心。"
+  },
+  {
+    sourceId: "yanjin_lingchang_ferry_history",
+    title: "《元和郡縣圖志》卷八：延津即靈昌津",
+    url: "https://ctext.org/wiki.pl?chapter=718044&if=gb",
+    publisher: "中國哲學書電子化計劃",
+    sourceType: "historical_geography_text",
+    notes: "記載延津即靈昌津，為黃河渡津地名；具體漢代河道與登岸點隨黃河改道，不能直接以現代縣城中心代表古渡精確位置。"
+  },
+  {
+    sourceId: "yanjin_modern_reference",
+    title: "延津縣現代地理位置",
+    url: "https://en.wikipedia.org/wiki/Yanjin_County,_Henan",
+    publisher: "公開地理座標彙整",
+    sourceType: "modern_coordinate_reference",
+    notes: "只以現代延津縣代表點標示靈昌津區域的低可信度定位，不代表古渡的精確位置。"
+  }
 ]);
