@@ -7,12 +7,41 @@ import { executeTurnOrders } from "./command-system.js";
 import { planFactionOrders } from "./faction-ai-system.js";
 import { FACTION_AI_RULES_V1 } from "../data/faction-ai-rules.js";
 import { detectStrategicEncounters } from "./strategic-encounter-system.js";
-import { detectCitySieges } from "./siege-system.js";
+import { detectCitySieges, resolvePendingSiege } from "./siege-system.js";
+import { BATTLE_INTEGRATION_RULES_V1 } from "../data/battle-integration-rules.js";
 
 const SEASONS = ["spring", "summer", "autumn", "winter"];
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+
+function totalTroops(troops) {
+  return Object.values(troops ?? {}).reduce((sum, count) => sum + count, 0);
+}
+
+function estimateSiegeArmyPower(army, generals) {
+  const commander = generals.find((general) => general.id === army.commanderGeneralId);
+  const leadership = commander?.stats?.leadership ?? 50;
+  const war = commander?.stats?.war ?? 50;
+  const morale = army.morale ?? 50;
+  return totalTroops(army.troops) * (1 + leadership / 200 + war / 400) * (0.5 + morale / 200);
+}
+
+function chooseAISiegeAction(state, siege) {
+  const city = state.cities.find((item) => item.id === siege.cityId);
+  const army = state.armies.find((item) => item.id === siege.attackerArmyId);
+  if (!city || !army) return { ok: false, error: "AI_SIEGE_PARTICIPANT_MISSING" };
+  const attackerPower = estimateSiegeArmyPower(army, state.generals ?? []);
+  const defenderCount = totalTroops(city.garrison);
+  const defensePower = defenderCount * (1 + (city.fortification ?? 0) / 150) *
+    (0.8 + (city.publicOrder ?? 60) / 500);
+  if (defenderCount === 0 || attackerPower >= defensePower * 1.05 ||
+      (siege.progress >= 80 && attackerPower >= defensePower * 0.75)) {
+    return { ok: true, action: "assault", reason: "兵力與守城能力評估允許攻城" };
+  }
+  return { ok: true, action: "continue", reason: "守軍仍強，持續圍困以消耗城內糧食" };
 }
 
 function validateTurnState(state) {
@@ -217,10 +246,59 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
   );
   if (!siegeScan.ok) return { ok: false, error: "CITY_SIEGE_SCAN_FAILED" };
 
+  // AI-controlled attackers resolve their own sieges. A siege created in this
+  // same settlement is deliberately deferred until the following quarter.
+  let siegeState = {
+    ...preparedState,
+    armies: siegeScan.armies,
+    pendingSieges: siegeState.pendingSieges,
+    aiSiegeReports,
+    generals: preparedState.generals ?? [],
+    factions: preparedState.factions ?? [],
+    pendingBattles: preparedState.pendingBattles ?? state.pendingBattles ?? [],
+    battleHistory: preparedState.battleHistory ?? state.battleHistory ?? [],
+    turn: state.turn
+  };
+  const aiSiegeReports = [];
+  for (const siege of [...siegeState.pendingSieges]) {
+    if (siege.attackerFactionId === state.playerFactionId ||
+        siege.startedTurn >= state.turn.turnNumber ||
+        siege.status !== "active") continue;
+    const decision = chooseAISiegeAction(siegeState, siege);
+    if (!decision.ok) return { ok: false, error: decision.error, siegeId: siege.id };
+    const result = resolvePendingSiege(
+      siegeState,
+      siege.id,
+      decision.action,
+      BATTLE_INTEGRATION_RULES_V1
+    );
+    if (!result.ok) {
+      return { ok: false, error: "FACTION_AI_SIEGE_RESOLUTION_FAILED", siegeId: siege.id, details: [result.error] };
+    }
+    siegeState = result.state;
+    aiSiegeReports.push({
+      siegeId: siege.id,
+      cityId: siege.cityId,
+      factionId: siege.attackerFactionId,
+      action: decision.action,
+      reason: decision.reason,
+      outcome: result.outcome,
+      attrition: result.attrition ?? 0,
+      result: result.result ?? null
+    });
+  }
+  preparedState = {
+    ...preparedState,
+    cities: siegeState.cities,
+    factions: siegeState.factions,
+    generals: siegeState.generals,
+    battleHistory: siegeState.battleHistory
+  };
+
   const encounterScan = detectStrategicEncounters(
-    siegeScan.armies,
+    siegeState.armies,
     worldMap,
-    preparedState.pendingBattles ?? state.pendingBattles ?? [],
+    siegeState.pendingBattles,
     state.turn.turnNumber
   );
   if (!encounterScan.ok) {
@@ -335,6 +413,7 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
       commands: preview.commandResults,
       aiCommandCount: preview.aiCommandResults.length,
       aiFactions: preview.aiFactionReports,
+      aiSieges: preview.aiSiegeReports,
       warnings: preview.warnings
     }
   };
