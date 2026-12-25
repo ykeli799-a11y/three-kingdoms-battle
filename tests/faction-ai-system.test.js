@@ -1483,10 +1483,11 @@ test("AI never assigns one officer to two city development projects in the same 
   city.commerce = 0;
   city.fortification = 20;
   city.garrison = { infantry: 20000, cavalry: 0 };
+  city.governorGeneralId = "general_specialist";
   city.generalIds = ["general_specialist"];
   state.generals = [{
     id: "general_specialist", name: "專才", factionId: "faction_ai",
-    location: { type: "city", id: city.id }, status: "available",
+    location: { type: "city", id: city.id }, status: "assigned", officeId: "governor",
     stats: { politics: 60, charisma: 95, intelligence: 90 }
   }];
   const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
@@ -1507,4 +1508,5 @@ test("AI never assigns one officer to two city development projects in the same 
   );
   assert.ok(projects.length >= 2);
   assert.equal(projects.filter((order) => order.generalId === "general_specialist").length, 1);
+  assert.equal(projects.find((order) => order.generalId === "general_specialist").type, "UPGRADE_FORTIFICATION");
 });
