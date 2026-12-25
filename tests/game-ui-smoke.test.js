@@ -94,6 +94,16 @@ test("city intelligence view derives live control, garrison, armies and siege pr
   assert.match(source, /圍城進度/);
 });
 
+test("city intelligence lists stationed officers, governor status and five core abilities", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /本城武將名冊/);
+  assert.match(source, /cityRosterRows/);
+  assert.match(source, /city-governor-tag/);
+  assert.match(source, /general\.stats\?\.leadership/);
+  assert.match(source, /general\.stats\?\.charisma/);
+  assert.match(source, /沒有可用的在城武將/);
+});
+
 test("190 CE historical chronicle records coalition events without inventing city ownership", () => {
   assert.equal(SCENARIO_190_HISTORY.year, 190);
   assert.equal(SCENARIO_190_HISTORY.events.length, 3);
