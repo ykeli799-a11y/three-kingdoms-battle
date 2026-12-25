@@ -107,6 +107,19 @@ test("food shortage reduces public order and population instead of allowing endl
   assert.ok(result.warnings.includes("PUBLIC_ORDER_DECLINE"));
 });
 
+test("stored food absorbs a seasonal deficit before hardship affects people", () => {
+  const city = makeCity({
+    population: 100000, publicOrder: 80, food: 500,
+    agriculture: 0, garrison: { infantry: 4000 }
+  });
+  const result = settleCityEconomy(city, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.city.food, 220);
+  assert.equal(result.calculation.effects.populationLoss, 0);
+  assert.equal(result.calculation.effects.foodShortagePublicOrderLoss, 0);
+  assert.equal(result.city.publicOrder, 80);
+});
+
 test("low public order prevents population growth even when food is abundant", () => {
   const city = makeCity({ population: 100000, publicOrder: 40, food: 5000 });
   const result = settleCityEconomy(city, ECONOMY_RULES_V1);
