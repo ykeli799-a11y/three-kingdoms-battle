@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import {
   createBattleEncounter,
   resolveBattleEncounter,
-  applyBattleResultToArmies
+  applyBattleResultToArmies,
+  createMultiArmyBattleEncounter,
+  resolveMultiArmyBattleEncounter,
+  applyMultiArmyBattleResultToArmies
 } from "../src/systems/battle-integration-system.js";
 import { BATTLE_INTEGRATION_RULES_V1 } from "../src/data/battle-integration-rules.js";
 
@@ -82,4 +85,54 @@ test("result rejects altered troop totals instead of silently duplicating soldie
   const result = resolveBattleEncounter(encounter, generals(), BATTLE_INTEGRATION_RULES_V1).result;
   result.sides.attacker.survivors.infantry += 1;
   assert.equal(applyBattleResultToArmies(armies, result, generals()).ok, false);
+});
+
+
+test("multi-army battle resolves combined faction power and preserves each army separately", () => {
+  const armies = [
+    army("army_a", "faction_a"),
+    army("army_a2", "faction_a", { troops: { infantry: 2500, cavalry: 300 } }),
+    army("army_b", "faction_b"),
+    army("army_c", "faction_c")
+  ];
+  const allGenerals = [
+    ...generals(),
+    { id: "army_a2_leader", stats: { leadership: 68, war: 72 }, status: "assigned", location: { type: "army", id: "army_a2" } },
+    { id: "army_a2_deputy", stats: { leadership: 52, war: 58 }, status: "assigned", location: { type: "army", id: "army_a2" } }
+  ];
+  const encounter = createMultiArmyBattleEncounter({
+    battleId: "battle_group", locationNodeId: "node_hulao", seed: 921,
+    attackerArmies: [armies[0], armies[1]], defenderArmies: [armies[2]]
+  }, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(encounter.ok, true);
+  const resolved = resolveMultiArmyBattleEncounter(encounter.encounter, allGenerals, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(resolved.ok, true);
+  assert.deepEqual(resolved.result.sides.attacker.armyIds, ["army_a", "army_a2"]);
+  assert.equal(resolved.result.sides.attacker.armies.length, 2);
+  const applied = applyMultiArmyBattleResultToArmies(armies, resolved.result, allGenerals);
+  assert.equal(applied.ok, true);
+  assert.deepEqual(applied.armies[3], armies[3]);
+  for (const side of Object.values(resolved.result.sides)) {
+    for (const member of side.armies) {
+      const before = armies.find((item) => item.id === member.armyId);
+      const after = applied.armies.find((item) => item.id === member.armyId);
+      const survivors = Object.values(after.troops).reduce((sum, count) => sum + count, 0);
+      const initial = Object.values(before.troops).reduce((sum, count) => sum + count, 0);
+      assert.equal(survivors + member.casualtyCount, initial);
+      assert.equal(after.lastBattleId, "battle_group");
+    }
+  }
+});
+
+test("multi-army result rejects duplicate army participation", () => {
+  const result = {
+    schemaVersion: 1,
+    sides: {
+      attacker: { armies: [{ armyId: "army_a" }] },
+      defender: { armies: [{ armyId: "army_a" }] }
+    }
+  };
+  assert.equal(applyMultiArmyBattleResultToArmies(
+    [army("army_a", "faction_a")], result, generals()
+  ).error, "INVALID_MULTI_ARMY_BATTLE_PARTICIPANTS");
 });
