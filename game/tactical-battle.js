@@ -22,7 +22,18 @@ function buildTerrain(seed, battleType) {
   }
   return grid;
 }
-function terrainAt(x, y, seed) { const n = (Math.imul(x + 17, 374761393) + Math.imul(y + 31, 668265263) + Math.imul(seed, 1442695041)) >>> 0; const v = (n ^ (n >>> 13)) % 100; if (x === 0 || y === 0 || x === WIDTH - 1 || y === HEIGHT - 1) return 0; if (v < 7) return 3; if (v < 17) return 2; if (v < 27) return 1; return 0; }
+function terrainAt(x, y, seed) {
+  if (x === 0 || y === 0 || x === WIDTH - 1 || y === HEIGHT - 1) return 0;
+  const a = Math.sin((x + seed * 0.001) * 0.37) * 0.28;
+  const b = Math.cos((y - seed * 0.002) * 0.41) * 0.28;
+  const c = Math.sin((x + y + seed * 0.003) * 0.19) * 0.24;
+  const d = Math.cos((x * 0.6 - y * 0.3 + seed * 0.005) * 0.31) * 0.20;
+  const value = (a + b + c + d + 1) * 50;
+  if (value < 13) return 3;
+  if (value < 31) return 2;
+  if (value < 49) return 1;
+  return 0;
+}
 function manhattan(a, b) { return Math.abs(a.x - b.x) + Math.abs(a.y - b.y); }
 function aliveFactions(state) { return [...new Set(state.units.filter((unit) => unit.hp > 0).map((unit) => unit.factionId))]; }
 function unitById(state, id) { return state.units.find((unit) => unit.id === id) ?? null; }
@@ -145,11 +156,87 @@ export function attackTacticalUnit(state, unitId, targetId) { const unit = unitB
 export function endTacticalPlayerTurn(state) { if (!state || state.finished || state.phase !== "player") return { ok: false, error: "TACTICAL_TURN_NOT_ACTIVE" }; const pending = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted); if (pending.length) return { ok: false, error: "TACTICAL_UNITS_UNACTED", remaining: pending.length }; state.phase = "ai"; runAiPhase(state); if (!state.finished) { state.round += 1; state.units.forEach((unit) => { if (unit.hp > 0) unit.acted = false; }); state.phase = "player"; state.selectedUnitId = null; state.log.unshift("第 " + state.round + " 回合開始。"); finishIfDecided(state); } return { ok: true, state }; }
 export function tacticalBattleReport(state) { if (!state || !state.finished) return { ok: false, error: "TACTICAL_BATTLE_NOT_FINISHED" }; const armyResults = {}; for (const unit of state.units) { const remainingTroops = Math.max(0, Math.min(unit.initialTroops, Math.round(unit.hp))); armyResults[unit.armyId] = { initialTroops: unit.initialTroops, remainingTroops, lossRatio: unit.initialTroops > 0 ? 1 - remainingTroops / unit.initialTroops : 1, morale: unit.morale, defeated: remainingTroops === 0 }; } return { ok: true, report: { schemaVersion: 1, battleId: state.battleId, winnerFactionId: state.winnerFactionId, rounds: state.round, armyResults, log: state.log.slice(0, 40) } }; }
 export function renderTacticalBattle(container, state, labels = {}) {
-  const names = ["平地", "林地", "高地", "水障"]; const colors = ["#777b5e", "#405a42", "#aaa18a", "#42616c"];
-  const size = 26; const width = state.width * size; const height = state.height * size; const cells = [];
-  for (let y = 0; y < state.height; y++) for (let x = 0; x < state.width; x++) { const type = state.terrain[y][x]; cells.push('<rect x="' + x * size + '" y="' + y * size + '" width="' + size + '" height="' + size + '" class="tactical-cell terrain-' + type + '" data-cell-x="' + x + '" data-cell-y="' + y + '"/>'); }
-  const units = state.units.map((unit) => { if (unit.hp <= 0) return ""; const selected = unit.id === state.selectedUnitId; const short = escapeHtml(unit.name.replace("之軍", "").slice(0, 2)); return '<g class="tactical-unit ' + (unit.factionId === state.playerFactionId ? "friendly" : "hostile") + (selected ? " selected" : "") + (unit.acted ? " acted" : "") + '" data-unit-id="' + escapeHtml(unit.id) + '" transform="translate(' + (unit.x * size + size / 2) + ' ' + (unit.y * size + size / 2) + ')"><circle r="10"/><text y="4">' + short + '</text><title>' + escapeHtml(unit.name) + '｜兵力 ' + Math.round(unit.hp) + '</title><rect x="-11" y="12" width="22" height="3" rx="1" class="unit-hp-bg"/><rect x="-11" y="12" width="' + (22 * unit.hp / unit.maxHp) + '" height="3" rx="1" class="unit-hp"/></g>'; }).join("");
-  const selected = unitById(state, state.selectedUnitId); const unacted = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted).length;
-  const roster = state.units.map((unit) => '<div class="tactical-roster-row ' + (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") + '"><strong>' + unit.name + '</strong><span>' + (labels.factionName?.(unit.factionId) ?? unit.factionId) + '</span><small>' + Math.round(unit.hp) + ' / ' + unit.maxHp + '兵｜士氣 ' + unit.morale + '</small></div>').join("");
-  container.innerHTML = '<div class="tactical-topline"><div><small>' + escapeHtml(labels.locationName ?? state.locationNodeId) + '｜' + escapeHtml(labels.battleType ?? "野戰") + '</small><h2>' + (state.finished ? "戰鬥結束" : "第 " + state.round + " 回合・我方行動") + '</h2></div><div class="tactical-topstats"><b>' + unacted + '</b><span>尚未行動</span></div></div><div class="tactical-layout"><div class="tactical-map-wrap"><svg class="tactical-map" viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="戰術戰場格狀地圖">' + cells.join("") + units + '</svg><div class="tactical-legend">' + names.map((name, i) => '<span><i style="background:' + colors[i] + '"></i>' + name + '</span>').join("") + '</div></div><aside class="tactical-command"><h3>軍令</h3>' + (selected ? '<div class="tactical-selected"><strong>' + selected.name + '</strong><small>兵力 ' + Math.round(selected.hp) + '｜士氣 ' + selected.morale + '｜移動 ' + selected.moveRange + ' 格｜攻擊 ' + selected.attackRange + ' 格</small><div class="tactical-command-buttons"><button data-tactical-mode="move">移動</button><button data-tactical-mode="attack">攻擊</button><button data-tactical-wait>待命</button></div></div>' : '<div class="notice">選擇己方軍隊，再下達移動或攻擊命令。</div>') + '<div class="tactical-actions"><button data-tactical-end-turn ' + (state.finished ? "disabled" : "") + '>結束我方回合</button>' + (state.finished ? '<button class="primary" data-tactical-finish>完成戰鬥結算</button>' : "") + '<button data-tactical-close>暫離戰場</button></div><h3>參戰序列</h3><div class="tactical-roster">' + roster + '</div><h3>戰場紀錄</h3><ol class="tactical-log">' + state.log.slice(0, 6).map((line) => "<li>" + escapeHtml(line) + "</li>").join("") + '</ol></aside></div>';
+  const names = ["平地", "林地", "高地", "水障"];
+  const colors = ["#777b5e", "#405a42", "#aaa18a", "#42616c"];
+  const size = 26;
+  const width = state.width * size;
+  const height = state.height * size;
+  const art = [];
+  const cells = [];
+  const contour = [];
+  for (let y = 0; y < state.height; y++) {
+    for (let x = 0; x < state.width; x++) {
+      const type = state.terrain[y][x];
+      const cx = x * size + size / 2;
+      const cy = y * size + size / 2;
+      const salt = (x * 37 + y * 91 + state.seed * 13) >>> 0;
+      const jx = (salt % 7) - 3;
+      const jy = ((salt >>> 3) % 7) - 3;
+      if (type === 1) {
+        art.push('<g class="terrain-art forest" transform="translate(' + (cx + jx) + ' ' + (cy + jy) + ')">' +
+          '<path d="M-12 7 Q-17 -3 -8 -9 Q-4 -17 3 -10 Q13 -14 14 -3 Q19 5 8 10 Q-2 14 -12 7Z"/>' +
+          '<path d="M-8 5 Q-10 -3 -3 -8 Q4 -12 8 -4 Q12 4 4 8Z" class="forest-light"/></g>');
+      } else if (type === 2) {
+        art.push('<g class="terrain-art highland" transform="translate(' + (cx + jx) + ' ' + (cy + jy) + ')">' +
+          '<path d="M-16 8 Q-13 -1 -8 -5 Q-3 -15 3 -9 Q10 -16 15 -4 Q19 3 12 9 Q2 13 -7 10Z"/>' +
+          '<path d="M-9 5 Q-4 -3 1 -6 Q7 -11 11 -3" class="ridge-line"/></g>');
+      } else if (type === 3) {
+        art.push('<g class="terrain-art water" transform="translate(' + (cx + jx) + ' ' + (cy + jy) + ')">' +
+          '<path d="M-17 -3 Q-9 -10 0 -4 T17 -4 L16 7 Q7 13 -1 7 T-17 8Z"/>' +
+          '<path d="M-10 0 Q-4 -3 2 0 T12 0" class="water-line"/></g>');
+      }
+      cells.push('<rect x="' + x * size + '" y="' + y * size + '" width="' + size + '" height="' + size +
+        '" class="tactical-cell" data-cell-x="' + x + '" data-cell-y="' + y + '"/>');
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const y = 28 + i * 62;
+    contour.push('<path d="M0 ' + y + ' Q150 ' + (y - 22 + i * 3) + ' 310 ' + (y + 7) +
+      ' T728 ' + (y - 4) + '" class="tactical-contour"/>');
+  }
+  const units = state.units.map((unit) => {
+    if (unit.hp <= 0) return "";
+    const selected = unit.id === state.selectedUnitId;
+    const short = escapeHtml(unit.name.replace("之軍", "").slice(0, 2));
+    return '<g class="tactical-unit ' + (unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
+      (selected ? " selected" : "") + (unit.acted ? " acted" : "") + '" data-unit-id="' + escapeHtml(unit.id) +
+      '" transform="translate(' + (unit.x * size + size / 2) + ' ' + (unit.y * size + size / 2) + ')">' +
+      '<path class="unit-banner" d="M-2 -15 L12 -12 L10 1 L-2 -2Z"/><circle r="12"/>' +
+      '<text y="4">' + short + '</text><title>' + escapeHtml(unit.name) + '｜兵力 ' + Math.round(unit.hp) + '</title>' +
+      '<rect x="-13" y="14" width="26" height="3" rx="1" class="unit-hp-bg"/>' +
+      '<rect x="-13" y="14" width="' + (26 * unit.hp / unit.maxHp) + '" height="3" rx="1" class="unit-hp"/></g>';
+  }).join("");
+  const selected = unitById(state, state.selectedUnitId);
+  const unacted = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted).length;
+  const roster = state.units.map((unit) => '<div class="tactical-roster-row ' +
+    (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
+    '"><strong>' + escapeHtml(unit.name) + '</strong><span>' +
+    escapeHtml(labels.factionName?.(unit.factionId) ?? unit.factionId) + '</span><small>' +
+    Math.round(unit.hp) + ' / ' + unit.maxHp + '兵｜士氣 ' + unit.morale + '</small></div>').join("");
+  const modeHint = state.commandMode === "move" ? "移動模式：點選可抵達的地面格。" :
+    state.commandMode === "attack" ? "攻擊模式：點選攻擊距離內的敵軍。" : "選擇己方軍隊，再下達軍令。";
+  container.innerHTML =
+    '<div class="tactical-topline"><div><small>' + escapeHtml(labels.locationName ?? state.locationNodeId) +
+    '｜' + escapeHtml(labels.battleType ?? "野戰") + '</small><h2>' +
+    (state.finished ? "戰鬥結束" : "第 " + state.round + " 回合・我方行動") +
+    '</h2></div><div class="tactical-topstats"><b>' + unacted + '</b><span>尚未行動</span></div></div>' +
+    '<div class="tactical-layout"><div class="tactical-map-wrap"><svg class="tactical-map" viewBox="0 0 ' + width + ' ' + height +
+    '" role="img" aria-label="戰術戰場地形與軍隊位置"><defs><linearGradient id="tactical-ground" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0%" stop-color="#929071"/><stop offset="55%" stop-color="#737b5c"/><stop offset="100%" stop-color="#4d604b"/>' +
+    '</linearGradient></defs><rect width="' + width + '" height="' + height + '" fill="url(#tactical-ground)"/>' +
+    contour.join("") + art.join("") + cells.join("") + units + '</svg><div class="tactical-legend">' +
+    names.map((name, i) => '<span><i style="background:' + colors[i] + '"></i>' + name + '</span>').join("") +
+    '</div></div><aside class="tactical-command"><h3>軍令</h3><div class="tactical-mode-hint">' + modeHint + '</div>' +
+    (selected ? '<div class="tactical-selected"><strong>' + escapeHtml(selected.name) +
+      '</strong><small>兵力 ' + Math.round(selected.hp) + '｜士氣 ' + selected.morale +
+      '｜移動 ' + selected.moveRange + ' 格｜攻擊 ' + selected.attackRange + ' 格</small>' +
+      '<div class="tactical-command-buttons"><button data-tactical-mode="move">移動</button>' +
+      '<button data-tactical-mode="attack">攻擊</button><button data-tactical-wait>待命</button></div></div>' :
+      '<div class="notice">選擇己方軍隊，再下達移動、攻擊或待命命令。</div>') +
+    '<div class="tactical-actions"><button data-tactical-end-turn ' + (state.finished ? "disabled" : "") +
+      '>結束我方回合</button>' + (state.finished ? '<button class="primary" data-tactical-finish>完成戰鬥結算</button>' : "") +
+      '<button data-tactical-close>暫離戰場</button></div><h3>參戰序列</h3><div class="tactical-roster">' +
+      roster + '</div><h3>戰場紀錄</h3><ol class="tactical-log">' +
+      state.log.slice(0, 6).map((line) => "<li>" + escapeHtml(line) + "</li>").join("") +
+      '</ol></aside></div>';
 }
