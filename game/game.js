@@ -1,4 +1,5 @@
 import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
+import { WORLD_WATERWAYS_190 } from "../src/data/waterways-190.js";
 import { drawMapArtwork } from "./map-art.js";
 import { buildTerritoryCells, factionColor } from "./territory-layer.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
@@ -61,6 +62,41 @@ function renderMap() {
     territoryLayer.append(svgElement("path", { d: pathData, fill: cell.color, class: "territory-cell", "data-faction": cell.factionId }));
   });
   svg.append(territoryLayer);
+  const waterLayer = svgElement("g", { class: "waterway-layer", "aria-hidden": "true" });
+  WORLD_WATERWAYS_190.forEach((river) => {
+    const points = river.points.map((point) => position({ coordinates: point }));
+    if (points.length < 2) return;
+    let pathData = "M" + points[0].x.toFixed(1) + " " + points[0].y.toFixed(1);
+    for (let index = 1; index < points.length; index += 1) {
+      const previous = points[index - 1];
+      const current = points[index];
+      const middleX = (previous.x + current.x) / 2;
+      const middleY = (previous.y + current.y) / 2;
+      pathData += " Q" + previous.x.toFixed(1) + " " + previous.y.toFixed(1) + " " + middleX.toFixed(1) + " " + middleY.toFixed(1);
+    }
+    const last = points[points.length - 1];
+    pathData += " T" + last.x.toFixed(1) + " " + last.y.toFixed(1);
+    waterLayer.append(svgElement("path", {
+      d: pathData,
+      class: "map-river-under " + (river.kind === "major" ? "major" : "tributary")
+    }));
+    waterLayer.append(svgElement("path", {
+      d: pathData,
+      class: "map-river " + (river.kind === "major" ? "major" : "tributary"),
+      "data-river-id": river.id
+    }));
+    if (mapMode === "overview" || river.kind === "tributary") {
+      const labelPoint = points[Math.floor(points.length * 0.58)];
+      const label = svgElement("text", {
+        x: labelPoint.x + 7,
+        y: labelPoint.y - 7,
+        class: "map-river-label"
+      });
+      label.textContent = river.name + "・推定河道";
+      waterLayer.append(label);
+    }
+  });
+  svg.append(waterLayer);
   WORLD_GEOGRAPHY_190.edges.forEach((edge) => {
     const a = positions.get(edge.from);
     const b = positions.get(edge.to);
