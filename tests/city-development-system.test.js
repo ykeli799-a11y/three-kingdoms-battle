@@ -106,3 +106,63 @@ test("command executor applies development orders and rolls back the whole batch
   assert.equal(lowState.cities[0].agriculture, 40);
   assert.equal(lowState.cities[0].gold, 2000);
 });
+
+test("a stationed specialist improves the matching city development result", () => {
+  const city = makeCity({
+    ownerFactionId: "faction_a",
+    generalIds: ["farmer"],
+  });
+  const officer = {
+    id: "farmer",
+    factionId: "faction_a",
+    location: { type: "city", id: city.id },
+    status: "available",
+    stats: { politics: 90, charisma: 40, intelligence: 30 }
+  };
+  const result = executeTurnOrders(
+    { playerFactionId: "faction_a", cities: [city], generals: [officer] },
+    [{ type: "DEVELOP_AGRICULTURE", cityId: city.id, levels: 1, generalId: officer.id }],
+    { cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1 }
+  );
+  assert.equal(result.ok, true);
+  assert.equal(result.state.cities[0].agriculture, 49);
+  assert.equal(result.results[0].officerId, "farmer");
+  assert.equal(result.results[0].officerStat, "politics");
+  assert.equal(result.results[0].officerSkill, 90);
+  assert.equal(result.results[0].officerGainModifier, 1.2);
+});
+
+test("one officer cannot lead multiple development projects in the same quarter", () => {
+  const city = makeCity({ ownerFactionId: "faction_a", generalIds: ["officer"] });
+  const officer = {
+    id: "officer", factionId: "faction_a",
+    location: { type: "city", id: city.id }, status: "available",
+    stats: { politics: 70, charisma: 70, intelligence: 70 }
+  };
+  const result = executeTurnOrders(
+    { playerFactionId: "faction_a", cities: [city], generals: [officer] },
+    [
+      { type: "DEVELOP_AGRICULTURE", cityId: city.id, levels: 1, generalId: officer.id },
+      { type: "DEVELOP_COMMERCE", cityId: city.id, levels: 1, generalId: officer.id }
+    ],
+    { cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1 }
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "DEVELOPMENT_OFFICER_ALREADY_USED");
+});
+
+test("a development officer must belong to the controlled city roster", () => {
+  const city = makeCity({ ownerFactionId: "faction_a", generalIds: [] });
+  const officer = {
+    id: "away", factionId: "faction_a",
+    location: { type: "city", id: "city_elsewhere" }, status: "available",
+    stats: { politics: 90, charisma: 90, intelligence: 90 }
+  };
+  const result = executeTurnOrders(
+    { playerFactionId: "faction_a", cities: [city], generals: [officer] },
+    [{ type: "DEVELOP_AGRICULTURE", cityId: city.id, levels: 1, generalId: officer.id }],
+    { cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1 }
+  );
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "DEVELOPMENT_OFFICER_NOT_STATIONED");
+});
