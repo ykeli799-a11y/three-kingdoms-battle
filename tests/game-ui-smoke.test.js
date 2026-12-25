@@ -383,6 +383,21 @@ test("strategic map uses illustrated city, pass, crossing and army banners", () 
 });
 
 
+
+test("strategic map exposes selectable army markers, visible march routes, and a dedicated army command panel", () => {
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(game, /let selectedArmyId = null/);
+  assert.match(game, /class: "army-route "/);
+  assert.match(game, /group\.addEventListener\("click", openArmy\)/);
+  assert.match(game, /function renderArmyPanel\(army\)/);
+  assert.match(game, /findRoute\(WORLD_GEOGRAPHY_190, army\.currentNodeId, target\.id\)/);
+  assert.match(game, /id="selected-army-destination"/);
+  assert.match(game, /id="selected-army-move"/);
+  assert.match(css, /\.army-route\.selected/);
+  assert.match(css, /\.army-map-marker\{pointer-events:auto/);
+});
+
 test("strategic map draws the historical waterway layer independently from roads and armies", () => {
   const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
   const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
