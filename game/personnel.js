@@ -1,4 +1,5 @@
 import { loadSan11GeneralDatabase } from "../src/data/generals.js";
+import { calculateCityGovernance } from "../src/systems/economy-system.js";
 
 const number = (v) => new Intl.NumberFormat("zh-TW").format(Number(v) || 0);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -80,6 +81,32 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
   const friendlyDestinations = gameCities.filter((item) =>
     item.id !== city.id && city.ownerFactionId === gameState.playerFactionId && item.ownerFactionId === gameState.playerFactionId
   );
+  let governancePreviewHtml = "";
+  if (atSelectedCity) {
+    const currentGovernance = calculateCityGovernance(city, gameGenerals);
+    const candidateCity = { ...city, governorGeneralId: selectedGameGeneral.id };
+    const candidateGovernance = calculateCityGovernance(candidateCity, gameGenerals);
+    const currentPolitics = currentGovernance.governorPolitics;
+    const candidatePolitics = candidateGovernance.governorPolitics;
+    const buildCost = (politics) => politics === null ? 1.1 :
+      Math.max(0.85, Math.min(1.15, 1 - (politics - 50) * 0.002));
+    const currentCost = buildCost(currentPolitics);
+    const candidateCost = buildCost(candidatePolitics);
+    const pct = (value) => Math.round(value * 100) + "%";
+    const signedPoints = (value) => (value > 0 ? "+" : "") + Math.round(value * 100) + " 個百分點";
+    governancePreviewHtml =
+      '<div class="governor-preview"><div class="section-title">太守任命效果預覽</div>' +
+      '<div class="governor-preview-grid">' +
+      '<div><small>收入效率</small><strong>' + pct(candidateGovernance.incomeModifier) + '</strong><em>' +
+      signedPoints(candidateGovernance.incomeModifier - currentGovernance.incomeModifier) + '</em></div>' +
+      '<div><small>建設成本</small><strong>' + pct(candidateCost) + '</strong><em>' +
+      signedPoints(candidateCost - currentCost) + '</em></div>' +
+      '<div><small>季度民心</small><strong>' + (candidateGovernance.publicOrderDelta > 0 ? "+" : "") +
+      number(candidateGovernance.publicOrderDelta) + '</strong><em>' +
+      signedPoints((candidateGovernance.publicOrderDelta - currentGovernance.publicOrderDelta) / 100) + '</em></div>' +
+      '<div><small>其他治理武將</small><strong>' + number(candidateGovernance.supportOfficerCount) + ' 名</strong><em>不含新任太守</em></div>' +
+      '</div><p>依目前在城武將能力計算；收入效率、建設成本與民心效果會在季度結算時套用。此預覽不會提前任命或改變命令。</p></div>';
+  }
   let actionHtml = '<div class="notice">目前尚未建立此人物的劇本任職資料，因此任命與調動按鈕不會對未配置武將開放。</div>';
   if (atSelectedCity) {
     const isGovernor = city.governorGeneralId === selectedGameGeneral.id;
@@ -105,7 +132,7 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
     '<div class="section-title">人物列傳</div><p class="general-bio">' + esc(selected.biography || "原始資料沒有列傳。").replace(/\r?\n/g,"<br>") +
     '</p><div class="section-title">目前任職與所在</div>' + assignmentHtml +
     '<div class="section-title">本城在籍武將（' + stationed.length + '）</div><div class="personnel-roster">' + stationedHtml + '</div>' +
-    '<div class="section-title">人事命令</div>' + actionHtml + '</section>' : '<div class="notice">沒有符合條件的武將。</div>';
+    governancePreviewHtml + '<div class="section-title">人事命令</div>' + actionHtml + '</section>' : '<div class="notice">沒有符合條件的武將。</div>';
 
   root.innerHTML = '<div class="section-title">武將名鑑</div><div class="personnel-summary"><strong>' + generals.length + '</strong><span>名既有武將資料</span><span class="source-tag">三國志11資料庫</span></div>' +
     '<input id="general-search" class="general-search" type="search" placeholder="搜尋武將姓名或編號" value="' + esc(query) + '">' +

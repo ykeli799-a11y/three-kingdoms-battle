@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   calculateCityEconomy,
+  calculateCityGovernance,
   calculateRecruitment,
   settleCityEconomy,
 } from "../src/systems/economy-system.js";
@@ -179,4 +180,31 @@ test("rejects invalid city and rules data", () => {
   const badRulesResult = calculateCityEconomy(makeCity(), badRules);
   assert.equal(badRulesResult.ok, false);
   assert.equal(badRulesResult.error, "INVALID_ECONOMY_INPUT");
+});
+
+
+test("governor appointment comparison is a read-only projection for the selected stationed officer", () => {
+  const city = makeCity({
+    id: "city_compare",
+    ownerFactionId: "faction_a",
+    governorGeneralId: "current_governor",
+    generalIds: ["current_governor", "candidate", "support"]
+  });
+  const generals = [
+    { id: "current_governor", factionId: "faction_a", location: { type: "city", id: city.id },
+      stats: { politics: 40, charisma: 40 } },
+    { id: "candidate", factionId: "faction_a", location: { type: "city", id: city.id },
+      stats: { politics: 90, charisma: 90 } },
+    { id: "support", factionId: "faction_a", location: { type: "city", id: city.id },
+      stats: { politics: 70, charisma: 70 } }
+  ];
+  const before = structuredClone(city);
+  const current = calculateCityGovernance(city, generals);
+  const candidate = calculateCityGovernance({ ...city, governorGeneralId: "candidate" }, generals);
+  assert.equal(current.governorId, "current_governor");
+  assert.equal(candidate.governorId, "candidate");
+  assert.ok(candidate.incomeModifier > current.incomeModifier);
+  assert.ok(candidate.publicOrderDelta >= current.publicOrderDelta);
+  assert.equal(candidate.supportOfficerCount, 2);
+  assert.deepEqual(city, before);
 });

@@ -527,3 +527,15 @@ test("city development panel offers stationed officers to lead one project per q
   assert.match(source, /主持：/);
   assert.match(source, /成果倍率/);
 });
+
+
+test("personnel view previews a selected stationed governor's governance effects before appointment", () => {
+  const source = readFileSync(new URL("../game/personnel.js", import.meta.url), "utf8");
+  assert.match(source, /calculateCityGovernance/);
+  assert.match(source, /太守任命效果預覽/);
+  assert.match(source, /收入效率/);
+  assert.match(source, /建設成本/);
+  assert.match(source, /季度民心/);
+  assert.match(source, /candidateGovernance/);
+  assert.match(source, /不會提前任命或改變命令/);
+});
