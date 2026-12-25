@@ -30,7 +30,7 @@ const MAP_BOUNDS = { local: { minLon: 112.45, maxLon: 114.65, minLat: 33.88, max
 const DEPLOYMENT_LOCATION_BY_ID = new Map(SCENARIO_190_DEPLOYMENT_LOCATIONS.map((location) => [location.id, location]));
 const STORAGE = window.localStorage;
 let state = null;
-let selectedNodeId = "node_luoyang";
+let selectedNodeId = "";
 let mapMode = "overview";
 let mapZoom = 1;
 let overviewOpen = false;
@@ -1411,7 +1411,7 @@ function save() {
 function load() {
   const result = loadGame(STORAGE, "manual");
   if (!result.ok) { setMessage("讀檔失敗：" + result.error); return; }
-  state = result.state; selectedArmyId = null; selectedBattleId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render(); setMessage("已載入本機存檔。");
+  state = result.state; selectedArmyId = null; selectedBattleId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = ""; mapMode = "overview"; mapZoom = 1; overviewOpen = false; currentView = "天下"; render(); setMessage("已載入本機存檔。");
 }
 function downloadJson(raw) {
   const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
@@ -1430,7 +1430,7 @@ async function importSave(file) {
     const raw = await file.text();
     const result = importGameSave(raw);
     if (!result.ok) { setMessage("匯入失敗：" + result.error); return; }
-    state = result.state; selectedArmyId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render();
+    state = result.state; selectedArmyId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = ""; mapMode = "overview"; mapZoom = 1; overviewOpen = false; currentView = "天下"; render();
     setMessage("匯入成功。請確認劇本與存檔版本後繼續遊玩。");
   } catch { setMessage("無法讀取匯入檔案。"); }
 }
@@ -1494,9 +1494,11 @@ document.querySelectorAll("[data-start-faction]").forEach((button) => {
       selectedBattleId = null;
       const selectedFaction = state.factions.find((faction) => faction.id === state.playerFactionId);
       selectedGeneralId = selectedFaction?.rulerGeneralId || null;
-      const capital = selectedFaction?.capitalCityId;
-      const capitalNode = WORLD_GEOGRAPHY_190.nodes.find((node) => node.cityId === capital);
-      selectedNodeId = capitalNode ? capitalNode.id : "node_luoyang";
+      // Start on the complete strategic map; do not preselect the player's capital.
+      selectedNodeId = "";
+      mapMode = "overview";
+      mapZoom = 1;
+      overviewOpen = false;
       currentView = "天下";
       render();
       $("scenario-select-dialog").close();
