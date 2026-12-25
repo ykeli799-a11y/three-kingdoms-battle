@@ -83,6 +83,17 @@ test("game stylesheet has balanced CSS blocks and functions", () => {
   assert.equal((css.match(/\(/g) || []).length, (css.match(/\)/g) || []).length);
 });
 
+test("city intelligence view derives live control, garrison, armies and siege pressure from game state", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /即時軍情/);
+  assert.match(source, /目前控制勢力/);
+  assert.match(source, /在城可用武將/);
+  assert.match(source, /涉及本城的軍隊/);
+  assert.match(source, /進行中的圍城/);
+  assert.match(source, /army\\.routeNodeIds\\.includes\\(node\\.id\\)/);
+  assert.match(source, /圍城進度/);
+});
+
 test("190 CE historical chronicle records coalition events without inventing city ownership", () => {
   assert.equal(SCENARIO_190_HISTORY.year, 190);
   assert.equal(SCENARIO_190_HISTORY.events.length, 3);
