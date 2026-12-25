@@ -126,24 +126,99 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
     const attack = Math.round(220 + total * (0.012 + war / 10000) + deputyWar * 1.2);
     units.push({ id: army.id, armyId: army.id, factionId: army.factionId,
       name: (commander?.name ?? commander?.displayName ?? army.commanderGeneralId) + "之軍",
-      commanderGeneralId: army.commanderGeneralId, deputyGeneralIds: deputyIds,
+      commanderGeneralId: army.commanderGeneralId, activeCommanderGeneralId: army.commanderGeneralId, deputyGeneralIds: deputyIds,
       deputyNames: deputyIds.map((id, index) => deputies[index]?.name ?? deputies[index]?.displayName ?? id),
       troops: { ...army.troops }, initialTroops: total, hp: total, maxHp: total,
       morale: Math.max(0, Math.min(100, army.morale ?? 70)), attack, leadership, war,
       attackRange: (army.troops.archers ?? 0) > total * 0.18 ? 2 : 1,
       moveRange: 3, x, y, terrain: terrain[y][x], acted: false,
       playerControlled: side.factionId === player });
+    [commander, ...deputies].filter(Boolean).forEach((general, index) => {
+      const offsets = [[0,-1],[0,1],[1,0]];
+      const offset = offsets[index];
+      let hx = Math.max(1, Math.min(WIDTH - 2, x + offset[0]));
+      let hy = Math.max(1, Math.min(HEIGHT - 2, y + offset[1]));
+      if (!walkable({ terrain }, hx, hy) || heroes.some((hero) => hero.x === hx && hero.y === hy)) {
+        const fallback = [[-1,0],[0,-2],[0,2],[2,0],[-2,0],[1,1],[-1,-1]]
+          .find(([dx,dy]) => walkable({ terrain }, x+dx, y+dy) && !heroes.some((hero) => hero.x === x+dx && hero.y === y+dy));
+        if (fallback) { hx = x + fallback[0]; hy = y + fallback[1]; }
+      }
+      heroes.push({ id: general.id, generalId: general.id, armyId: army.id, factionId: army.factionId,
+        name: general.name ?? general.displayName ?? general.id, role: index === 0 ? "commander" : "deputy",
+        hp: 100, maxHp: 100, war: general.stats?.war ?? 50, leadership: general.stats?.leadership ?? 50,
+        x: hx, y: hy, acted: false, playerControlled: side.factionId === player });
+    });
   }));
   if (spawnFailure || units.length !== allIds.length) return { ok: false, error: "TACTICAL_DEPLOYMENT_SPACE_EXHAUSTED" };
   return { ok: true, state: { schemaVersion: 1, battleId: pendingBattle.id,
     locationNodeId: pendingBattle.locationNodeId, battleType: pendingBattle.battleType,
-    seed, width: WIDTH, height: HEIGHT, terrain, units, factionOrder,
+    seed, width: WIDTH, height: HEIGHT, terrain, units, heroes, factionOrder,
     playerFactionId: player, round: 1, phase: "player", selectedUnitId: null,
     commandMode: "select", finished: false, winnerFactionId: null,
     log: ["戰場部署完成。選擇己方軍隊，再選擇移動或攻擊。"],
     initialTroopsByArmy: Object.fromEntries(units.map((unit) => [unit.id, unit.initialTroops])) } };
 }
-export function selectTacticalUnit(state, unitId) { const unit = unitById(state, unitId); if (!unit || unit.hp <= 0 || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" }; state.selectedUnitId = unitId; state.commandMode = "select"; return { ok: true, state }; }
+
+function heroById(state, id) { return (state.heroes ?? []).find((hero) => hero.id === id) ?? null; }
+function heroCellOccupied(state, x, y, exceptId = null) {
+  return (state.heroes ?? []).some((hero) => hero.hp > 0 && hero.id !== exceptId && hero.x === x && hero.y === y);
+}
+function updateActiveCommander(state, unit) {
+  const next = [unit.commanderGeneralId, ...(unit.deputyGeneralIds ?? [])]
+    .map((id) => heroById(state, id)).find((hero) => hero && hero.hp > 0);
+  unit.activeCommanderGeneralId = next?.generalId ?? null;
+  if (next) {
+    unit.name = next.name + "之軍";
+    unit.war = next.war;
+    unit.leadership = next.leadership;
+  } else {
+    unit.name = "失去主將之軍";
+    unit.attack = Math.max(80, Math.round(unit.attack * 0.65));
+  }
+}
+export function selectTacticalHero(state, heroId) {
+  const hero = heroById(state, heroId);
+  if (!hero || hero.hp <= 0 || hero.factionId !== state.playerFactionId || hero.acted || state.finished) return { ok: false, error: "TACTICAL_HERO_NOT_AVAILABLE" };
+  state.selectedHeroId = heroId; state.selectedUnitId = null; state.commandMode = "select";
+  return { ok: true, state };
+}
+export function moveTacticalHero(state, heroId, x, y) {
+  const hero = heroById(state, heroId);
+  if (!hero || hero.hp <= 0 || hero.factionId !== state.playerFactionId || hero.acted || state.finished) return { ok: false, error: "TACTICAL_HERO_NOT_AVAILABLE" };
+  if (!Number.isInteger(x) || !Number.isInteger(y) || !walkable(state, x, y) ||
+      heroCellOccupied(state, x, y, heroId) || cellOccupied(state, x, y)) return { ok: false, error: "TACTICAL_CELL_BLOCKED" };
+  if (Math.abs(hero.x - x) + Math.abs(hero.y - y) > 3) return { ok: false, error: "TACTICAL_MOVE_OUT_OF_RANGE" };
+  hero.x = x; hero.y = y; hero.acted = true; state.selectedHeroId = null;
+  state.log.unshift(hero.name + "率親兵突進。");
+  return { ok: true, state };
+}
+export function attackTacticalHero(state, heroId, targetHeroId) {
+  const hero = heroById(state, heroId), target = heroById(state, targetHeroId);
+  if (!hero || !target || hero.hp <= 0 || target.hp <= 0 || hero.factionId !== state.playerFactionId ||
+      target.factionId === hero.factionId || hero.acted || state.finished) return { ok: false, error: "TACTICAL_HERO_TARGET_INVALID" };
+  if (manhattan(hero, target) > 1) return { ok: false, error: "TACTICAL_HERO_TARGET_OUT_OF_RANGE" };
+  const damage = Math.max(18, Math.round(18 + hero.war * 0.42));
+  target.hp = Math.max(0, target.hp - damage); hero.acted = true;
+  state.log.unshift(hero.name + "與" + target.name + "交鋒，造成 " + damage + " 點武將傷害。");
+  if (target.hp === 0) {
+    state.log.unshift(target.name + "失去戰鬥能力。");
+    const army = unitById(state, target.armyId);
+    if (army?.activeCommanderGeneralId === target.generalId) {
+      updateActiveCommander(state, army);
+      const successor = heroById(state, army.activeCommanderGeneralId);
+      state.log.unshift(successor ? successor.name + "接掌" + army.name + "指揮。" : army.name + "已無可接替主將。");
+    }
+  }
+  state.selectedHeroId = null;
+  return { ok: true, state };
+}
+export function waitTacticalHero(state, heroId) {
+  const hero = heroById(state, heroId);
+  if (!hero || hero.hp <= 0 || hero.factionId !== state.playerFactionId || hero.acted || state.finished) return { ok: false, error: "TACTICAL_HERO_NOT_AVAILABLE" };
+  hero.acted = true; state.selectedHeroId = null; state.log.unshift(hero.name + "暫守本陣。");
+  return { ok: true, state };
+}
+\nexport function selectTacticalUnit(state, unitId) { const unit = unitById(state, unitId); if (!unit || unit.hp <= 0 || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" }; state.selectedUnitId = unitId; state.commandMode = "select"; return { ok: true, state }; }
 export function waitTacticalUnit(state, unitId) {
   const unit = unitById(state, unitId);
   if (!unit || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" };
@@ -154,8 +229,8 @@ export function waitTacticalUnit(state, unitId) {
 }
 export function moveTacticalUnit(state, unitId, x, y) { const unit = unitById(state, unitId); if (!unit || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" }; if (!Number.isInteger(x) || !Number.isInteger(y) || !walkable(state, x, y) || cellOccupied(state, x, y, unitId)) return { ok: false, error: "TACTICAL_CELL_BLOCKED" }; if (movementDistance(state, unit, x, y) > unit.moveRange) return { ok: false, error: "TACTICAL_MOVE_OUT_OF_RANGE" }; unit.x = x; unit.y = y; unit.terrain = state.terrain[y][x]; unit.acted = true; state.log.unshift(unit.name + "完成移動。"); state.selectedUnitId = null; return { ok: true, state }; }
 export function attackTacticalUnit(state, unitId, targetId) { const unit = unitById(state, unitId); const target = unitById(state, targetId); if (!unit || !target || unit.factionId !== state.playerFactionId || unit.acted || target.hp <= 0 || target.factionId === unit.factionId || state.finished) return { ok: false, error: "TACTICAL_TARGET_INVALID" }; if (manhattan(unit, target) > unit.attackRange) return { ok: false, error: "TACTICAL_TARGET_OUT_OF_RANGE" }; performAttack(state, unit, target, rng(state.seed + state.round * 7919 + unit.x * 31 + target.y)); state.selectedUnitId = null; return { ok: true, state }; }
-export function endTacticalPlayerTurn(state) { if (!state || state.finished || state.phase !== "player") return { ok: false, error: "TACTICAL_TURN_NOT_ACTIVE" }; const pending = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted); if (pending.length) return { ok: false, error: "TACTICAL_UNITS_UNACTED", remaining: pending.length }; state.phase = "ai"; runAiPhase(state); if (!state.finished) { state.round += 1; state.units.forEach((unit) => { if (unit.hp > 0) unit.acted = false; }); state.phase = "player"; state.selectedUnitId = null; state.log.unshift("第 " + state.round + " 回合開始。"); finishIfDecided(state); } return { ok: true, state }; }
-export function tacticalBattleReport(state) { if (!state || !state.finished) return { ok: false, error: "TACTICAL_BATTLE_NOT_FINISHED" }; const armyResults = {}; for (const unit of state.units) { const remainingTroops = Math.max(0, Math.min(unit.initialTroops, Math.round(unit.hp))); armyResults[unit.armyId] = { initialTroops: unit.initialTroops, remainingTroops, lossRatio: unit.initialTroops > 0 ? 1 - remainingTroops / unit.initialTroops : 1, morale: unit.morale, defeated: remainingTroops === 0 }; } return { ok: true, report: { schemaVersion: 1, battleId: state.battleId, winnerFactionId: state.winnerFactionId, rounds: state.round, armyResults, log: state.log.slice(0, 40) } }; }
+export function endTacticalPlayerTurn(state) { if (!state || state.finished || state.phase !== "player") return { ok: false, error: "TACTICAL_TURN_NOT_ACTIVE" }; const pending = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted); if (pending.length) return { ok: false, error: "TACTICAL_UNITS_UNACTED", remaining: pending.length }; state.phase = "ai"; runAiPhase(state); if (!state.finished) { state.round += 1; state.units.forEach((unit) => { if (unit.hp > 0) unit.acted = false; }); (state.heroes ?? []).forEach((hero) => { if (hero.hp > 0) hero.acted = false; }); state.phase = "player"; state.selectedUnitId = null; state.selectedHeroId = null; state.log.unshift("第 " + state.round + " 回合開始。"); finishIfDecided(state); } return { ok: true, state }; }
+export function tacticalBattleReport(state) { if (!state || !state.finished) return { ok: false, error: "TACTICAL_BATTLE_NOT_FINISHED" }; const armyResults = {}; const generalResults = {}; for (const hero of state.heroes ?? []) generalResults[hero.generalId] = { armyId: hero.armyId, initialHp: hero.maxHp, remainingHp: hero.hp, incapacitated: hero.hp <= 0 }; for (const unit of state.units) { const remainingTroops = Math.max(0, Math.min(unit.initialTroops, Math.round(unit.hp))); armyResults[unit.armyId] = { initialTroops: unit.initialTroops, remainingTroops, lossRatio: unit.initialTroops > 0 ? 1 - remainingTroops / unit.initialTroops : 1, morale: unit.morale, defeated: remainingTroops === 0, activeCommanderGeneralId: unit.activeCommanderGeneralId }; } return { ok: true, report: { schemaVersion: 2, battleId: state.battleId, winnerFactionId: state.winnerFactionId, rounds: state.round, armyResults, generalResults, log: state.log.slice(0, 40) } }; }
 export function renderTacticalBattle(container, state, labels = {}) {
   const names = ["平地", "林地", "高地", "河水", "山崖"];
   const colors = ["#777b5e", "#405a42", "#aaa18a", "#42616c", "#454944"];
