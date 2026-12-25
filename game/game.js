@@ -679,6 +679,9 @@ function renderWorldOverview() {
   document.querySelectorAll("[data-overview-node]").forEach((button) => {
     button.addEventListener("click", () => selectNode(button.dataset.overviewNode));
   });
+  document.querySelectorAll("[data-open-battle]").forEach((button) => {
+    button.addEventListener("click", () => openBattlePanel(button.dataset.openBattle));
+  });
 }
 
 function openBattlePanel(battleId) {
