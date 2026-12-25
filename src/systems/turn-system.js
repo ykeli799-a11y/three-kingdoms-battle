@@ -251,8 +251,7 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
   let siegeState = {
     ...preparedState,
     armies: siegeScan.armies,
-    pendingSieges: siegeState.pendingSieges,
-    aiSiegeReports,
+    pendingSieges: siegeScan.pendingSieges,
     generals: preparedState.generals ?? [],
     factions: preparedState.factions ?? [],
     pendingBattles: preparedState.pendingBattles ?? state.pendingBattles ?? [],
@@ -292,6 +291,7 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
     cities: siegeState.cities,
     factions: siegeState.factions,
     generals: siegeState.generals,
+    armies: siegeState.armies,
     battleHistory: siegeState.battleHistory
   };
 
@@ -332,15 +332,16 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
     to: nextDate,
     preparedState,
     cities: cityPreviews,
-    armies: siegeScan.armies,
+    armies: siegeState.armies,
     armyReports,
     commandResults: commandResult.results,
     aiCommandResults,
     aiFactionReports,
     pendingBattles: encounterScan.pendingBattles,
     newBattles: encounterScan.created,
-    pendingSieges: siegeScan.pendingSieges,
+    pendingSieges: siegeState.pendingSieges,
     newSieges: siegeScan.created,
+    aiSiegeReports,
     warnings
   };
 }
