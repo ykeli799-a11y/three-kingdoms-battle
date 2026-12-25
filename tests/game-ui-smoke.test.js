@@ -90,7 +90,7 @@ test("city intelligence view derives live control, garrison, armies and siege pr
   assert.match(source, /在城可用武將/);
   assert.match(source, /涉及本城的軍隊/);
   assert.match(source, /進行中的圍城/);
-  assert.match(source, /army\\.routeNodeIds\\.includes\\(node\\.id\\)/);
+  assert.match(source, /army\.routeNodeIds\.includes\(node\.id\)/);
   assert.match(source, /圍城進度/);
 });
 
