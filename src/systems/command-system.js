@@ -377,9 +377,22 @@ export function executeTurnOrders(state, commands, context = {}) {
       if (!Number.isSafeInteger(command.foodAmount) || command.foodAmount <= 0) {
         return { ok: false, error: "INVALID_SUPPLY_AMOUNT", failedCommandIndex: index, failedCommand: command };
       }
+      if (!Number.isSafeInteger(army.food) || army.food < 0 ||
+          !Number.isSafeInteger(city.food) || city.food < 0 ||
+          !Number.isSafeInteger(context.movementRules.daysPerTurn) || context.movementRules.daysPerTurn <= 0 ||
+          !Number.isFinite(context.movementRules.foodPer1000TroopsPerDay) ||
+          context.movementRules.foodPer1000TroopsPerDay <= 0) {
+        return { ok: false, error: "INVALID_SUPPLY_STATE", failedCommandIndex: index, failedCommand: command };
+      }
       const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      if (!Number.isSafeInteger(troopCount) || troopCount <= 0) {
+        return { ok: false, error: "INVALID_SUPPLY_STATE", failedCommandIndex: index, failedCommand: command };
+      }
       const dailyFood = Math.ceil(troopCount / 1000 * context.movementRules.foodPer1000TroopsPerDay);
       const capacity = dailyFood * context.movementRules.daysPerTurn;
+      if (!Number.isSafeInteger(capacity) || capacity <= 0) {
+        return { ok: false, error: "INVALID_SUPPLY_STATE", failedCommandIndex: index, failedCommand: command };
+      }
       const availableCapacity = Math.max(0, capacity - army.food);
       if (command.foodAmount > availableCapacity) {
         return { ok: false, error: "ARMY_SUPPLY_CAPACITY_EXCEEDED", failedCommandIndex: index,
