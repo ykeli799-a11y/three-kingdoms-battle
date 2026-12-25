@@ -496,9 +496,12 @@ test("AI restores governance in a newly captured city by transferring and appoin
   const target = state.cities.find((city) => city.id === "city_ai");
   target.nodeId = "node_ai_target";
   target.generalIds = [];
-  const source = makeCity("city_ai_rear", "faction_ai", { nodeId: "node_ai_rear", generalIds: ["general_rear"], garrison: { infantry: 0, cavalry: 0 } });
+  const source = makeCity("city_ai_rear", "faction_ai", { nodeId: "node_ai_rear", governorGeneralId: "general_rear_governor", generalIds: ["general_rear", "general_rear_governor"], garrison: { infantry: 0, cavalry: 0 } });
   state.cities.push(source);
-  state.generals = [{ id: "general_rear", factionId: "faction_ai", location: { type: "city", id: "city_ai_rear" }, status: "available", isRuler: false, stats: { politics: 91, leadership: 60 } }];
+  state.generals = [
+    { id: "general_rear", factionId: "faction_ai", location: { type: "city", id: "city_ai_rear" }, status: "available", isRuler: false, stats: { politics: 91, leadership: 60 } },
+    { id: "general_rear_governor", factionId: "faction_ai", location: { type: "city", id: "city_ai_rear" }, status: "assigned", officeId: "governor", isRuler: false, stats: { politics: 70, leadership: 55 } }
+  ];
   const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
   const worldMap = {
     schemaVersion: 1, coordinateSystem: "WGS84",
@@ -519,7 +522,7 @@ test("AI restores governance in a newly captured city by transferring and appoin
   assert.deepEqual(updatedTarget.generalIds, ["general_rear"]);
   assert.equal(updatedTarget.governorGeneralId, "general_rear");
   assert.deepEqual(execution.state.generals[0].location, { type: "city", id: "city_ai" });
-  assert.equal(execution.state.cities.find((city) => city.id === "city_ai_rear").generalIds.length, 0);
+  assert.deepEqual(execution.state.cities.find((city) => city.id === "city_ai_rear").generalIds, ["general_rear_governor"]);
 });
 
 test("AI does not invent a transfer route for a governor when friendly cities are disconnected", () => {
