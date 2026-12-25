@@ -225,3 +225,76 @@ test("AI does not order an understrength army to attack a heavily defended hosti
   );
   assert.ok(plan.orders.every((order) => order.type !== "MOVE_ARMY"));
 });
+
+test("AI coordinates multiple field armies toward different viable enemy cities", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const firstEnemy = state.cities.find((city) => city.id === "city_player");
+  ownCity.id = "city_luoyang";
+  ownCity.nodeId = "node_luoyang";
+  ownCity.ownerFactionId = "faction_ai";
+  ownCity.garrison = { infantry: 0, cavalry: 0 };
+  firstEnemy.id = "city_chenliu";
+  firstEnemy.nodeId = "node_chenliu";
+  firstEnemy.ownerFactionId = "faction_player";
+  firstEnemy.garrison = { infantry: 1000, cavalry: 0 };
+  firstEnemy.fortification = 10;
+  const secondEnemy = {
+    ...makeCity("city_ye", "faction_player", {
+      garrison: { infantry: 1000, cavalry: 0 }, fortification: 10
+    }),
+    nodeId: "node_ye"
+  };
+  state.cities.push(secondEnemy);
+  state.armies = ["army_ai_west", "army_ai_east"].map((id, index) => ({
+    id, factionId: "faction_ai", originCityId: "city_luoyang",
+    currentNodeId: "node_luoyang", destinationNodeId: null,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_" + id, deputyGeneralIds: [],
+    troops: { infantry: 5000 - index * 500, cavalry: 0 },
+    food: 3000, morale: 80, status: "stationed"
+  }));
+  state.generals = state.armies.map((army) => ({
+    id: army.commanderGeneralId, factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: army.id }, stats: { leadership: 80, war: 75 }
+  }));
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, WORLD_GEOGRAPHY_190
+  );
+  const moves = plan.orders.filter((order) => order.type === "MOVE_ARMY");
+  assert.equal(moves.length, 2);
+  assert.equal(new Set(moves.map((order) => order.destinationNodeId)).size, 2);
+});
+
+test("AI does not send a second army to a city already assigned as a marching destination", () => {
+  const state = makeState();
+  state.cities[0] = { ...state.cities[0], id: "city_luoyang", nodeId: "node_luoyang", ownerFactionId: "faction_ai", garrison: { infantry: 0, cavalry: 0 } };
+  state.cities[1] = { ...state.cities[1], id: "city_chenliu", nodeId: "node_chenliu", ownerFactionId: "faction_player", garrison: { infantry: 1000, cavalry: 0 }, fortification: 10 };
+  state.cities.push(makeCity("city_ye", "faction_player", { garrison: { infantry: 1000, cavalry: 0 }, fortification: 10, nodeId: "node_ye" }));
+  const makeArmy = (id, status, destinationNodeId = null) => ({
+    id, factionId: "faction_ai", originCityId: "city_luoyang",
+    currentNodeId: "node_luoyang", destinationNodeId,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_" + id, deputyGeneralIds: [],
+    troops: { infantry: 4000, cavalry: 0 }, food: 3000, morale: 80, status
+  });
+  state.armies = [makeArmy("army_marching", "marching", "node_chenliu"), makeArmy("army_ready", "stationed")];
+  state.generals = state.armies.map((army) => ({
+    id: army.commanderGeneralId, factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: army.id }, stats: { leadership: 80, war: 75 }
+  }));
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, WORLD_GEOGRAPHY_190
+  );
+  const moves = plan.orders.filter((order) => order.type === "MOVE_ARMY");
+  assert.equal(moves.length, 1);
+  assert.notEqual(moves[0].destinationNodeId, "node_chenliu");
+});
