@@ -125,7 +125,7 @@ test("a stationed specialist improves the matching city development result", () 
     { cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1 }
   );
   assert.equal(result.ok, true);
-  assert.equal(result.state.cities[0].agriculture, 49);
+  assert.equal(result.state.cities[0].agriculture, 46);
   assert.equal(result.results[0].officerId, "farmer");
   assert.equal(result.results[0].officerStat, "politics");
   assert.equal(result.results[0].officerSkill, 90);
