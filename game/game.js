@@ -1103,7 +1103,7 @@ function render() {
     setMessage("正在載入初平元年劇本與三國志11武將資料……");
     return;
   }
-  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === currentView));
+  document.querySelectorAll(".hud-nav-button").forEach((item) => item.classList.toggle("active", item.dataset.view === (overviewOpen || currentView === "天下" ? "勢" : currentView)));
   renderHeader();
   renderMap();
   const selectedArmy = selectedArmyId ? (state.armies ?? []).find((army) => army.id === selectedArmyId) : null;
@@ -1112,7 +1112,7 @@ function render() {
   const city = cityForNode(selectedNodeId);
   const panel = $("detail-panel");
   const card = $("city-float-card");
-  panel.classList.toggle("open", currentView !== "天下" || overviewOpen || Boolean(selectedBattleId) || Boolean(selectedArmy));
+  panel.classList.toggle("open", currentView !== "天下" || overviewOpen || Boolean(selectedBattleId) || Boolean(selectedArmy) || Boolean(deployment) || Boolean(node && !city));
   card.hidden = currentView !== "天下" || overviewOpen || !city;
   if (selectedBattleId || selectedArmy) {
     panel.classList.add("open");
