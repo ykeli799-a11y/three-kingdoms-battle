@@ -304,8 +304,8 @@ function renderHeader() {
   $("turn-label").textContent = state.turn.year + "年　" + (SEASON_NAMES[state.turn.season] || state.turn.season);
   $("scenario-name").textContent = state.scenarioName || SCENARIO_190_METADATA.name;
   const faction = state.factions.find((item) => item.id === state.playerFactionId);
-  $("current-faction-name").textContent = faction ? faction.name : "未選擇勢力";
-  $("current-ruler-name").textContent = faction ? faction.rulerName : "未選擇君主";
+  $("current-faction-name") && ($("current-faction-name").textContent = faction ? faction.name : "未選擇勢力");
+  $("current-ruler-name") && ($("current-ruler-name").textContent = faction ? faction.rulerName : "未選擇君主");
 }
 function stat(label, value, suffix) {
   return '<div class="stat"><span>' + label + '</span><strong>' + number(value) + (suffix || "") + '</strong></div>';
@@ -1435,18 +1435,42 @@ async function importSave(file) {
   } catch { setMessage("無法讀取匯入檔案。"); }
 }
 
-document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
+document.querySelectorAll(".hud-nav-button").forEach((button) => button.addEventListener("click", () => {
   selectedArmyId = null;
   selectedBattleId = null;
-  currentView = button.dataset.view;
-  document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
+  if (button.dataset.view === "勢") {
+    currentView = "天下";
+    overviewOpen = true;
+  } else {
+    currentView = button.dataset.view;
+    overviewOpen = false;
+  }
+  document.querySelectorAll(".hud-nav-button").forEach((item) => item.classList.toggle("active", item === button));
   render();
 }));
-$("map-mode-toggle").addEventListener("click", () => {
-  mapMode = mapMode === "local" ? "overview" : "local";
-  if (mapMode === "local" && !NODE_BY_ID.has(selectedNodeId)) selectedNodeId = "node_luoyang";
+$("close-detail-panel").addEventListener("click", () => {
+  currentView = "天下";
+  overviewOpen = false;
+  selectedArmyId = null;
+  selectedBattleId = null;
   render();
 });
+$("map-zoom-in").addEventListener("click", () => { mapZoom = Math.min(2.6, +(mapZoom + 0.2).toFixed(2)); renderMap(); });
+$("map-zoom-out").addEventListener("click", () => { mapZoom = Math.max(1, +(mapZoom - 0.2).toFixed(2)); renderMap(); });
+$("world-map").addEventListener("click", (event) => {
+  if (event.target === $("world-map")) {
+    selectedNodeId = "";
+    currentView = "天下";
+    overviewOpen = false;
+    $("city-float-card").hidden = true;
+    render();
+  }
+});
+$("world-map").addEventListener("wheel", (event) => {
+  event.preventDefault();
+  mapZoom = Math.max(1, Math.min(2.6, +(mapZoom + (event.deltaY < 0 ? 0.12 : -0.12)).toFixed(2)));
+  renderMap();
+}, { passive: false });
 $("preview-turn").addEventListener("click", makeTurnPreview);
 $("confirm-turn").addEventListener("click", confirmTurn);
 $("cancel-turn").addEventListener("click", () => $("turn-dialog").close());
