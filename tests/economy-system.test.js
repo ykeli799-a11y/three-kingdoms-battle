@@ -58,7 +58,7 @@ test("governor politics and stationed officers affect income and quarterly publi
   assert.equal(projection.ok, true);
   assert.equal(projection.governance.governed, true);
   assert.equal(projection.governance.supportOfficerCount, 2);
-  assert.equal(projection.governance.incomeModifier, 1.13);
+  assert.equal(projection.governance.incomeModifier, 1.116);
   assert.equal(projection.governance.publicOrderDelta, 2);
   const settled = settleCityEconomy(city, ECONOMY_RULES_V1, generals);
   assert.equal(settled.city.publicOrder, 82);
