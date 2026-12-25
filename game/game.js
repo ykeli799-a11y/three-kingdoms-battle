@@ -328,7 +328,7 @@ function renderCityPanel(city, node) {
   if (currentView === "內政") {
     $("detail-content").innerHTML = cityStats + governanceCard +
       '<div class="section-title">內政指令</div>' +
-      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。可指定在城武將主持專案，依專長提高建設成果；同一名武將每季只能主持一項建設。</div>' +
+      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。可指定在城武將主持專案：農業看政治、商業與民心看魅力、城防看智力；能力50為基準，成果倍率介於75%至125%。同一名武將每季只能主持一項建設。</div>' +
       '<div class="field-row"><label for="development-officer">主持內政專案</label><select id="development-officer"><option value="">不指定武將</option>' +
       (state.generals ?? []).filter((general) => (city.generalIds ?? []).includes(general.id) &&
         general.factionId === city.ownerFactionId && general.location?.type === "city" &&
