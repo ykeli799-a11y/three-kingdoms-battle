@@ -328,7 +328,17 @@ function renderCityPanel(city, node) {
   if (currentView === "內政") {
     $("detail-content").innerHTML = cityStats + governanceCard +
       '<div class="section-title">內政指令</div>' +
-      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。</div>' +
+      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。可指定在城武將主持專案，依專長提高建設成果；同一名武將每季只能主持一項建設。</div>' +
+      '<div class="field-row"><label for="development-officer">主持內政專案</label><select id="development-officer"><option value="">不指定武將</option>' +
+      (state.generals ?? []).filter((general) => (city.generalIds ?? []).includes(general.id) &&
+        general.factionId === city.ownerFactionId && general.location?.type === "city" &&
+        general.location.id === city.id && ["available", "assigned"].includes(general.status) &&
+        !(state.turn.pendingOrders ?? []).some((order) => order.generalId === general.id &&
+          ["DEVELOP_AGRICULTURE", "DEVELOP_COMMERCE", "RESTORE_PUBLIC_ORDER", "UPGRADE_FORTIFICATION"].includes(order.type))
+      ).map((general) => '<option value="' + htmlEscape(general.id) + '">' + htmlEscape(generalName(general.id)) +
+        '｜政' + number(general.stats?.politics) + ' 魅' + number(general.stats?.charisma) +
+        ' 智' + number(general.stats?.intelligence) + '</option>').join("") +
+      '</select></div>' +
       '<div class="section-title">城市建設</div>' +
       '<div class="action-row"><button data-development="DEVELOP_AGRICULTURE" ' + (controlled ? "" : "disabled") + '>開發農業</button><button data-development="DEVELOP_COMMERCE" ' + (controlled ? "" : "disabled") + '>發展商業</button></div>' +
       '<div class="action-row"><button data-development="RESTORE_PUBLIC_ORDER" ' + (controlled ? "" : "disabled") + '>恢復民心</button><button data-development="UPGRADE_FORTIFICATION" ' + (controlled ? "" : "disabled") + '>修築城防</button></div>' +
@@ -1191,7 +1201,10 @@ function makeTurnPreview() {
       return '<div class="report-city">命令：' + commandLabels[order.type] + '，' + htmlEscape(generalName(order.generalId)) + '由' +
         htmlEscape(from?.name || order.fromCityId) + '調往' + htmlEscape(to?.name || order.toCityId) + '。</div>';
     }
-    return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) + '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
+    return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) +
+      (order.officerId ? '｜主持：' + htmlEscape(generalName(order.officerId)) + '（專長 ' + number(order.officerSkill) +
+        '，成果倍率 ' + Math.round((order.officerGainModifier ?? 1) * 100) + '%）' : '｜未指定主持武將') +
+      '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
   }).join("");
   const aiSiegeRows = (result.aiSiegeReports || []).map((report) => {
     const city = state.cities.find((item) => item.id === report.cityId);
