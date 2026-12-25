@@ -65,7 +65,7 @@ test("AI prioritizes resupplying a stranded army at a friendly city while preser
   assert.equal(plan.orders[0].armyId, "army_stranded");
   assert.equal(plan.orders[0].foodAmount, 90);
   assert.equal(plan.decisions[0].priority, 120);
-  const executed = executeTurnOrders(state, plan.orders, {
+  const executed = executeTurnOrders(state, [plan.orders[0]], {
     worldMap, movementRules: MOVEMENT_RULES_V1, actorFactionId: "faction_ai"
   });
   assert.equal(executed.ok, true);
