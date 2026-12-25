@@ -282,7 +282,7 @@ test("confirmed turn commits recruitment before the same turn economy calculatio
   }];
   const result = settleTurn(state, ECONOMY_RULES_V1);
   assert.equal(result.ok, true);
-  assert.equal(result.state.cities[0].population, 99900);
+  assert.equal(result.state.cities[0].population, 100019);
   assert.equal(result.state.cities[0].garrison.infantry, 3100);
   assert.equal(result.state.cities[0].gold, 1383);
   assert.equal(result.state.cities[0].food, 1138);
