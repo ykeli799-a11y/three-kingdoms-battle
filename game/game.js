@@ -314,6 +314,24 @@ function renderCityPanel(city, node) {
   const governance = governancePreview.ok ? governancePreview.governance : null;
   const governanceRate = governance ? Math.round(governance.incomeModifier * 100) : 100;
   const governanceOrder = governance?.publicOrderDelta ?? 0;
+  const signed = (value) => (value > 0 ? "+" : "") + number(value);
+  const forecastWarnings = governancePreview.ok ? [
+    ...(governancePreview.shortage.gold > 0 ? ["本季金錢將短缺 " + number(governancePreview.shortage.gold)] : []),
+    ...(governancePreview.shortage.food > 0 ? ["本季糧食將短缺 " + number(governancePreview.shortage.food)] : []),
+    ...(governancePreview.effects.populationLoss > 0 ? ["糧食不足，預計人口減少 " + number(governancePreview.effects.populationLoss)] : []),
+    ...(governancePreview.effects.foodShortagePublicOrderLoss > 0 ? ["糧食不足，民心額外下降 " + number(governancePreview.effects.foodShortagePublicOrderLoss)] : []),
+    ...(governancePreview.projected.publicOrder < 40 ? ["民心偏低，城市穩定性有風險"] : [])
+  ] : ["目前資料不足，無法預測本季收支。"];
+  const forecastCard = governancePreview.ok
+    ? '<div class="section-title">本季收支預測</div><div class="city-forecast">' +
+      '<div class="forecast-topline"><span>金錢預估</span><strong class="' + (governancePreview.delta.gold < 0 ? "negative" : "positive") + '">' + signed(governancePreview.delta.gold) + '</strong><small>結算後 ' + number(governancePreview.projected.gold) + '</small></div>' +
+      '<div class="forecast-topline"><span>糧食預估</span><strong class="' + (governancePreview.delta.food < 0 ? "negative" : "positive") + '">' + signed(governancePreview.delta.food) + '</strong><small>結算後 ' + number(governancePreview.projected.food) + '</small></div>' +
+      '<div class="forecast-topline"><span>人口變化</span><strong class="' + (governancePreview.effects.populationDelta < 0 ? "negative" : "positive") + '">' + signed(governancePreview.effects.populationDelta) + '</strong><small>結算後 ' + number(governancePreview.projected.population) + '</small></div>' +
+      '<div class="forecast-topline"><span>民心變化</span><strong class="' + (governancePreview.effects.publicOrderDelta < 0 ? "negative" : "positive") + '">' + signed(governancePreview.effects.publicOrderDelta) + '</strong><small>結算後 ' + number(governancePreview.projected.publicOrder) + ' / 100</small></div>' +
+      '<div class="forecast-breakdown"><span>稅收 ' + number(governancePreview.breakdown.taxIncome) + '</span><span>商業 ' + number(governancePreview.breakdown.commerceIncome) + '</span><span>駐軍維持 ' + number(governancePreview.breakdown.garrisonGoldUpkeep) + '</span><span>城池維持 ' + number(governancePreview.breakdown.cityGoldMaintenance) + '</span><span>農業產糧 ' + number(governancePreview.breakdown.agricultureFoodProduction) + '</span><span>人口與駐軍耗糧 ' + number(governancePreview.breakdown.foodConsumption) + '</span></div>' +
+      (forecastWarnings.length ? '<div class="forecast-warnings">' + forecastWarnings.map((warning) => '<div>' + htmlEscape(warning) + '</div>').join("") + '</div>' : '') +
+      '</div>'
+    : '<div class="notice">目前資料不足，無法預測本季收支。</div>';
   const governanceCard = '<div class="governance-card"><div><small>城池治理</small><strong>' +
     htmlEscape(governor ? generalName(governor.id) : "尚未任命太守") + '</strong><span>' +
     (governor ? "政治 " + number(governance?.governorPolitics) + "｜收入效率 " + governanceRate + "%" :
@@ -326,7 +344,7 @@ function renderCityPanel(city, node) {
     '</span></div>' +
     '<button id="open-personnel" ' + (controlled ? "" : "disabled") + '>人事任命</button></div>';
   if (currentView === "內政") {
-    $("detail-content").innerHTML = cityStats + governanceCard +
+    $("detail-content").innerHTML = cityStats + governanceCard + forecastCard +
       '<div class="section-title">內政指令</div>' +
       '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。可指定在城武將主持專案：農業看政治、商業與民心看魅力、城防看智力；能力50為基準，成果倍率介於75%至125%。同一名武將每季只能主持一項建設。</div>' +
       '<div class="field-row"><label for="development-officer">主持內政專案</label><select id="development-officer"><option value="">不指定武將</option>' +
