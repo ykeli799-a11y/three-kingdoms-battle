@@ -64,6 +64,24 @@ test("AI does not concentrate when combined force is still below the safety marg
   assert.equal(moves.length, 0);
 });
 
+test("AI prioritizes a strategically valuable city over a slightly closer low-value city", () => {
+  const scenario = makeScenario([5000], 1000, 10);
+  const valuable = city("target_2", "player", "target_2", 1000, 10);
+  valuable.population = 100000;
+  valuable.gold = 10000;
+  valuable.food = 20000;
+  valuable.agriculture = 90;
+  valuable.commerce = 90;
+  scenario.state.cities.push(valuable);
+  scenario.worldMap.nodes.push({ id: "target_2", cityId: "target_2", name: "target_2", type: "city",
+    coordinates: { lat: 35, lon: 112 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [source] });
+  scenario.worldMap.edges.push({ id: "road_2", from: "home", to: "target_2", distanceKm: 100, routeKind: "regional_road",
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [source], bidirectional: true });
+  const moves = plan(scenario).orders.filter((order) => order.type === "MOVE_ARMY");
+  assert.equal(moves.length, 1);
+  assert.equal(moves[0].destinationNodeId, "target_2");
+});
+
 test("AI keeps separate fronts when each army can independently take a weak city", () => {
   const scenario = makeScenario([5000, 4500], 1000, 10);
   const second = city("target_2", "player", "target_2", 1000, 10);
