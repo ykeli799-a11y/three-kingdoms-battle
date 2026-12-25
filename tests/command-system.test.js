@@ -88,15 +88,15 @@ test("executes a recruitment order through the economy service", () => {
 test("resupplies a stationed friendly army from its city without creating food", () => {
   const map = makeWorldMap();
   const city = makeCity("city_a", { ownerFactionId: "faction_a", food: 1200 });
-  const army = makeArmy({ factionId: "faction_a", food: 100, troops: { infantry: 1000 } });
+  const army = makeArmy({ factionId: "faction_a", food: 100, troops: { infantry: 10000 } });
   const state = { playerFactionId: "faction_a", cities: [city], armies: [army] };
   const result = executeTurnOrders(state, [{
-    type: "SUPPLY_ARMY", armyId: "army_1", cityId: "city_a", foodAmount: 200
+    type: "SUPPLY_ARMY", armyId: "army_1", cityId: "city_a", foodAmount: 150
   }], { worldMap: map, movementRules: MOVEMENT_RULES_V1 });
   assert.equal(result.ok, true);
-  assert.equal(result.state.armies[0].food, 300);
-  assert.equal(result.state.cities[0].food, 1000);
-  assert.equal(result.results[0].foodTransferred, 200);
+  assert.equal(result.state.armies[0].food, 250);
+  assert.equal(result.state.cities[0].food, 1050);
+  assert.equal(result.results[0].foodTransferred, 150);
   assert.equal(state.armies[0].food, 100);
   assert.equal(state.cities[0].food, 1200);
 });
