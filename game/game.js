@@ -1458,13 +1458,14 @@ $("close-detail-panel").addEventListener("click", () => {
 $("map-zoom-in").addEventListener("click", () => { mapZoom = Math.min(2.6, +(mapZoom + 0.2).toFixed(2)); renderMap(); });
 $("map-zoom-out").addEventListener("click", () => { mapZoom = Math.max(1, +(mapZoom - 0.2).toFixed(2)); renderMap(); });
 $("world-map").addEventListener("click", (event) => {
-  if (event.target === $("world-map")) {
-    selectedNodeId = "";
-    currentView = "天下";
-    overviewOpen = false;
-    $("city-float-card").hidden = true;
-    render();
-  }
+  if (event.target.closest(".map-node, .army-map-marker, .battle-map-marker, .deployment-node")) return;
+  selectedNodeId = "";
+  selectedArmyId = null;
+  selectedBattleId = null;
+  currentView = "天下";
+  overviewOpen = false;
+  $("city-float-card").hidden = true;
+  render();
 });
 $("world-map").addEventListener("wheel", (event) => {
   event.preventDefault();
