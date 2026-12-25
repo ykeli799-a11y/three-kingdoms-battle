@@ -193,17 +193,18 @@ export function calculateCityEconomy(city, rules, generals = null) {
   const foodDelta = agricultureFood - foodConsumption;
   const projectedGold = city.gold + goldDelta;
   const projectedFood = city.food + foodDelta;
-  const foodShortageRatio = foodDelta < 0
-    ? Math.abs(foodDelta) / Math.max(1, foodConsumption)
+  const foodShortage = Math.max(0, -projectedFood);
+  const foodShortageRatio = foodShortage > 0
+    ? foodShortage / Math.max(1, foodConsumption)
     : 0;
-  const foodShortagePublicOrderLoss = foodDelta < 0
+  const foodShortagePublicOrderLoss = foodShortage > 0
     ? Math.min(rules.population.maxPublicOrderLossPerQuarter, Math.ceil(foodShortageRatio * 10))
     : 0;
   const effectivePublicOrder = Math.max(0, Math.min(100,
     city.publicOrder + governance.publicOrderDelta - foodShortagePublicOrderLoss));
   let populationGrowth = 0;
   let populationLoss = 0;
-  if (foodDelta < 0) {
+  if (foodShortage > 0) {
     populationLoss = Math.min(city.population, Math.ceil(
       city.population * Math.min(rules.population.maxLossRatePerQuarter,
         foodShortageRatio * rules.population.maxLossRatePerQuarter)
