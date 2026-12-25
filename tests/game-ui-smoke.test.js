@@ -421,3 +421,14 @@ test("strategic map marks besieged cities with a visible badge and accessible si
   assert.match(css, /\.map-node\.siege-underway/);
   assert.match(css, /\.city-siege-badge/);
 });
+
+
+test("city administration panel exposes governor status and a direct personnel appointment action", () => {
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(game, /const governanceCard = '<div class="governance-card">/);
+  assert.match(game, /尚未任命太守/);
+  assert.match(game, /id="open-personnel"/);
+  assert.match(game, /currentView = "人事";[\s\S]*render\(\);/);
+  assert.match(css, /\.governance-card/);
+});

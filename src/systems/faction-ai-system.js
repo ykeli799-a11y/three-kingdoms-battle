@@ -262,6 +262,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
     }
 
   }
+  const reservedGovernorIds = new Set();
   for (const city of state.cities) {
     if (city.ownerFactionId !== factionId) continue;
     const economy = calculateCityEconomy(city, economyRules);
@@ -275,7 +276,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
           general.location?.type === "city" &&
           general.location.id === city.id &&
           general.status === "available" &&
-          !general.isRuler
+          !general.isRuler && !reservedGovernorIds.has(general.id)
         )
         .sort((left, right) =>
           (right.stats?.politics ?? 0) - (left.stats?.politics ?? 0) ||
@@ -284,6 +285,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         );
       if (governorCandidates.length > 0) {
         const governor = governorCandidates[0];
+        reservedGovernorIds.add(governor.id);
         candidates.push({
           priority: 90,
           cityId: city.id,
@@ -291,6 +293,48 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
           reason: "城池尚無太守，任命政治能力較高的在城武將",
           estimatedCost: { gold: 0, food: 0 }
         });
+      } else if (worldMap && city.nodeId) {
+        // A newly captured city may have lost its local officers. Reassign an
+        // available officer over the official road graph, then appoint them
+        // in the same atomic quarterly order batch.
+        const destinations = state.cities
+          .filter((sourceCity) => sourceCity.id !== city.id && sourceCity.ownerFactionId === factionId &&
+            sourceCity.governorGeneralId && Array.isArray(sourceCity.generalIds) && sourceCity.generalIds.length > 0)
+          .flatMap((sourceCity) => {
+            const sourceNodeId = sourceCity.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === sourceCity.id)?.id;
+            if (!sourceNodeId) return [];
+            const route = findRoute(worldMap, sourceNodeId, city.nodeId);
+            if (!route.ok) return [];
+            return (state.generals ?? [])
+              .filter((general) => sourceCity.generalIds.includes(general.id) &&
+                general.factionId === factionId && general.location?.type === "city" &&
+                general.location.id === sourceCity.id && general.status === "available" &&
+                !general.isRuler && sourceCity.governorGeneralId !== general.id &&
+                !reservedGovernorIds.has(general.id))
+              .map((general) => ({ general, sourceCity, distanceKm: route.distanceKm }));
+          })
+          .sort((left, right) => left.distanceKm - right.distanceKm ||
+            (right.general.stats?.politics ?? 0) - (left.general.stats?.politics ?? 0) ||
+            left.general.id.localeCompare(right.general.id));
+        const reassignment = destinations[0];
+        if (reassignment) {
+          reservedGovernorIds.add(reassignment.general.id);
+          candidates.push({
+            priority: 99,
+            cityId: city.id,
+            order: { type: "MOVE_GENERAL", generalId: reassignment.general.id,
+              fromCityId: reassignment.sourceCity.id, toCityId: city.id },
+            reason: "新佔領城池缺少太守，沿正式道路調派在籍武將赴任",
+            estimatedCost: { gold: 0, food: 0 }
+          });
+          candidates.push({
+            priority: 98,
+            cityId: city.id,
+            order: { type: "APPOINT_GOVERNOR", cityId: city.id, generalId: reassignment.general.id },
+            reason: "調任武將抵達後接任新佔領城池太守",
+            estimatedCost: { gold: 0, food: 0 }
+          });
+        }
       }
     }
 
@@ -312,7 +356,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
             general.factionId === factionId &&
             general.location?.type === "city" &&
             general.location.id === city.id &&
-            general.status === "available" &&
+            general.status === "available" && !reservedGovernorIds.has(general.id) &&
             Number.isSafeInteger(general.stats?.leadership)
           )
           .sort((left, right) =>

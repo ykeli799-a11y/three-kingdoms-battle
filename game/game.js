@@ -264,8 +264,14 @@ function renderCityPanel(city, node) {
     stat("金錢", city.gold) + stat("糧食", city.food) +
     stat("農業", city.agriculture) + stat("商業", city.commerce) +
     stat("駐軍", garrison, "人") + stat("步兵", city.garrison && city.garrison.infantry, "人") + stat("城防", city.fortification, " / 100") + '</div>';
+  const governor = (state.generals ?? []).find((general) => general.id === city.governorGeneralId);
+  const stationedOfficerCount = (city.generalIds ?? []).length;
+  const governanceCard = '<div class="governance-card"><div><small>城池治理</small><strong>' +
+    htmlEscape(governor ? generalName(governor.id) : "尚未任命太守") + '</strong><span>' +
+    (governor ? "現任太守" : "需要安排在籍武將") + '｜在城武將 ' + number(stationedOfficerCount) + ' 名</span></div>' +
+    '<button id="open-personnel" ' + (controlled ? "" : "disabled") + '>人事任命</button></div>';
   if (currentView === "內政") {
-    $("detail-content").innerHTML = cityStats +
+    $("detail-content").innerHTML = cityStats + governanceCard +
       '<div class="section-title">內政指令</div>' +
       '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。</div>' +
       '<div class="section-title">城市建設</div>' +
@@ -279,6 +285,11 @@ function renderCityPanel(city, node) {
     });
     $("recruit-button").addEventListener("click", () => queueRecruitment(city.id));
     $("show-orders").addEventListener("click", showOrders);
+    $("open-personnel")?.addEventListener("click", () => {
+      currentView = "人事";
+      render();
+      setMessage("已開啟 " + city.name + " 人事任命，可從在城武將中選任太守或調入友方城市武將。");
+    });
     return;
   }
   if (currentView === "人事") {
