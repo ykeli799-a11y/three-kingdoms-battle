@@ -196,6 +196,85 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       })
       .filter((item) => item.troopCount > 0)
       .sort((left, right) => right.power - left.power || left.army.id.localeCompare(right.army.id));
+    // Reinforce campaigns already in motion before opening a new front.
+    // Their target is inferred from the stored destination/siege record, so no
+    // additional save field or persistent campaign-role schema is required.
+    const ongoingCampaigns = new Map();
+    const armyPowerOf = (army) => {
+      const troops = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      const commander = state.generals?.find((general) => general.id === army.commanderGeneralId);
+      return troops * (1 + (commander?.stats?.leadership ?? 50) / 200 +
+        (commander?.stats?.war ?? 50) / 400) * (0.5 + (army.morale ?? 50) / 200);
+    };
+    const addCampaignCommitment = (city, army) => {
+      if (!city || city.ownerFactionId === factionId || !army ||
+          army.factionId !== factionId || busyArmyIds.has(army.id) ||
+          ["destroyed", "disbanded", "leaderless", "retreating"].includes(army.status)) return;
+      const current = ongoingCampaigns.get(city.id) ?? { city, committedPower: 0, armyIds: new Set() };
+      if (current.armyIds.has(army.id)) return;
+      current.committedPower += armyPowerOf(army);
+      current.armyIds.add(army.id);
+      ongoingCampaigns.set(city.id, current);
+    };
+    for (const army of state.armies) {
+      if (army.factionId !== factionId ||
+          !["marching", "out_of_supply"].includes(army.status) ||
+          !army.destinationNodeId) continue;
+      const destination = worldMap.nodes.find((node) => node.id === army.destinationNodeId);
+      const city = hostileCities.find((item) => item.id === destination?.cityId);
+      addCampaignCommitment(city, army);
+    }
+    for (const siege of (state.pendingSieges ?? []).filter((item) => item.status === "active")) {
+      const city = hostileCities.find((item) => item.id === siege.cityId);
+      const siegeArmy = state.armies.find((item) => item.id === siege.attackerArmyId);
+      addCampaignCommitment(city, siegeArmy);
+    }
+    for (const campaign of [...ongoingCampaigns.values()].sort((left, right) =>
+      left.city.id.localeCompare(right.city.id)
+    )) {
+      const target = campaign.city;
+      const defenderCount = Object.values(target.garrison ?? {}).reduce((sum, count) => sum + count, 0);
+      const defensePower = defenderCount * (1 + (target.fortification ?? 0) / 150) *
+        (0.8 + (target.publicOrder ?? 60) / 500);
+      const requiredPower = defensePower * 1.15;
+      if (campaign.committedPower >= requiredPower) continue;
+      const nodeId = target.nodeId ??
+        worldMap.nodes.find((node) => node.type === "city" && node.cityId === target.id)?.id;
+      if (!nodeId) continue;
+      const supportCandidates = fieldArmies
+        .filter((item) => !campaign.armyIds.has(item.army.id) &&
+          !assignedOffensiveArmyIds.has(item.army.id))
+        .map((item) => {
+          const route = findRoute(worldMap, item.army.currentNodeId, nodeId);
+          return route.ok && hasFoodForRoute(item.army, route, worldMap, movementRules)
+            ? { ...item, distanceKm: route.distanceKm } : null;
+        })
+        .filter(Boolean)
+        .sort((left, right) => left.distanceKm - right.distanceKm ||
+          right.power - left.power || left.army.id.localeCompare(right.army.id));
+      const supportGroup = [];
+      let projectedPower = campaign.committedPower;
+      for (const item of supportCandidates) {
+        supportGroup.push(item);
+        projectedPower += item.power;
+        if (projectedPower >= requiredPower) break;
+      }
+      // Do not send a token reinforcement that still leaves the campaign
+      // below its safety margin; preserve that army for defense or another front.
+      if (projectedPower < requiredPower) continue;
+      for (const item of supportGroup) {
+        assignedOffensiveArmyIds.add(item.army.id);
+        candidates.push({
+          priority: 100,
+          cityId: item.army.originCityId ?? item.army.id,
+          order: { type: "MOVE_ARMY", armyId: item.army.id, destinationNodeId: nodeId },
+          reason: "主攻部隊已在途中／圍城，依敵城守軍評估兵力不足，派遣側翼援軍支援 " + target.name,
+          estimatedCost: { gold: 0, food: 0 },
+          targetCityId: target.id
+        });
+      }
+    }
+
     const offensiveTargets = hostileCities
       .filter((city) => !reservedTargetCityIds.has(city.id))
       .map((city) => {
