@@ -1557,3 +1557,35 @@ test("AI does not churn governor appointments when a candidate offers no materia
     order.type === "APPOINT_GOVERNOR" && order.cityId === city.id
   ), false);
 });
+
+
+test("AI economic planning includes the same governor and stationed-officer modifiers as settlement", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.gold = 2430;
+  city.commerce = 0;
+  city.garrison = { infantry: 1000, cavalry: 0 };
+  city.governorGeneralId = "governor_efficient";
+  city.generalIds = ["governor_efficient", "support_officer"];
+  state.generals = [
+    { id: "governor_efficient", factionId: "faction_ai",
+      location: { type: "city", id: city.id }, status: "assigned",
+      stats: { politics: 100, charisma: 100 } },
+    { id: "support_officer", factionId: "faction_ai",
+      location: { type: "city", id: city.id }, status: "available",
+      stats: { politics: 100, charisma: 100 } }
+  ];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1
+  );
+  assert.equal(plan.ok, true);
+  assert.equal(plan.orders.some((order) => order.type === "DEVELOP_COMMERCE"), false);
+  assert.equal(plan.orders.some((order) => order.type === "RECRUIT_TROOPS"), true);
+  const settlement = previewSettlement(
+    state, ECONOMY_RULES_V1, null, null, null, CITY_DEVELOPMENT_RULES_V1
+  );
+  assert.equal(settlement.ok, true);
+  const aiReport = settlement.aiFactionReports.find((report) => report.factionId === "faction_ai");
+  assert.ok(aiReport);
+  assert.equal(aiReport.decisions.some((decision) => decision.order.type === "DEVELOP_COMMERCE"), false);
+});

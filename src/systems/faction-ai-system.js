@@ -602,7 +602,9 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
   const reservedGovernorIds = new Set();
   for (const city of state.cities) {
     if (city.ownerFactionId !== factionId) continue;
-    const economy = calculateCityEconomy(city, economyRules);
+    // AI decisions must use the same governor and stationed-officer modifiers
+    // as the actual quarterly settlement, otherwise its budget can diverge.
+    const economy = calculateCityEconomy(city, economyRules, state.generals ?? []);
     if (!economy.ok) return { ok: false, error: "INVALID_AI_CITY_ECONOMY", cityId: city.id, orders: [], decisions: economy.details };
 
     if (!city.governorGeneralId && Array.isArray(city.generalIds) && Array.isArray(state.generals)) {
