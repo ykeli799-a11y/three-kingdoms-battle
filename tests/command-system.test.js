@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { executeTurnOrders } from "../src/systems/command-system.js";
+import { planArmyMovement, advanceArmyMovement } from "../src/systems/movement-system.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
@@ -99,6 +100,36 @@ test("resupplies a stationed friendly army from its city without creating food",
   assert.equal(result.results[0].foodTransferred, 150);
   assert.equal(state.armies[0].food, 100);
   assert.equal(state.cities[0].food, 1200);
+});
+
+test("a stranded army can resupply at a friendly city and resume its exact route", () => {
+  const map = makeWorldMap();
+  const city = makeCity("city_a", { ownerFactionId: "faction_a", food: 500 });
+  const army = makeArmy({ factionId: "faction_a", food: 0, troops: { infantry: 1000 } });
+  const planned = planArmyMovement(army, map, "city_b", MOVEMENT_RULES_V1);
+  assert.equal(planned.ok, true);
+  const stranded = advanceArmyMovement(planned.army, map, MOVEMENT_RULES_V1);
+  assert.equal(stranded.army.status, "out_of_supply");
+  assert.equal(stranded.army.currentNodeId, "city_a");
+  assert.equal(stranded.army.routeSegmentIndex, 0);
+
+  const supplied = executeTurnOrders(
+    { playerFactionId: "faction_a", cities: [city], armies: [stranded.army] },
+    [{ type: "SUPPLY_ARMY", armyId: "army_1", cityId: "city_a", foodAmount: 10 }],
+    { worldMap: map, movementRules: MOVEMENT_RULES_V1 }
+  );
+  assert.equal(supplied.ok, true);
+  assert.equal(supplied.state.armies[0].status, "out_of_supply");
+  assert.equal(supplied.state.armies[0].food, 10);
+  assert.equal(supplied.state.cities[0].food, 490);
+  assert.equal(supplied.state.armies[0].routeSegmentIndex, 0);
+
+  const resumed = advanceArmyMovement(supplied.state.armies[0], map, MOVEMENT_RULES_V1);
+  assert.equal(resumed.ok, true);
+  assert.equal(resumed.army.status, "arrived");
+  assert.equal(resumed.army.currentNodeId, "city_b");
+  assert.equal(resumed.army.food, 4);
+  assert.equal(resumed.army.distanceTravelledKm, 100);
 });
 
 test("army resupply cannot exceed the ninety-day carrying capacity", () => {
