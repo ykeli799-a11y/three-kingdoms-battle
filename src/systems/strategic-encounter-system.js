@@ -133,6 +133,58 @@ export function detectStrategicEncounters(armies, worldMap, existingBattles = []
   return { ok: true, pendingBattles: pending, created };
 }
 
+function applyTacticalReport(result, report, armies) {
+  if (!report || report.schemaVersion !== 1 || report.battleId !== result.battleId ||
+      !report.armyResults || typeof report.armyResults !== "object") return;
+  const applyMember = (member) => {
+    const tactical = report.armyResults[member.armyId];
+    const army = armies.find((item) => item.id === member.armyId);
+    if (!tactical || !army) return;
+    const ratio = Math.max(0, Math.min(1, tactical.lossRatio));
+    const entries = Object.entries(army.troops ?? {});
+    const targetLoss = Math.max(0, Math.min(entries.reduce((sum, [, count]) => sum + count, 0),
+      Math.round(entries.reduce((sum, [, count]) => sum + count, 0) * ratio)));
+    const allocations = entries.map(([type, count]) => ({
+      type, count, lost: Math.floor(count * ratio), fraction: count * ratio - Math.floor(count * ratio)
+    }));
+    let remaining = targetLoss - allocations.reduce((sum, item) => sum + item.lost, 0);
+    allocations.sort((a, b) => b.fraction - a.fraction || a.type.localeCompare(b.type));
+    for (const item of allocations) if (remaining > 0 && item.lost < item.count) { item.lost += 1; remaining -= 1; }
+    member.survivors = {};
+    member.casualties = {};
+    for (const item of allocations) {
+      member.casualties[item.type] = item.lost;
+      member.survivors[item.type] = item.count - item.lost;
+    }
+    member.casualtyCount = Object.values(member.casualties).reduce((sum, count) => sum + count, 0);
+    member.morale = Math.max(0, Math.min(100, Math.round(tactical.morale)));
+    member.retreat = tactical.defeated || (report.winnerFactionId && army.factionId !== report.winnerFactionId);
+    member.tacticalDefeated = tactical.defeated;
+  };
+  if (Array.isArray(result.factions)) {
+    for (const side of result.factions) {
+      for (const member of side.armies ?? []) applyMember(member);
+      side.casualtyCount = (side.armies ?? []).reduce((sum, member) => sum + member.casualtyCount, 0);
+      side.winner = side.factionId === report.winnerFactionId;
+      side.retreat = !side.winner;
+    }
+    if (report.winnerFactionId) result.winnerFactionId = report.winnerFactionId;
+  } else if (result.sides) {
+    for (const side of Object.values(result.sides)) {
+      for (const member of side.armies ?? []) applyMember(member);
+      if (side.armyId) applyMember(side);
+      if (Array.isArray(side.armies)) side.casualtyCount = side.armies.reduce((sum, member) => sum + member.casualtyCount, 0);
+      if (side.factionId) side.retreat = report.winnerFactionId ? side.factionId !== report.winnerFactionId : side.retreat;
+    }
+    const winningSide = Object.entries(result.sides).find(([, side]) =>
+      side.factionId === report.winnerFactionId || side.armies?.some((member) =>
+        armies.find((army) => army.id === member.armyId)?.factionId === report.winnerFactionId));
+    if (winningSide) result.winner = winningSide[0];
+  }
+  result.rounds = report.rounds;
+  result.tacticalReport = report;
+}
+
 /** Resolve one legacy two-army or current multi-army battle atomically. */
 export function resolvePendingStrategicBattle(state, battleId, rules) {
   if (!state || !Array.isArray(state.armies) || !Array.isArray(state.generals) ||
@@ -175,6 +227,7 @@ export function resolvePendingStrategicBattle(state, battleId, rules) {
     if (!encounter.ok) return encounter;
     resolved = resolveMultiFactionBattleEncounter(encounter.encounter, state.generals, rules);
     if (!resolved.ok) return resolved;
+    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies);
     applied = applyMultiFactionBattleResultToArmies(state.armies, resolved.result, state.generals);
   } else if (isMultiArmy) {
     const encounter = createMultiArmyBattleEncounter({
@@ -186,6 +239,7 @@ export function resolvePendingStrategicBattle(state, battleId, rules) {
     if (!encounter.ok) return encounter;
     resolved = resolveMultiArmyBattleEncounter(encounter.encounter, state.generals, rules);
     if (!resolved.ok) return resolved;
+    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies);
     applied = applyMultiArmyBattleResultToArmies(state.armies, resolved.result, state.generals);
   } else {
     const encounter = createBattleEncounter({
@@ -196,6 +250,7 @@ export function resolvePendingStrategicBattle(state, battleId, rules) {
     if (!encounter.ok) return encounter;
     resolved = resolveBattleEncounter(encounter.encounter, state.generals, rules);
     if (!resolved.ok) return resolved;
+    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies);
     applied = applyBattleResultToArmies(state.armies, resolved.result, state.generals);
   }
   if (!applied.ok) return applied;
