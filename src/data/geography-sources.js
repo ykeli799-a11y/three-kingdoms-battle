@@ -291,4 +291,30 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     sourceType: "modern_coordinate_reference",
     notes: "只以現代延津縣代表點標示靈昌津區域的低可信度定位，不代表古渡的精確位置。"
   }
+
+  {
+    sourceId: "yellow_river_han_course_research",
+    title: "長谷川順二：前漢至東漢黃河河道變遷研究",
+    url: "https://www.jstage.jst.go.jp/article/shigaku/123/3/123_KJ00009323521/_article/-char/en",
+    publisher: "日本史學會《史學雜誌》",
+    sourceType: "peer_reviewed_historical_geography",
+    notes: "以文獻、遙測與田野調查研究黃河歷史改道，指出東漢王景治河後的河道與前漢河道不同；本專案只採河道時代區分，不把研究成果簡化成精確座標線。"
+  },
+  {
+    sourceId: "yellow_river_puyang_donge_research",
+    title: "長谷川順二：東漢《水經注》黃河古河道復原研究",
+    url: "https://toyo-bunko.repo.nii.ac.jp/record/3105/files/Memoirs75_02_Hasegawa.pdf",
+    publisher: "東洋文庫《東洋學報》",
+    sourceType: "peer_reviewed_historical_geography",
+    notes: "研究以《水經注》、遙測與田野調查復原後漢黃河河道，涵蓋今河南濮陽至山東東阿、聊城一帶；可支持河道區域與時代背景，不能直接當成190年精確河槽測量。"
+  },
+  {
+    sourceId: "luoyang_basin_river_course_research",
+    title: "尹玲玲、羅麗娟：漢魏隋唐洛陽盆地河流變遷",
+    url: "https://www.lsdlyj.com.cn/EN/Y2024/V44/I1",
+    publisher: "《歷史地理研究》",
+    sourceType: "peer_reviewed_historical_geography",
+    notes: "研究伊水、洛水、瀍水、澗水在漢魏隋唐的流向與河槽變化；指出伊水與洛水受地質構造影響且匯流位置曾變遷。本專案只用作區域水系方向參考。"
+  },
+
 ]);
