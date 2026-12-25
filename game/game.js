@@ -17,6 +17,10 @@ import { SCENARIO_190_COALITION_DEPLOYMENTS, SCENARIO_190_DEPLOYMENT_LOCATIONS }
 import { BATTLE_INTEGRATION_RULES_V1 } from "../src/data/battle-integration-rules.js";
 import { resolvePendingStrategicBattle } from "../src/systems/strategic-encounter-system.js";
 import { resolvePendingSiege } from "../src/systems/siege-system.js";
+import {
+  createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit,
+  endTacticalPlayerTurn, tacticalBattleReport, renderTacticalBattle
+} from "./tactical-battle.js";
 
 const $ = (id) => document.getElementById(id);
 const SEASON_NAMES = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
@@ -564,23 +568,104 @@ function renderDeploymentLocation(location) {
 }
 function resolveBattle(battleId) {
   const result = resolvePendingStrategicBattle(state, battleId, BATTLE_INTEGRATION_RULES_V1);
-  if (!result.ok) {
-    setMessage("戰鬥無法結算：" + result.error);
-    return;
-  }
+  if (!result.ok) { setMessage("戰鬥無法結算：" + result.error); return; }
   state = result.state;
   const place = NODE_BY_ID.get(result.result.locationNodeId)?.name || result.result.locationNodeId;
-  const winnerSide = result.result.sides[result.result.winner];
-  const winnerMembers = winnerSide.armies ?? [winnerSide];
-  const winnerArmy = state.armies.find((army) => army.id === winnerMembers[0]?.armyId);
-  const winnerName = generalName(winnerArmy?.commanderGeneralId);
-  const a = result.result.sides.attacker;
-  const d = result.result.sides.defender;
-  const casualties = (side) => side.casualtyCount ?? (side.armies ?? []).reduce((sum, member) => sum + (member.casualtyCount ?? 0), 0);
+  let winnerName = "無明確勝方";
+  let totalCasualties = 0;
+  if (Array.isArray(result.result.factions)) {
+    const winner = state.factions.find((faction) => faction.id === result.result.winnerFactionId);
+    winnerName = winner?.name || result.result.winnerFactionId || winnerName;
+    totalCasualties = result.result.factions.reduce((sum, side) => sum + (side.casualtyCount ?? 0), 0);
+  } else {
+    const winnerSide = result.result.sides?.[result.result.winner];
+    const winnerMembers = winnerSide?.armies ?? (winnerSide ? [winnerSide] : []);
+    const winnerArmy = state.armies.find((army) => army.id === winnerMembers[0]?.armyId);
+    const winnerFaction = state.factions.find((faction) => faction.id === winnerArmy?.factionId);
+    winnerName = winnerFaction?.name || generalName(winnerArmy?.commanderGeneralId) || winnerName;
+    totalCasualties = Object.values(result.result.sides ?? {}).reduce((sum, side) =>
+      sum + (side.casualtyCount ?? (side.armies ?? []).reduce((subtotal, member) => subtotal + (member.casualtyCount ?? 0), 0)), 0);
+  }
   selectedBattleId = battleId;
-  setMessage(place + "會戰結束：" + winnerName + "所屬勢力獲勝。雙方傷亡 " +
-    number(casualties(a)) + "／" + number(casualties(d)) + " 人。");
+  setMessage(place + "會戰結束：" + winnerName + "獲勝。總傷亡 " + number(totalCasualties) + " 人。");
   render();
+}
+
+function storeTacticalBattle(battleId, tacticalState, tacticalReport = null) {
+  state = { ...state, pendingBattles: state.pendingBattles.map((battle) => battle.id === battleId
+    ? { ...battle, tacticalState, ...(tacticalReport ? { tacticalReport } : {}) } : battle) };
+}
+function tacticalLabels(battle) {
+  const node = NODE_BY_ID.get(battle.locationNodeId);
+  return {
+    locationName: node?.name || battle.locationNodeId,
+    battleType: battle.battleType === "pass" ? "關隘會戰" :
+      battle.battleType === "river_crossing" ? "渡口會戰" :
+      battle.battleType === "city_siege" ? "城池攻防" : "野戰",
+    factionName: (id) => state.factions.find((faction) => faction.id === id)?.name || id
+  };
+}
+function renderTacticalBattleScreen() {
+  if (!tacticalBattleState) return;
+  const battle = state.pendingBattles.find((item) => item.id === tacticalBattleState.battleId);
+  if (!battle) { $("tactical-battle-dialog").close(); return; }
+  renderTacticalBattle($("tactical-battle-body"), tacticalBattleState, tacticalLabels(battle));
+  const body = $("tactical-battle-body");
+  body.querySelectorAll("[data-unit-id]").forEach((element) => element.addEventListener("click", () => {
+    const targetId = element.dataset.unitId;
+    const selected = tacticalBattleState.selectedUnitId;
+    if (selected && tacticalBattleState.commandMode === "attack") {
+      const action = attackTacticalUnit(tacticalBattleState, selected, targetId);
+      if (!action.ok) setMessage("攻擊未執行：" + action.error);
+    } else {
+      const action = selectTacticalUnit(tacticalBattleState, targetId);
+      if (!action.ok) setMessage("無法選取：" + action.error);
+    }
+    storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
+    renderTacticalBattleScreen();
+  }));
+  body.querySelectorAll("[data-cell-x]").forEach((element) => element.addEventListener("click", () => {
+    if (tacticalBattleState.commandMode !== "move" || !tacticalBattleState.selectedUnitId) return;
+    const action = moveTacticalUnit(tacticalBattleState, tacticalBattleState.selectedUnitId,
+      Number(element.dataset.cellX), Number(element.dataset.cellY));
+    if (!action.ok) setMessage("移動未執行：" + action.error);
+    storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
+    renderTacticalBattleScreen();
+  }));
+  body.querySelectorAll("[data-tactical-mode]").forEach((button) => button.addEventListener("click", () => {
+    tacticalBattleState.commandMode = button.dataset.tacticalMode;
+    renderTacticalBattleScreen();
+  }));
+  body.querySelector("[data-tactical-end-turn]")?.addEventListener("click", () => {
+    const action = endTacticalPlayerTurn(tacticalBattleState);
+    if (!action.ok) setMessage(action.error === "TACTICAL_UNITS_UNACTED"
+      ? "尚有 " + action.remaining + " 支己方軍隊未行動。" : "無法結束回合：" + action.error);
+    storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
+    renderTacticalBattleScreen();
+  });
+  body.querySelector("[data-tactical-finish]")?.addEventListener("click", () => {
+    const report = tacticalBattleReport(tacticalBattleState);
+    if (!report.ok) { setMessage("戰術戰果尚未完成。"); return; }
+    const battleId = tacticalBattleState.battleId;
+    storeTacticalBattle(battleId, tacticalBattleState, report.report);
+    $("tactical-battle-dialog").close();
+    tacticalBattleState = null;
+    resolveBattle(battleId);
+  });
+  body.querySelector("[data-tactical-close]")?.addEventListener("click", () => $("tactical-battle-dialog").close());
+}
+function openTacticalBattle(battleId) {
+  const battle = state.pendingBattles.find((item) => item.id === battleId);
+  if (!battle) return;
+  if (battle.tacticalState) tacticalBattleState = battle.tacticalState;
+  else {
+    const created = createTacticalBattle(battle, state.armies, state.generals, state.factions, state.playerFactionId);
+    if (!created.ok) { setMessage("無法建立戰場：" + created.error); return; }
+    tacticalBattleState = created.state;
+    storeTacticalBattle(battleId, tacticalBattleState);
+  }
+  renderTacticalBattleScreen();
+  $("tactical-battle-dialog").showModal();
 }
 
 function resolveSiege(siegeId, action) {
@@ -782,9 +867,10 @@ function renderBattlePanel(battleId) {
             '</small></div>';
         }).join('') + '</section>';
     }).join('') : sideMarkup("attacker", "進攻方") + sideMarkup("defender", "防守方")) + '</div>' +
-    (pending ? '<button id="resolve-selected-battle" class="battle-resolve-button">確認並結算這場會戰</button>' :
+    (pending ? '<button id="open-tactical-battle" class="battle-resolve-button">進入戰術戰場</button><button id="resolve-selected-battle" class="army-command-button">略過戰場，直接結算</button>' :
       '<div class="notice">戰果已寫入戰史。各軍兵力、士氣與將領狀態已回寫。</div>') +
     '<button id="back-to-battle-map" class="army-command-button">返回天下地圖</button>';
+  $("open-tactical-battle")?.addEventListener("click", () => openTacticalBattle(battleId));
   $("resolve-selected-battle")?.addEventListener("click", () => resolveBattle(battleId));
   $("back-to-battle-map")?.addEventListener("click", () => {
     selectedBattleId = null;
@@ -1163,6 +1249,7 @@ $("preview-turn").addEventListener("click", makeTurnPreview);
 $("confirm-turn").addEventListener("click", confirmTurn);
 $("cancel-turn").addEventListener("click", () => $("turn-dialog").close());
 $("close-dialog").addEventListener("click", () => $("turn-dialog").close());
+$("tactical-dialog-close").addEventListener("click", () => $("tactical-battle-dialog").close());
 $("save-game").addEventListener("click", save);
 $("load-game").addEventListener("click", load);
 $("export-game").addEventListener("click", exportSave);
