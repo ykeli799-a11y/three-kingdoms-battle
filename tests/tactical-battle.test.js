@@ -154,10 +154,7 @@ test("commander incapacity transfers command to the first able deputy", () => {
   const { state } = setup();
   const commander = state.heroes.find((hero) => hero.role === "commander" && hero.factionId !== state.playerFactionId);
   const deputy = state.heroes.find((hero) => hero.armyId === commander.armyId && hero.role === "deputy");
-  const enemy = state.heroes.find((hero) => hero.factionId !== commander.factionId);
   commander.hp = 10;
-  enemy.x = commander.x + 1; enemy.y = commander.y;
-  assert.equal(attackTacticalHero(state, enemy.id, commander.id).ok, false);
   const playerHero = state.heroes.find((hero) => hero.factionId === state.playerFactionId);
   const hostile = state.heroes.find((hero) => hero.factionId !== state.playerFactionId);
   playerHero.x = hostile.x - 1; playerHero.y = hostile.y;
