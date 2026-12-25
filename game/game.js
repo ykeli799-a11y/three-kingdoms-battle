@@ -474,6 +474,20 @@ function renderCityPanel(city, node) {
     const cityBattles = (state.pendingBattles ?? []).filter((battle) =>
       battle.nodeId === node.id || battle.locationNodeId === node.id || battle.encounterNodeId === node.id
     );
+    const cityRosterRows = cityRoster
+      .slice()
+      .sort((a, b) => Number(b.id === city.governorGeneralId) - Number(a.id === city.governorGeneralId) ||
+        String(a.name || a.id).localeCompare(String(b.name || b.id), "zh-Hant"))
+      .map((general) => {
+        const isGovernor = general.id === city.governorGeneralId;
+        const officeLabel = isGovernor ? "太守" : general.officeTitle || general.officeName || general.officeId || "在城武將";
+        return '<div class="history-leader city-officer-row"><strong>' + htmlEscape(general.name || general.id) +
+          (isGovernor ? ' <span class="city-governor-tag">太守</span>' : '') + '</strong><span>' +
+          htmlEscape(officeLabel) + '｜' + htmlEscape(general.status === "assigned" ? "任職" : "待命") +
+          '</span><small>統 ' + number(general.stats?.leadership) + '｜武 ' + number(general.stats?.war) +
+          '｜智 ' + number(general.stats?.intelligence) + '｜政 ' + number(general.stats?.politics) +
+          '｜魅 ' + number(general.stats?.charisma) + '</small></div>';
+      }).join("");
     const garrisonTotal = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + Number(count || 0), 0);
     const intelligenceRows = [
       '<div class="order-item"><span>目前控制勢力</span><strong>' + htmlEscape(cityFaction?.name || "中立／未確認") + '</strong></div>',
@@ -526,6 +540,8 @@ function renderCityPanel(city, node) {
     ).join("");
     $("detail-content").innerHTML = cityStats +
       '<div class="section-title">即時軍情</div>' + intelligenceRows +
+      '<div class="section-title">本城武將名冊</div>' +
+      (cityRosterRows || '<div class="notice">目前沒有可用的在城武將。</div>') +
       (armyIntelligence || '<div class="notice">目前沒有軍隊經過或駐留此地。</div>') +
       (siegeIntelligence || '<div class="notice">目前沒有圍城威脅。</div>') +
       '<div class="section-title">本城史事</div><div class="notice"><strong>' +
