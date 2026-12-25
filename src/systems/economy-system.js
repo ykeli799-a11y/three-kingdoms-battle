@@ -202,8 +202,7 @@ export function calculateCityEconomy(city, rules, generals = null) {
       agricultureFoodProduction: agricultureFood,
       populationFoodConsumption: populationFood,
       garrisonFoodConsumption: garrisonFood,
-      foodConsumption,
-      governanceIncomeModifier: governance.incomeModifier
+      foodConsumption
     },
     governance,
     delta: { gold: goldDelta, food: foodDelta },
