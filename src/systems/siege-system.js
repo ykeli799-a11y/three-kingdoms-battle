@@ -73,14 +73,23 @@ function captureCity(state, siege, city, attacker, generals) {
     governorGeneralId: null,
     fortification: Math.max(0, Math.floor((city.fortification ?? 0) * 0.35))
   };
-  const nextArmies = state.armies.map((army) => army.id === attacker.id
-    ? { ...army, currentNodeId: siege.cityNodeId, destinationNodeId: null, routeNodeIds: [], routeEdgeIds: [], routeSegmentIndex: 0, routeSegmentProgressKm: 0, status: "stationed", occupationCityId: city.id }
-    : army);
+  const citySieges = state.pendingSieges.filter((item) => item.cityId === city.id);
+  const citySiegeIds = new Set(citySieges.map((item) => item.id));
+  const nextArmies = state.armies.map((army) => {
+    if (army.id === attacker.id) {
+      return { ...army, currentNodeId: siege.cityNodeId, destinationNodeId: null, routeNodeIds: [], routeEdgeIds: [], routeSegmentIndex: 0, routeSegmentProgressKm: 0, status: "stationed", occupationCityId: city.id };
+    }
+    const competingSiege = citySieges.find((item) => item.attackerArmyId === army.id);
+    if (!competingSiege) return army;
+    return army.factionId === siege.attackerFactionId
+      ? { ...army, status: "stationed", occupationCityId: city.id }
+      : { ...army, status: "retreating", occupationCityId: null };
+  });
   const ownership = changeCityOwner(state.cities.map((item) => item.id === city.id ? nextCity : item), state.factions, city, siege.attackerFactionId);
   return {
     ...state, ...ownership, cities: ownership.cities.map((item) => item.id === city.id ? nextCity : item),
     armies: nextArmies, generals: nextGenerals,
-    pendingSieges: state.pendingSieges.filter((item) => item.id !== siege.id)
+    pendingSieges: state.pendingSieges.filter((item) => !citySiegeIds.has(item.id))
   };
 }
 

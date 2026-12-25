@@ -272,3 +272,9 @@ body{background:#171512;color:#e8dfc9}
 .army-map-marker.selected .army-marker-base{stroke:#fff2b8;stroke-width:3;r:6}
 .army-map-marker:focus .army-marker-base{stroke:#fff2b8;stroke-width:3;r:7}
 .army-map-marker:hover .army-banner-pole{stroke:#fff1b7;stroke-width:3}
+
+
+/* Active sieges are visible on the strategic map, not only in city panels. */
+.map-node.siege-underway .node-ring{stroke:#d65c42;stroke-width:3;filter:drop-shadow(0 0 5px #d65c4299)}
+.city-siege-badge{fill:#8d3028;stroke:#f0c27a;stroke-width:1.5;filter:drop-shadow(0 1px 2px #17110b)}
+.city-siege-label{fill:#fff2d5;font-size:9px;font-weight:800;text-anchor:middle;pointer-events:none}

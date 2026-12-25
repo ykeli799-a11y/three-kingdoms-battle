@@ -108,3 +108,33 @@ test("withdraw removes siege and releases army from besieging status", () => {
   const nextScan = detectCitySieges(result.state.armies, result.state.cities, worldMap, result.state.pendingSieges, 3);
   assert.equal(nextScan.created.length, 0, "a withdrawn army must not immediately re-enter siege at the same city");
 });
+
+
+test("city capture updates faction territory, captures the governor, and resolves competing sieges", () => {
+  const state = makeState();
+  state.factions.push({ id: "green", cityIds: [] });
+  state.armies.push({
+    id: "army_green", factionId: "green", currentNodeId: "node_city_b", originCityId: "city_a",
+    commanderGeneralId: "green_commander", deputyGeneralIds: [], troops: { infantry: 1800 },
+    morale: 65, food: 500, status: "arrived"
+  });
+  state.generals.push({ id: "green_commander", factionId: "green", status: "assigned", location: { type: "army", id: "army_green" }, stats: { leadership: 55, war: 55 } });
+  state.cities[1].garrison = { infantry: 0, cavalry: 0 };
+  const scan = detectCitySieges(state.armies, state.cities, worldMap, [], 2);
+  assert.equal(scan.created.length, 2);
+  const pending = { ...state, armies: scan.armies, pendingSieges: scan.pendingSieges };
+  const capture = resolvePendingSiege(pending, scan.created[0].id, "assault");
+  assert.equal(capture.ok, true);
+  assert.equal(capture.state.cities.find((city) => city.id === "city_b").ownerFactionId, "red");
+  assert.deepEqual(capture.state.factions.find((faction) => faction.id === "red").cityIds, ["city_a", "city_b"]);
+  assert.deepEqual(capture.state.factions.find((faction) => faction.id === "blue").cityIds, []);
+  const capturedCity = capture.state.cities.find((city) => city.id === "city_b");
+  assert.equal(capturedCity.governorGeneralId, null);
+  assert.deepEqual(capturedCity.generalIds, []);
+  const capturedGovernor = capture.state.generals.find((general) => general.id === "defender");
+  assert.equal(capturedGovernor.status, "captured");
+  assert.deepEqual(capturedGovernor.location, { type: "prisoner", id: "red" });
+  assert.equal(capture.state.armies.find((army) => army.id === "army_red").status, "stationed");
+  assert.equal(capture.state.armies.find((army) => army.id === "army_green").status, "retreating");
+  assert.equal(capture.state.pendingSieges.length, 0);
+});
