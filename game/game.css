@@ -351,3 +351,5 @@ body{background:#171512;color:#e8dfc9}
 .tactical-unit .unit-banner{fill:#d6bb7b;stroke:#2b251b;stroke-width:1}
 .tactical-unit text{font-size:8px}
 .tactical-mode-hint{padding:6px 7px;background:#20271f;border:1px solid #5f654c;color:#d5c49c;font-size:10px;line-height:1.45;margin-bottom:7px}
+
+.terrain-art.cliff path:first-child{fill:#454944;stroke:#242925;stroke-width:2}.terrain-art.cliff .cliff-line{fill:none;stroke:#c0b89f;stroke-width:1.1;opacity:.48}
