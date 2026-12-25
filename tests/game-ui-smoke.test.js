@@ -483,3 +483,13 @@ test("strategic battle panel opens the playable tactical battlefield and persist
   assert.match(html, /id="tactical-battle-dialog"/);
   assert.match(html, /id="tactical-battle-body"/);
 });
+
+
+test("city development panel offers stationed officers to lead one project per quarter", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /id="development-officer"/);
+  assert.match(source, /主持內政專案/);
+  assert.match(source, /order\.generalId === general\.id/);
+  assert.match(source, /主持：/);
+  assert.match(source, /成果倍率/);
+});
