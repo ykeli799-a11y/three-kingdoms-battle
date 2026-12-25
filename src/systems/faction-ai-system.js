@@ -196,6 +196,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       })
       .filter((item) => item.troopCount > 0)
       .sort((left, right) => right.power - left.power || left.army.id.localeCompare(right.army.id));
+    // The assigned set is declared above so campaign support is reserved first.
     // Reinforce campaigns already in motion before opening a new front.
     // Their target is inferred from the stored destination/siege record, so no
     // additional save field or persistent campaign-role schema is required.
