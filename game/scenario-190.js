@@ -6,7 +6,7 @@ export const SCENARIO_190_METADATA = Object.freeze({
   name: "初平元年・反董卓聯軍",
   year: 190,
   startLabel: "初平元年正月",
-  description: "初平元年中原、潁川與南陽戰略區。只設定史料可支持的勢力與城池歸屬；未能確認190年控制權的城池保持中立。",
+  description: "初平元年河內、中原、潁川、南陽與汝南戰略區。只設定史料可支持的勢力與城池歸屬；未能確認190年控制權的城池保持中立。",
   playableFactionIds: Object.freeze(["faction_dong_zhuo", "faction_zhang_miao", "faction_han_fu"])
 });
 
@@ -77,6 +77,16 @@ const CITY_BALANCE = Object.freeze({
     population: 82000, publicOrder: 72, gold: 5600, food: 10400,
     agriculture: 68, commerce: 61, garrison: Object.freeze({ infantry: 0, cavalry: 0 }),
     fortification: 46, ownerFactionId: null
+  }),
+  city_huai: Object.freeze({
+    population: 57000, publicOrder: 70, gold: 3800, food: 7800,
+    agriculture: 59, commerce: 42, garrison: Object.freeze({ infantry: 0, cavalry: 0 }),
+    fortification: 36, ownerFactionId: null
+  }),
+  city_pingyu: Object.freeze({
+    population: 66000, publicOrder: 70, gold: 4200, food: 8600,
+    agriculture: 66, commerce: 43, garrison: Object.freeze({ infantry: 0, cavalry: 0 }),
+    fortification: 37, ownerFactionId: null
   })
 });
 
