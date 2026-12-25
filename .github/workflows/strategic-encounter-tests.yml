@@ -9,6 +9,8 @@ on:
       - "src/data/battle-integration-rules.js"
       - "game/game.js"
       - "game/game.css"
+      - "game/tactical-battle.js"
+      - "tests/tactical-battle.test.js"
       - "tests/strategic-encounter-system.test.js"
       - ".github/workflows/strategic-encounter-tests.yml"
   push:
