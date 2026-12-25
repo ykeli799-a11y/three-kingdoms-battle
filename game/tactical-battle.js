@@ -122,6 +122,7 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
   const player = sides.some((side) => side.factionId === playerFactionId) ? playerFactionId : sides[0].factionId;
   const factionOrder = sides.map((side) => side.factionId);
   const units = [];
+  const heroes = [];
   let spawnFailure = false;
   sides.forEach((side, sideIndex) => side.armyIds.forEach((armyId, armyIndex) => {
     const army = armies.find((item) => item.id === armyId);
