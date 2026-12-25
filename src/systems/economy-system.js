@@ -101,21 +101,71 @@ function totalGarrison(city) {
 }
 
 /**
+ * Derive governance effects from the current governor and officers physically
+ * stationed in this city. These are gameplay modifiers, not historical claims.
+ */
+export function calculateCityGovernance(city, generals) {
+  if (!Array.isArray(generals) || !city?.ownerFactionId) {
+    return { governed: null, governorId: city?.governorGeneralId ?? null, governorPolitics: null,
+      supportOfficerCount: 0, incomeModifier: 1, publicOrderDelta: 0 };
+  }
+  const governor = generals.find((general) =>
+    general.id === city.governorGeneralId && general.factionId === city.ownerFactionId &&
+    general.location?.type === "city" && general.location.id === city.id
+  );
+  const stationed = (city.generalIds ?? []).map((id) => generals.find((general) =>
+    general.id === id && general.id !== governor?.id &&
+    general.factionId === city.ownerFactionId && general.location?.type === "city" &&
+    general.location.id === city.id
+  )).filter(Boolean);
+  const politics = (general) => Math.max(0, Math.min(100, Number(general.stats?.politics) || 0));
+  const charisma = (general) => Math.max(0, Math.min(100, Number(general.stats?.charisma) || 0));
+  const governorPolitics = governor ? politics(governor) : null;
+  const supportPolitics = stationed.reduce((sum, general) => sum + politics(general), 0);
+  const supportBonus = Math.min(0.05, supportPolitics / 5000);
+  const incomeModifier = governor
+    ? Math.max(0.85, Math.min(1.15, 1 + (governorPolitics - 50) * 0.002 + supportBonus))
+    : 0.9;
+  let publicOrderDelta = 0;
+  if (!governor) {
+    publicOrderDelta = -1;
+  } else {
+    const ability = governorPolitics + charisma(governor);
+    if (ability >= 160) publicOrderDelta += 1;
+    else if (ability <= 60) publicOrderDelta -= 1;
+    const supportAbility = stationed.length
+      ? stationed.reduce((sum, general) => sum + politics(general) + charisma(general), 0) / stationed.length
+      : 0;
+    if (stationed.length >= 2 && supportAbility >= 160) publicOrderDelta += 1;
+  }
+  return {
+    governed: Boolean(governor),
+    governorId: governor?.id ?? null,
+    governorPolitics,
+    supportOfficerCount: stationed.length,
+    incomeModifier: Math.round(incomeModifier * 1000) / 1000,
+    publicOrderDelta: Math.max(-1, Math.min(2, publicOrderDelta))
+  };
+}
+
+/**
  * Calculate one three-month settlement's city economy.
  * The result is a projection; it does not change the city.
+ * Pass the general roster to enable governor and local-officer effects.
  */
-export function calculateCityEconomy(city, rules) {
+export function calculateCityEconomy(city, rules, generals = null) {
   const validation = validateInputs(city, rules);
   if (!validation.valid) {
     return { ok: false, error: "INVALID_ECONOMY_INPUT", details: validation.errors };
   }
 
   const garrisonCount = totalGarrison(city);
+  const governance = calculateCityGovernance(city, generals);
   const taxIncome = Math.floor(
-    city.population / rules.tax.populationUnit * rules.tax.goldPerUnit
+    city.population / rules.tax.populationUnit * rules.tax.goldPerUnit * governance.incomeModifier
   );
   const commerceIncome = Math.floor(
-    city.commerce * rules.commerce.goldPerPoint
+    city.commerce * rules.commerce.goldPerPoint * governance.incomeModifier
   );
   const agricultureFood = Math.floor(
     city.agriculture * rules.agriculture.foodPerPoint
@@ -152,9 +202,11 @@ export function calculateCityEconomy(city, rules) {
       agricultureFoodProduction: agricultureFood,
       populationFoodConsumption: populationFood,
       garrisonFoodConsumption: garrisonFood,
-      foodConsumption
+      foodConsumption,
+      governanceIncomeModifier: governance.incomeModifier
     },
-    delta: { gold: goldDelta, food: foodDelta },
+    governance,
+    delta: { gold: goldDelta, food: foodDelta, publicOrder: governance.publicOrderDelta },
     projected: {
       gold: Math.max(0, projectedGold),
       food: Math.max(0, projectedFood)
@@ -171,8 +223,8 @@ export function calculateCityEconomy(city, rules) {
  * Apply a previously calculated city economy projection without mutating input.
  * Shortages are reported; resources never become negative.
  */
-export function settleCityEconomy(city, rules) {
-  const calculation = calculateCityEconomy(city, rules);
+export function settleCityEconomy(city, rules, generals = null) {
+  const calculation = calculateCityEconomy(city, rules, generals);
   if (!calculation.ok) return calculation;
 
   return {
@@ -181,7 +233,9 @@ export function settleCityEconomy(city, rules) {
       ...city,
       garrison: { ...city.garrison },
       gold: calculation.projected.gold,
-      food: calculation.projected.food
+      food: calculation.projected.food,
+      publicOrder: Math.max(0, Math.min(100,
+        Math.round((city.publicOrder + calculation.governance.publicOrderDelta) * 10) / 10))
     },
     calculation,
     warnings: [
