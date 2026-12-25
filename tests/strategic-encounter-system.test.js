@@ -172,16 +172,19 @@ test("groups two allied armies against one hostile army into one battle and reso
 
 test("an army already committed to one battle is not included in a second pending encounter", () => {
   const initial = state();
-  const armies = [
-    ...initial.armies,
-    { ...army("army_c", "faction_c", "c"), currentNodeId: "pass_hulao" },
-    { ...army("army_a2", "faction_a", "a2"), currentNodeId: "pass_hulao" }
-  ];
-  const first = detectStrategicEncounters(armies.slice(0, 3), worldMap, [], 9);
+  const allied = { ...army("army_a2", "faction_a", "a2"), currentNodeId: "pass_hulao" };
+  const hostile = { ...army("army_b2", "faction_b", "b2"), currentNodeId: "pass_hulao" };
+  const armies = [...initial.armies, allied, hostile];
+  const first = detectStrategicEncounters(armies.slice(0, 2), worldMap, [], 9);
+  assert.equal(first.created.length, 1);
   const second = detectStrategicEncounters(armies, worldMap, first.pendingBattles, 9);
   const participating = second.created.flatMap((battle) =>
     [...battle.attackerArmyIds, ...battle.defenderArmyIds]
   );
-  assert.equal(new Set(participating).size, participating.length);
-  assert.ok(participating.includes("army_a2") || participating.includes("army_c"));
+  assert.deepEqual(participating.sort(), ["army_a2", "army_b2"]);
+  const allCommitted = [
+    ...first.created.flatMap((battle) => [...battle.attackerArmyIds, ...battle.defenderArmyIds]),
+    ...participating
+  ];
+  assert.equal(new Set(allCommitted).size, allCommitted.length);
 });
