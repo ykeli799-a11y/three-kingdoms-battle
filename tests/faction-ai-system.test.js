@@ -604,7 +604,11 @@ test("AI fortifies a road-connected frontline city before expanding its garrison
   assert.equal(plan.orders[0].type, "UPGRADE_FORTIFICATION");
   assert.equal(plan.orders[0].cityId, "city_ai");
   assert.match(plan.decisions[0].reason, /敵對勢力道路威脅/);
-  const execution = executeTurnOrders(state, [plan.orders[0]], { actorFactionId: "faction_ai" });
+  const execution = executeTurnOrders(state, [plan.orders[0]], {
+    actorFactionId: "faction_ai",
+    economyRules: ECONOMY_RULES_V1,
+    cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1
+  });
   assert.equal(execution.ok, true, JSON.stringify(execution));
   assert.equal(execution.state.cities.find((city) => city.id === "city_ai").fortification, 25);
 });
