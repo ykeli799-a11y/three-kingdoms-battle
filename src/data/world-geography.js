@@ -29,13 +29,14 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
   coordinateSystem: "WGS84",
   scenarioYear: 190,
   regionId: "eastern_han_central_plains_west",
-  regionName: "東漢中原戰略區：雒陽—鄴—陳留—許縣—陽翟—宛",
+  regionName: "東漢中原戰略區：河內—雒陽—鄴—陳留—潁川—南陽—汝南",
   notes: [
     "此為第一塊連續可玩區域，不是完整東漢天下地圖。",
     "城市存在與行政背景優先參照《後漢書·郡國志》；座標以考古遺址或現代地理參照點作低精度定位。",
     "陳留漢代故城的精確位置尚有疑義，採低可信度推定點，不可視為已確認遺址座標。",
     "道路距離為沿地形走廊的遊戲用重建估算，不是史書記載里程，也不是兩點直線距離。",
-    "本資料未複製或重新散布 CHGIS 資料。"
+    "本資料未複製或重新散布 CHGIS 資料。",
+    "河內懷縣、汝南平輿與孟津渡均以區域代表點呈現；現代座標不代表東漢城牆、古渡登岸點或精確軍營位置。"
   ],
   nodes: [
     {
@@ -172,6 +173,51 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       historicalNotes: "宛為東漢南陽郡治，並是南陽盆地的重要城市。190年開局實際控制歸屬尚未在本劇本確認，故先列中立，不把袁術屯魯陽誤作宛城控制權。",
       sourceRefs: refs("hou_hanshu_junguo_zhi", "wan_city_archaeology_2024", "wan_city_site_coordinates")
     },
+
+    {
+      id: "node_huai",
+      cityId: "city_huai",
+      name: "懷縣",
+      type: "city",
+      coordinates: { lat: 35.10, lon: 113.34 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -206,
+      validToYear: 220,
+      modernReference: "今河南省焦作市武陟縣西側懷縣故城區域",
+      coordinateBasis: "《武陟縣志》記漢懷縣故城在後世武陟縣西十一里張村；以現代武陟縣代表點向西估算區域位置，僅供戰略地圖定位，非古城測量點。DILA河內郡條目原始座標為GRS67，未直接混用為本圖WGS84座標。",
+      historicalNotes: "懷縣為東漢河內郡治。此節點代表懷縣故城區域，黃河與沁水歷代改道、古城遺址保存狀況均使精確位置仍有不確定性。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "henei_commandery_dila", "huai_county_site_wuzhi_annals", "wuzhi_modern_reference")
+    },
+    {
+      id: "node_pingyu",
+      cityId: "city_pingyu",
+      name: "平輿",
+      type: "city",
+      coordinates: { lat: 32.9584, lon: 114.6303 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -206,
+      validToYear: 220,
+      modernReference: "今河南省駐馬店市平輿縣一帶",
+      coordinateBasis: "以現代平輿縣代表點作汝南地區低可信度區域定位。《讀史方輿紀要》記漢平輿為汝南郡治，但古城相對後世府城的位置與現代縣城是否重合尚未確定；此點不代表漢代城牆精確位置。",
+      historicalNotes: "平輿為漢代汝南郡重要縣邑，並曾為郡治。190年控制權未有足夠證據，開局保持中立。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "pingyu_historical_seat", "pingyu_modern_reference")
+    },
+    {
+      id: "crossing_mengjin",
+      name: "孟津渡區域",
+      type: "river_crossing",
+      coordinates: { lat: 34.8158, lon: 112.6302 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -500,
+      validToYear: 220,
+      modernReference: "今河南省洛陽市孟津區會盟鎮及黃河沿岸",
+      coordinateBasis: "以會盟鎮現代代表點標示孟津渡區域；研究指出黃河南北岸有多處渡口，且古河道變遷使具體登岸點仍有爭議。",
+      historicalNotes: "孟津渡與東漢小平津為不同渡口；本節點只代表孟津渡與孟津關相關的黃河交通區域，不把兩處渡口混為一處，也不指定精確關址。",
+      sourceRefs: refs("mengjin_ferry_eight_passes", "mengjin_ferry_research", "huimeng_modern_reference")
+    },
   ],
   edges: [
     {
@@ -292,5 +338,71 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       historicalNotes: "連接河南尹中牟與潁川郡許縣方向的遊戲路網重建，古道與渡河位置仍待考證。",
       sourceRefs: refs("hou_hanshu_junguo_zhi", "zhongmu_ancient_city", "xu_county_history")
     }
+
+    {
+      id: "road_luoyang_mengjin",
+      from: "node_luoyang",
+      to: "crossing_mengjin",
+      distanceKm: 25,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "雒陽北向孟津渡區域的短程交通走廊估算；非史書里程，也不表示古道線位已確認。",
+      historicalNotes: "連接東漢都城與黃河孟津渡區域；渡口位置會受古河道變遷影響。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "mengjin_ferry_eight_passes", "mengjin_ferry_research")
+    },
+    {
+      id: "road_mengjin_huai",
+      from: "crossing_mengjin",
+      to: "node_huai",
+      distanceKm: 95,
+      routeKind: "river_crossing",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "由孟津渡區域跨黃河連接河內懷縣方向的戰略走廊估算；非史書里程，亦非精確渡船航線。",
+      historicalNotes: "此路段代表洛陽與河內之間的黃河渡運通道；實際渡口與兩岸登岸點需依水文考古再細化。",
+      sourceRefs: refs("henei_commandery_dila", "huai_county_site_wuzhi_annals", "mengjin_ferry_research")
+    },
+    {
+      id: "road_huai_ye",
+      from: "node_huai",
+      to: "node_ye",
+      distanceKm: 210,
+      routeKind: "major_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "河內懷縣向東通往魏郡鄴縣的華北平原戰略走廊估算；非史書里程，也非已確認單一道路線位。",
+      historicalNotes: "擴展河內與冀州南部的戰略連接；沿途渡口與縣邑仍待逐一考證。",
+      sourceRefs: refs("henei_commandery_dila", "ye_county_dila", "hou_hanshu_junguo_zhi")
+    },
+    {
+      id: "road_xu_pingyu",
+      from: "node_xu",
+      to: "node_pingyu",
+      distanceKm: 165,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "許縣南向汝南平輿地區的平原交通走廊估算；非史書里程，古道線位與河流渡點尚未確認。",
+      historicalNotes: "連接潁川與汝南北部的低可信度戰略走廊，不能視為直線行軍路徑。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "xu_county_history", "pingyu_historical_seat")
+    },
+    {
+      id: "road_wan_pingyu",
+      from: "node_wan",
+      to: "node_pingyu",
+      distanceKm: 245,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "南陽盆地東南向汝南地區的區域交通走廊估算；非史書里程，並未將淮河支流與古渡位置假設為已知。",
+      historicalNotes: "連接宛與汝南的南部戰略路廊；沿線縣邑、水系和實際道路仍需分批考證。",
+      sourceRefs: refs("wan_city_archaeology_2024", "pingyu_historical_seat", "hou_hanshu_junguo_zhi")
+    },
   ]
 });
