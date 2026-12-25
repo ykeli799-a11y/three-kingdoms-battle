@@ -302,3 +302,35 @@ test("same-day route crossing with three factions keeps real quarter-end positio
   assert.equal(result.ok, true);
   assert.deepEqual(result.state.armies.map((item) => item.currentNodeId), ["north_road", "south_road", "east_road"]);
 });
+
+
+test("tactical battlefield report drives strategic army casualties and winner", () => {
+  const initial = state();
+  const scan = detectStrategicEncounters(initial.armies, worldMap, [], 3);
+  const battle = {
+    ...scan.created[0],
+    tacticalReport: {
+      schemaVersion: 1,
+      battleId: scan.created[0].id,
+      winnerFactionId: "faction_b",
+      rounds: 4,
+      armyResults: {
+        army_a: { initialTroops: 4500, remainingTroops: 3375, lossRatio: 0.25, morale: 42, defeated: false },
+        army_b: { initialTroops: 4500, remainingTroops: 4050, lossRatio: 0.10, morale: 91, defeated: false }
+      }
+    }
+  };
+  const result = resolvePendingStrategicBattle({ ...initial, pendingBattles: [battle] },
+    battle.id, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.result.winner, "defender");
+  assert.equal(result.result.rounds, 4);
+  assert.equal(result.result.tacticalReport.battleId, battle.id);
+  const a = result.state.armies.find((item) => item.id === "army_a");
+  const b = result.state.armies.find((item) => item.id === "army_b");
+  assert.equal(Object.values(a.troops).reduce((sum, count) => sum + count, 0), 3375);
+  assert.equal(Object.values(b.troops).reduce((sum, count) => sum + count, 0), 4050);
+  assert.equal(a.morale, 42);
+  assert.equal(b.morale, 91);
+  assert.equal(a.status, "retreating");
+});
