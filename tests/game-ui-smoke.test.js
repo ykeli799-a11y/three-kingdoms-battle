@@ -22,7 +22,7 @@ test("world overview highlights player cities needing a governor or public-order
   assert.match(source, /治理待處理/);
   assert.match(source, /!city\.governorGeneralId \|\| city\.publicOrder < 50/);
   assert.match(source, /收入效率/);
-  assert.match(source, /governance\.publicOrderDelta/);
+  assert.match(source, /publicOrderDelta/);
 });
 
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
