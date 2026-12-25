@@ -206,7 +206,7 @@ export function calculateCityEconomy(city, rules, generals = null) {
       governanceIncomeModifier: governance.incomeModifier
     },
     governance,
-    delta: { gold: goldDelta, food: foodDelta, publicOrder: governance.publicOrderDelta },
+    delta: { gold: goldDelta, food: foodDelta },
     projected: {
       gold: Math.max(0, projectedGold),
       food: Math.max(0, projectedFood)
