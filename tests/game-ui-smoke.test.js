@@ -460,3 +460,13 @@ test("strategic battle map markers open a battle command panel with multi-army s
   assert.match(css, /\.battle-side-card/);
   assert.match(css, /\.battle-resolve-button/);
 });
+
+
+test("battle UI supports three-or-more faction pending battles and result history", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /factionArmyIds/);
+  assert.match(source, /winnerFactionId/);
+  assert.match(source, /factionSides\.length >= 3/);
+  assert.match(source, /三方以上混戰/);
+  assert.match(source, /battle\.factions/);
+});
