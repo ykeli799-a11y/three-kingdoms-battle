@@ -130,6 +130,30 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
       if (nodeId) cityByNodeId.set(nodeId, city);
     }
+    // Restore stranded field armies before assigning new missions.
+    for (const army of state.armies
+      .filter((item) => item.factionId === factionId && item.status === "out_of_supply" &&
+        !busyArmyIds.has(item.id))
+      .slice().sort((left, right) => left.id.localeCompare(right.id))) {
+      const city = cityByNodeId.get(army.currentNodeId);
+      if (!city || !Number.isSafeInteger(city.food) || !Number.isSafeInteger(army.food)) continue;
+      const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      if (!Number.isSafeInteger(troopCount) || troopCount <= 0) continue;
+      const dailyFood = Math.ceil(troopCount / 1000 * movementRules.foodPer1000TroopsPerDay);
+      const capacity = dailyFood * movementRules.daysPerTurn;
+      const reserve = Math.max(0, aiRules.armyFoodReserve ?? aiRules.foodReserve ?? 0);
+      const surplus = Math.max(0, city.food - reserve);
+      const foodAmount = Math.min(Math.max(0, capacity - army.food), surplus);
+      if (!Number.isSafeInteger(foodAmount) || foodAmount <= 0) continue;
+      candidates.push({
+        priority: 120,
+        cityId: city.id,
+        order: { type: "SUPPLY_ARMY", armyId: army.id, cityId: city.id, foodAmount },
+        reason: "軍隊在 " + city.name + " 斷糧停滯，優先從城糧庫安全餘糧補給 " + foodAmount + "，恢復行軍能力",
+        estimatedCost: { gold: 0, food: foodAmount },
+        targetCityId: null
+      });
+    }
     const threatenedCities = new Map();
     const addThreat = (city, enemyArmy) => {
       if (!city || !enemyArmy || enemyArmy.factionId === factionId ||
