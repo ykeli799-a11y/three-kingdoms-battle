@@ -328,7 +328,17 @@ function renderCityPanel(city, node) {
   if (currentView === "內政") {
     $("detail-content").innerHTML = cityStats + governanceCard +
       '<div class="section-title">內政指令</div>' +
-      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。</div>' +
+      '<div class="notice">農業影響糧食產出，商業與人口影響金錢收入。建設成本會先扣除，成長效果在本季結算後持續生效。可指定在城武將主持專案：農業看政治、商業與民心看魅力、城防看智力；能力50為基準，成果倍率介於75%至125%。同一名武將每季只能主持一項建設。</div>' +
+      '<div class="field-row"><label for="development-officer">主持內政專案</label><select id="development-officer"><option value="">不指定武將</option>' +
+      (state.generals ?? []).filter((general) => (city.generalIds ?? []).includes(general.id) &&
+        general.factionId === city.ownerFactionId && general.location?.type === "city" &&
+        general.location.id === city.id && ["available", "assigned"].includes(general.status) &&
+        !(state.turn.pendingOrders ?? []).some((order) => order.generalId === general.id &&
+          ["DEVELOP_AGRICULTURE", "DEVELOP_COMMERCE", "RESTORE_PUBLIC_ORDER", "UPGRADE_FORTIFICATION"].includes(order.type))
+      ).map((general) => '<option value="' + htmlEscape(general.id) + '">' + htmlEscape(generalName(general.id)) +
+        '｜政' + number(general.stats?.politics) + ' 魅' + number(general.stats?.charisma) +
+        ' 智' + number(general.stats?.intelligence) + '</option>').join("") +
+      '</select></div>' +
       '<div class="section-title">城市建設</div>' +
       '<div class="action-row"><button data-development="DEVELOP_AGRICULTURE" ' + (controlled ? "" : "disabled") + '>開發農業</button><button data-development="DEVELOP_COMMERCE" ' + (controlled ? "" : "disabled") + '>發展商業</button></div>' +
       '<div class="action-row"><button data-development="RESTORE_PUBLIC_ORDER" ' + (controlled ? "" : "disabled") + '>恢復民心</button><button data-development="UPGRADE_FORTIFICATION" ' + (controlled ? "" : "disabled") + '>修築城防</button></div>' +
@@ -1060,14 +1070,21 @@ function queueDevelopment(cityId, type) {
     UPGRADE_FORTIFICATION: "修築城防"
   };
   if (!labels[type]) return;
+  const generalId = $("development-officer")?.value || null;
+  if (generalId && (state.turn.pendingOrders ?? []).some((order) => order.generalId === generalId &&
+      ["DEVELOP_AGRICULTURE", "DEVELOP_COMMERCE", "RESTORE_PUBLIC_ORDER", "UPGRADE_FORTIFICATION"].includes(order.type))) {
+    setMessage("這名武將本季已主持其他內政專案，請改派其他武將。");
+    return;
+  }
   state = {
     ...state,
     turn: {
       ...state.turn,
-      pendingOrders: [...(state.turn.pendingOrders || []), { type, cityId, levels: 1 }]
+      pendingOrders: [...(state.turn.pendingOrders || []), { type, cityId, levels: 1, ...(generalId ? { generalId } : {}) }]
     }
   };
-  setMessage("已下達命令：" + labels[type] + "。成本與效果將在季度預覽中顯示。");
+  pendingPreview = null;
+  setMessage("已下達命令：" + labels[type] + (generalId ? "，由" + generalName(generalId) + "主持" : "，未指定主持武將") + "。成本與效果將在季度預覽中顯示。");
   render();
 }
 function queueGovernorAppointment(cityId, generalId) {
@@ -1191,7 +1208,10 @@ function makeTurnPreview() {
       return '<div class="report-city">命令：' + commandLabels[order.type] + '，' + htmlEscape(generalName(order.generalId)) + '由' +
         htmlEscape(from?.name || order.fromCityId) + '調往' + htmlEscape(to?.name || order.toCityId) + '。</div>';
     }
-    return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) + '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
+    return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) +
+      (order.officerId ? '｜主持：' + htmlEscape(generalName(order.officerId)) + '（專長 ' + number(order.officerSkill) +
+        '，成果倍率 ' + Math.round((order.officerGainModifier ?? 1) * 100) + '%）' : '｜未指定主持武將') +
+      '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
   }).join("");
   const aiSiegeRows = (result.aiSiegeReports || []).map((report) => {
     const city = state.cities.find((item) => item.id === report.cityId);

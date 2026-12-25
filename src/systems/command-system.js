@@ -95,6 +95,7 @@ export function executeTurnOrders(state, commands, context = {}) {
   let generals = (state.generals ?? []).map(cloneGeneral);
   let hasCreatedArmy = false;
   let hasPersonnelChange = false;
+  const usedDevelopmentOfficerIds = new Set();
   const results = [];
 
   for (let index = 0; index < commands.length; index += 1) {
@@ -174,6 +175,22 @@ export function executeTurnOrders(state, commands, context = {}) {
         return { ok: false, error: "MISSING_CITY_DEVELOPMENT_RULES", failedCommandIndex: index, failedCommand: command };
       }
       const developmentCity = cities[cityIndex];
+      let developmentOfficer = null;
+      if (command.generalId) {
+        developmentOfficer = generals.find((general) => general.id === command.generalId) ?? null;
+        if (!developmentOfficer) {
+          return { ok: false, error: "DEVELOPMENT_OFFICER_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
+        }
+        if (!Array.isArray(developmentCity.generalIds) || !developmentCity.generalIds.includes(developmentOfficer.id) ||
+            developmentOfficer.factionId !== developmentCity.ownerFactionId ||
+            developmentOfficer.location?.type !== "city" || developmentOfficer.location.id !== developmentCity.id ||
+            !["available", "assigned"].includes(developmentOfficer.status)) {
+          return { ok: false, error: "DEVELOPMENT_OFFICER_NOT_STATIONED", failedCommandIndex: index, failedCommand: command };
+        }
+        if (usedDevelopmentOfficerIds.has(developmentOfficer.id)) {
+          return { ok: false, error: "DEVELOPMENT_OFFICER_ALREADY_USED", failedCommandIndex: index, failedCommand: command };
+        }
+      }
       const governor = generals.find((general) =>
         general.id === developmentCity.governorGeneralId &&
         general.factionId === developmentCity.ownerFactionId &&
@@ -186,7 +203,7 @@ export function executeTurnOrders(state, commands, context = {}) {
           ? Math.max(0.85, Math.min(1.15, 1 - (governorPolitics - 50) * 0.002))
           : 1.1;
       const development = applyCityDevelopment(
-        developmentCity, command, context.cityDevelopmentRules, governanceCostModifier
+        developmentCity, command, context.cityDevelopmentRules, governanceCostModifier, developmentOfficer
       );
       if (!development.ok) {
         return {
@@ -200,6 +217,7 @@ export function executeTurnOrders(state, commands, context = {}) {
         };
       }
       cities[cityIndex] = development.city;
+      if (developmentOfficer) usedDevelopmentOfficerIds.add(developmentOfficer.id);
       results.push({ commandIndex: index, ...development.result });
       continue;
     }

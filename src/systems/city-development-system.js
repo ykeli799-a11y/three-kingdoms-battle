@@ -5,6 +5,13 @@ const COMMAND_TO_DEVELOPMENT = Object.freeze({
   UPGRADE_FORTIFICATION: "fortification"
 });
 
+const DEVELOPMENT_OFFICER_STATS = Object.freeze({
+  DEVELOP_AGRICULTURE: "politics",
+  DEVELOP_COMMERCE: "charisma",
+  RESTORE_PUBLIC_ORDER: "charisma",
+  UPGRADE_FORTIFICATION: "intelligence"
+});
+
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -38,7 +45,7 @@ export function validateCityDevelopmentRules(rules) {
  * Apply one city development order to a copy of the city.
  * The caller owns command queuing and committing the returned city.
  */
-export function applyCityDevelopment(city, command, rules, costModifier = 1) {
+export function applyCityDevelopment(city, command, rules, costModifier = 1, officer = null) {
   const ruleCheck = validateCityDevelopmentRules(rules);
   if (!ruleCheck.valid) return { ok: false, error: "INVALID_CITY_DEVELOPMENT_RULES", details: ruleCheck.errors };
   if (!isRecord(city) || typeof city.id !== "string" || city.id.trim().length === 0) {
@@ -65,7 +72,12 @@ export function applyCityDevelopment(city, command, rules, costModifier = 1) {
   if (typeof costModifier !== "number" || !Number.isFinite(costModifier) || costModifier <= 0) {
     return { ok: false, error: "INVALID_GOVERNANCE_COST_MODIFIER" };
   }
-  const gain = development.gainPerLevel * levels;
+  const officerStat = DEVELOPMENT_OFFICER_STATS[command.type];
+  const officerSkill = officer
+    ? Math.max(0, Math.min(100, Number(officer.stats?.[officerStat]) || 0))
+    : null;
+  const officerGainModifier = officer ? 0.75 + officerSkill / 200 : 1;
+  const gain = Math.max(1, Math.floor(development.gainPerLevel * levels * officerGainModifier));
   const goldCost = Math.ceil(development.goldCostPerLevel * levels * costModifier);
   const nextValue = currentValue + gain;
   if (nextValue > development.maximum) {
@@ -88,6 +100,10 @@ export function applyCityDevelopment(city, command, rules, costModifier = 1) {
       gain,
       goldCost,
       governanceCostModifier: costModifier,
+      officerId: officer?.id ?? null,
+      officerStat: officer ? officerStat : null,
+      officerSkill,
+      officerGainModifier: Math.round(officerGainModifier * 1000) / 1000,
       goldRemaining: nextCity.gold
     }
   };

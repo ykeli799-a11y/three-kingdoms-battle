@@ -357,3 +357,7 @@ body{background:#171512;color:#e8dfc9}
 .tactical-hero{cursor:pointer}.tactical-hero circle{stroke:#e9d9ae;stroke-width:1.4;fill:#285f86}.tactical-hero.hostile circle{fill:#8e332d}.tactical-hero text{font:8px sans-serif;text-anchor:middle;fill:#fff;font-weight:800;pointer-events:none}.tactical-hero.selected circle{stroke:#ffe68b;stroke-width:3}.tactical-hero.acted{opacity:.55}.hero-hp-bg{fill:#241d18}.hero-hp{fill:#e2c16e}
 
 .tactical-hero{cursor:pointer}.tactical-hero circle{stroke:#e9d9ae;stroke-width:1.4;fill:#285f86}.tactical-hero.hostile circle{fill:#8e332d}.tactical-hero text{font:8px sans-serif;text-anchor:middle;fill:#fff;font-weight:800;pointer-events:none}.tactical-hero.selected circle{stroke:#ffe68b;stroke-width:3}.tactical-hero.acted{opacity:.55}.hero-hp-bg{fill:#241d18}.hero-hp{fill:#e2c16e}
+
+
+/* Officer-led development selector: keep it usable in the narrow phone panel. */
+.field-row select{min-width:0;max-width:100%;flex:1;background:#f0e5c7;color:#34291d;border:1px solid #a58e60;border-radius:3px;padding:7px;font-size:11px}
