@@ -1070,14 +1070,21 @@ function queueDevelopment(cityId, type) {
     UPGRADE_FORTIFICATION: "修築城防"
   };
   if (!labels[type]) return;
+  const generalId = $("development-officer")?.value || null;
+  if (generalId && (state.turn.pendingOrders ?? []).some((order) => order.generalId === generalId &&
+      ["DEVELOP_AGRICULTURE", "DEVELOP_COMMERCE", "RESTORE_PUBLIC_ORDER", "UPGRADE_FORTIFICATION"].includes(order.type))) {
+    setMessage("這名武將本季已主持其他內政專案，請改派其他武將。");
+    return;
+  }
   state = {
     ...state,
     turn: {
       ...state.turn,
-      pendingOrders: [...(state.turn.pendingOrders || []), { type, cityId, levels: 1 }]
+      pendingOrders: [...(state.turn.pendingOrders || []), { type, cityId, levels: 1, ...(generalId ? { generalId } : {}) }]
     }
   };
-  setMessage("已下達命令：" + labels[type] + "。成本與效果將在季度預覽中顯示。");
+  pendingPreview = null;
+  setMessage("已下達命令：" + labels[type] + (generalId ? "，由" + generalName(generalId) + "主持" : "，未指定主持武將") + "。成本與效果將在季度預覽中顯示。");
   render();
 }
 function queueGovernorAppointment(cityId, generalId) {
