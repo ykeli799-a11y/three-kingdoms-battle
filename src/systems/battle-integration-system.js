@@ -216,3 +216,155 @@ export function applyBattleResultToArmies(armies, result, generals) {
   }
   return { ok: true, armies: nextArmies, generals: nextGenerals, reports };
 }
+
+
+/** Build a serializable encounter with multiple independent armies per faction. */
+export function createMultiArmyBattleEncounter({
+  battleId, battleType = "field", locationNodeId,
+  attackerArmies, defenderArmies, seed = 1
+}, rules) {
+  const errors = [];
+  if (rules?.schemaVersion !== 1) errors.push("Unsupported battle rules schema.");
+  if (typeof battleId !== "string" || !battleId) errors.push("battleId is required.");
+  if (!["field", "city_siege", "pass", "river_crossing"].includes(battleType)) errors.push("Unsupported battleType.");
+  if (typeof locationNodeId !== "string" || !locationNodeId) errors.push("locationNodeId is required.");
+  if (!Array.isArray(attackerArmies) || attackerArmies.length === 0) errors.push("attackerArmies must not be empty.");
+  if (!Array.isArray(defenderArmies) || defenderArmies.length === 0) errors.push("defenderArmies must not be empty.");
+  const attackers = Array.isArray(attackerArmies) ? attackerArmies : [];
+  const defenders = Array.isArray(defenderArmies) ? defenderArmies : [];
+  attackers.forEach((army, index) => errors.push(...validateSide(army, "attackerArmies[" + index + "]")));
+  defenders.forEach((army, index) => errors.push(...validateSide(army, "defenderArmies[" + index + "]")));
+  const all = [...attackers, ...defenders];
+  const ids = all.map((army) => army?.id);
+  if (new Set(ids).size !== ids.length) errors.push("Army IDs must be unique across both sides.");
+  const attackerFaction = attackers[0]?.factionId;
+  const defenderFaction = defenders[0]?.factionId;
+  if (attackers.some((army) => army.factionId !== attackerFaction)) errors.push("All attacking armies must belong to one faction.");
+  if (defenders.some((army) => army.factionId !== defenderFaction)) errors.push("All defending armies must belong to one faction.");
+  if (attackerFaction && attackerFaction === defenderFaction) errors.push("Battle sides must belong to different factions.");
+  if (all.some((army) => army?.currentNodeId !== locationNodeId)) errors.push("Every army must be present at the encounter node.");
+  if (errors.length) return { ok: false, error: "INVALID_MULTI_ARMY_BATTLE", details: errors };
+  return {
+    ok: true,
+    encounter: {
+      schemaVersion: 1, battleId, battleType, locationNodeId, seed,
+      attacker: { factionId: attackerFaction, armies: structuredClone(attackers) },
+      defender: { factionId: defenderFaction, armies: structuredClone(defenders) }
+    }
+  };
+}
+
+/** Resolve combined faction power but calculate losses and morale per army. */
+export function resolveMultiArmyBattleEncounter(encounter, generals, rules) {
+  if (!isRecord(encounter) || encounter.schemaVersion !== 1 ||
+      !Array.isArray(generals) || rules?.schemaVersion !== 1 ||
+      !Array.isArray(encounter.attacker?.armies) || !Array.isArray(encounter.defender?.armies)) {
+    return { ok: false, error: "INVALID_MULTI_ARMY_BATTLE_INPUT" };
+  }
+  const checked = createMultiArmyBattleEncounter({
+    battleId: encounter.battleId, battleType: encounter.battleType,
+    locationNodeId: encounter.locationNodeId,
+    attackerArmies: encounter.attacker.armies,
+    defenderArmies: encounter.defender.armies, seed: encounter.seed
+  }, rules);
+  if (!checked.ok) return checked;
+  const rng = seededRandom(encounter.seed);
+  const attackerPower = encounter.attacker.armies.reduce((sum, army) => sum + sidePower(army, generals, rules), 0);
+  const defenderPower = encounter.defender.armies.reduce((sum, army) => sum + sidePower(army, generals, rules), 0) *
+    (rules.terrainDefense[encounter.battleType] ?? 1);
+  const ratio = attackerPower / Math.max(1, defenderPower);
+  const attackerWins = ratio > 1.04 || (ratio >= 0.96 && rng() >= 0.5);
+  const rounds = Math.max(2, Math.min(rules.maxRounds,
+    Math.round(2 + Math.abs(Math.log(Math.max(0.05, ratio))) * 1.8)));
+  const attackerLossRatio = Math.min(0.62, rules.baseCasualtyRatePerRound * rounds *
+    (0.82 + defenderPower / Math.max(1, attackerPower) * 0.32) * (0.85 + rng() * 0.3));
+  const defenderLossRatio = Math.min(0.62, rules.baseCasualtyRatePerRound * rounds *
+    (0.82 + attackerPower / Math.max(1, defenderPower) * 0.32) * (0.85 + rng() * 0.3));
+  const resolveMembers = (members, lossRatio, sideWon) => {
+    let casualtyCount = 0;
+    const armyResults = members.map((army) => {
+      const losses = applyLosses(army.troops, lossRatio);
+      const fates = resolveOfficerFates(army, generals, lossRatio, sideWon, rng, rules);
+      const morale = Math.max(0, Math.min(100, army.morale + (sideWon ? 8 : -22)));
+      casualtyCount += losses.total;
+      return {
+        armyId: army.id, factionId: army.factionId,
+        survivors: losses.survivors, casualties: losses.casualties,
+        casualtyCount: losses.total, morale, retreat: !sideWon,
+        officerFates: fates.fates, incapacitatedGeneralIds: fates.incapacitated,
+        generalUpdates: fates.generalUpdates
+      };
+    });
+    return {
+      factionId: members[0].factionId,
+      armyIds: armyResults.map((item) => item.armyId),
+      armies: armyResults, casualtyCount, retreat: !sideWon
+    };
+  };
+  return {
+    ok: true,
+    result: {
+      schemaVersion: 1, battleId: encounter.battleId, battleType: encounter.battleType,
+      locationNodeId: encounter.locationNodeId, winner: attackerWins ? "attacker" : "defender",
+      rounds, seed: encounter.seed,
+      sides: {
+        attacker: resolveMembers(encounter.attacker.armies, attackerLossRatio, attackerWins),
+        defender: resolveMembers(encounter.defender.armies, defenderLossRatio, !attackerWins)
+      },
+      power: { attacker: Math.round(attackerPower), defender: Math.round(defenderPower) }
+    }
+  };
+}
+
+/** Apply every participating army exactly once, preserving independent army records. */
+export function applyMultiArmyBattleResultToArmies(armies, result, generals) {
+  if (!Array.isArray(armies) || !Array.isArray(generals) ||
+      !isRecord(result) || result.schemaVersion !== 1 || !isRecord(result.sides)) {
+    return { ok: false, error: "INVALID_MULTI_ARMY_BATTLE_RESULT" };
+  }
+  const members = ["attacker", "defender"].flatMap((side) =>
+    Array.isArray(result.sides[side]?.armies) ? result.sides[side].armies : []);
+  const ids = members.map((member) => member.armyId);
+  if (ids.length < 2 || ids.some((id) => typeof id !== "string" || !id) ||
+      new Set(ids).size !== ids.length) {
+    return { ok: false, error: "INVALID_MULTI_ARMY_BATTLE_PARTICIPANTS" };
+  }
+  const indexes = ids.map((id) => armies.findIndex((army) => army.id === id));
+  if (indexes.some((index) => index < 0)) return { ok: false, error: "BATTLE_ARMY_NOT_FOUND" };
+  const nextArmies = armies.map((army) => ({ ...army, troops: { ...army.troops } }));
+  const nextGenerals = generals.map((general) => ({
+    ...general,
+    ...(isRecord(general.location) ? { location: { ...general.location } } : {}),
+    ...(isRecord(general.stats) ? { stats: { ...general.stats } } : {})
+  }));
+  const reports = [];
+  for (let index = 0; index < members.length; index += 1) {
+    const side = members[index];
+    const army = nextArmies[indexes[index]];
+    if (!isCountMap(side.survivors) || !isCountMap(side.casualties) ||
+        Object.keys(side.survivors).some((key) => !Object.hasOwn(army.troops, key)) ||
+        Object.keys(side.casualties).some((key) => !Object.hasOwn(army.troops, key))) {
+      return { ok: false, error: "BATTLE_RESULT_TROOP_TYPES_MISMATCH" };
+    }
+    for (const type of new Set([...Object.keys(army.troops), ...Object.keys(side.survivors), ...Object.keys(side.casualties)])) {
+      if ((side.survivors[type] ?? 0) + (side.casualties[type] ?? 0) !== (army.troops[type] ?? 0)) {
+        return { ok: false, error: "BATTLE_RESULT_TROOP_TOTAL_MISMATCH" };
+      }
+    }
+    army.troops = { ...side.survivors };
+    army.morale = side.morale;
+    army.status = side.retreat ? "retreating" : "stationed";
+    army.lastBattleId = result.battleId;
+    for (const update of side.generalUpdates ?? []) {
+      const general = nextGenerals.find((item) => item.id === update.generalId);
+      if (!general) return { ok: false, error: "BATTLE_GENERAL_NOT_FOUND" };
+      general.status = update.status;
+      general.location = { ...update.location };
+    }
+    const command = resolveArmyCommander(army, nextGenerals, side.incapacitatedGeneralIds ?? []);
+    if (command.ok) Object.assign(army, command.army);
+    reports.push({ armyId: army.id, casualtyCount: side.casualtyCount,
+      retreat: side.retreat, commanderGeneralId: army.commanderGeneralId ?? null });
+  }
+  return { ok: true, armies: nextArmies, generals: nextGenerals, reports };
+}
