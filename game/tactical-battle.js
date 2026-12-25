@@ -127,6 +127,7 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
     units.push({ id: army.id, armyId: army.id, factionId: army.factionId,
       name: (commander?.name ?? commander?.displayName ?? army.commanderGeneralId) + "之軍",
       commanderGeneralId: army.commanderGeneralId, deputyGeneralIds: deputyIds,
+      deputyNames: deputyIds.map((id, index) => deputies[index]?.name ?? deputies[index]?.displayName ?? id),
       troops: { ...army.troops }, initialTroops: total, hp: total, maxHp: total,
       morale: Math.max(0, Math.min(100, army.morale ?? 70)), attack, leadership, war,
       attackRange: (army.troops.archers ?? 0) > total * 0.18 ? 2 : 1,
@@ -229,7 +230,8 @@ export function renderTacticalBattle(container, state, labels = {}) {
     '</div></div><aside class="tactical-command"><h3>軍令</h3><div class="tactical-mode-hint">' + modeHint + '</div>' +
     (selected ? '<div class="tactical-selected"><strong>' + escapeHtml(selected.name) +
       '</strong><small>兵力 ' + Math.round(selected.hp) + '｜士氣 ' + selected.morale +
-      '｜移動 ' + selected.moveRange + ' 格｜攻擊 ' + selected.attackRange + ' 格</small>' +
+      '｜移動 ' + selected.moveRange + ' 格｜攻擊 ' + selected.attackRange + ' 格' +
+      '｜副將：' + escapeHtml((selected.deputyNames ?? []).join("、") || "未配置") + '</small>' +
       '<div class="tactical-command-buttons"><button data-tactical-mode="move">移動</button>' +
       '<button data-tactical-mode="attack">攻擊</button><button data-tactical-wait>待命</button></div></div>' :
       '<div class="notice">選擇己方軍隊，再下達移動、攻擊或待命命令。</div>') +
