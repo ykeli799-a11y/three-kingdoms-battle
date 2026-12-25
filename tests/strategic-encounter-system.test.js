@@ -190,3 +190,59 @@ test("an army already committed to one battle is not included in a second pendin
   ];
   assert.equal(new Set(allCommitted).size, allCommitted.length);
 });
+
+
+test("three factions meeting at one pass form one multi-faction battle and all armies resolve once", () => {
+  const initial = state();
+  const c = army("army_c", "faction_c", "c");
+  const c2 = army("army_c2", "faction_c", "c2");
+  const armies = [...initial.armies, c, c2];
+  const generalsList = [
+    ...initial.generals,
+    ...["c_leader", "c_deputy", "c2_leader", "c2_deputy"].map((id) => ({
+      id, status: "assigned", location: { type: "army", id: id.startsWith("c2") ? "army_c2" : "army_c" },
+      stats: { leadership: 70, war: 72 }
+    }))
+  ];
+  const scan = detectStrategicEncounters(armies, worldMap, [], 12);
+  assert.equal(scan.created.length, 1);
+  assert.equal(scan.created[0].factionArmyIds.length, 3);
+  assert.equal(scan.created[0].factionArmyIds.find((side) => side.factionId === "faction_c").armyIds.length, 2);
+  const result = resolvePendingStrategicBattle({
+    ...initial, armies, generals: generalsList, pendingBattles: scan.pendingBattles
+  }, scan.created[0].id, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.result.factions.length, 3);
+  assert.equal(result.state.pendingBattles.length, 0);
+  assert.equal(result.state.battleHistory.length, 1);
+  assert.equal(result.reports.length, 4);
+  assert.equal(new Set(result.reports.map((report) => report.armyId)).size, 4);
+});
+
+test("same-day route crossing with three factions keeps real quarter-end positions", () => {
+  const initial = state();
+  const armies = [
+    { ...initial.armies[0], currentNodeId: "north_road", lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 9 }] } },
+    { ...initial.armies[1], currentNodeId: "south_road", lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 9 }] } },
+    { ...army("army_c", "faction_c", "c"), currentNodeId: "east_road",
+      lastMovement: { traversedNodes: [{ nodeId: "pass_hulao", day: 9 }] } }
+  ];
+  const map = { nodes: [
+    { id: "pass_hulao", name: "虎牢關", type: "pass" },
+    { id: "north_road", name: "北路", type: "landmark" },
+    { id: "south_road", name: "南路", type: "landmark" },
+    { id: "east_road", name: "東路", type: "landmark" }
+  ] };
+  const scan = detectStrategicEncounters(armies, map, [], 13);
+  assert.equal(scan.created.length, 1);
+  assert.equal(scan.created[0].routeCrossing, true);
+  const generalsList = [
+    ...initial.generals,
+    { id: "c_leader", status: "assigned", location: { type: "army", id: "army_c" }, stats: { leadership: 70, war: 70 } },
+    { id: "c_deputy", status: "assigned", location: { type: "army", id: "army_c" }, stats: { leadership: 50, war: 50 } }
+  ];
+  const result = resolvePendingStrategicBattle({ ...initial, armies, generals: generalsList,
+    pendingBattles: scan.pendingBattles }, scan.created[0].id, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.state.armies.map((item) => item.currentNodeId), ["north_road", "south_road", "east_road"]);
+});
