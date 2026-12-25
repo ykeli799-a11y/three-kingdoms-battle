@@ -316,3 +316,7 @@ body{background:#171512;color:#e8dfc9}
 .battle-participant span{font-size:10px;color:#e4c18b}
 .battle-participant small{grid-column:1/-1;font-size:9px;color:#aeb7ac;line-height:1.45}
 .battle-resolve-button{width:100%;margin:8px 0;background:linear-gradient(#923f31,#622a23);border-color:#b66d53;color:#fff0d2;padding:11px}
+
+.battle-side-card.faction-side{border-left-color:#a78b56;background:linear-gradient(145deg,#30352f,#252b28)}
+.battle-side-card.faction-side:nth-child(3n+2){border-left-color:#8b6c9e}
+.battle-side-card.faction-side:nth-child(3n){border-left-color:#6f9a8d}
