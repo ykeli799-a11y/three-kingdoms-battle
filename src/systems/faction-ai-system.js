@@ -39,8 +39,89 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       const destination = worldMap.nodes.find((node) => node.id === army.destinationNodeId);
       if (destination?.cityId) reservedTargetCityIds.add(destination.cityId);
     }
+    // Defensive response: an enemy army already marching toward an owned city
+    // or actively besieging it takes precedence over opportunistic expansion.
+    const cityByNodeId = new Map();
+    for (const city of state.cities) {
+      if (city.ownerFactionId !== factionId) continue;
+      const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
+      if (nodeId) cityByNodeId.set(nodeId, city);
+    }
+    const threatenedCities = new Map();
+    const enemyArmies = state.armies.filter((army) =>
+      army.factionId !== factionId &&
+      !["destroyed", "disbanded", "leaderless"].includes(army.status)
+    );
+    for (const enemyArmy of enemyArmies) {
+      const targetNodeId = enemyArmy.destinationNodeId;
+      const threatenedCity = cityByNodeId.get(targetNodeId);
+      if (!threatenedCity || enemyArmy.status !== "marching" && enemyArmy.status !== "out_of_supply") continue;
+      const enemyCommander = state.generals?.find((general) => general.id === enemyArmy.commanderGeneralId);
+      const enemyTroops = Object.values(enemyArmy.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      const enemyPower = enemyTroops * (1 + (enemyCommander?.stats?.leadership ?? 50) / 200 +
+        (enemyCommander?.stats?.war ?? 50) / 400) * (0.5 + (enemyArmy.morale ?? 50) / 200);
+      const current = threatenedCities.get(threatenedCity.id);
+      if (!current || enemyPower > current.enemyPower) {
+        threatenedCities.set(threatenedCity.id, { city: threatenedCity, enemyPower });
+      }
+    }
+    for (const siege of (state.pendingSieges ?? []).filter((item) => item.status === "active")) {
+      const city = state.cities.find((item) => item.id === siege.cityId && item.ownerFactionId === factionId);
+      const enemyArmy = state.armies.find((item) => item.id === siege.attackerArmyId && item.factionId !== factionId);
+      if (!city || !enemyArmy) continue;
+      const commander = state.generals?.find((general) => general.id === enemyArmy.commanderGeneralId);
+      const troops = Object.values(enemyArmy.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      const enemyPower = troops * (1 + (commander?.stats?.leadership ?? 50) / 200 +
+        (commander?.stats?.war ?? 50) / 400) * (0.5 + (enemyArmy.morale ?? 50) / 200);
+      const current = threatenedCities.get(city.id);
+      if (!current || enemyPower > current.enemyPower) threatenedCities.set(city.id, { city, enemyPower });
+    }
+    const defendingArmyIds = new Set();
+    const defenseAssignedCityIds = new Set();
+    const availableDefenders = state.armies
+      .filter((army) => army.factionId === factionId &&
+        ["stationed", "arrived", "retreating"].includes(army.status) &&
+        !busyArmyIds.has(army.id) &&
+        Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0) > 0)
+      .slice()
+      .sort((left, right) => {
+        const leftCount = Object.values(left.troops ?? {}).reduce((sum, count) => sum + count, 0);
+        const rightCount = Object.values(right.troops ?? {}).reduce((sum, count) => sum + count, 0);
+        return rightCount - leftCount || left.id.localeCompare(right.id);
+      });
+    for (const army of availableDefenders) {
+      const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      const commander = state.generals?.find((general) => general.id === army.commanderGeneralId);
+      const armyPower = troopCount * (1 + (commander?.stats?.leadership ?? 50) / 200 +
+        (commander?.stats?.war ?? 50) / 400) * (0.5 + (army.morale ?? 50) / 200);
+      const defenseTargets = [];
+      for (const { city, enemyPower } of threatenedCities.values()) {
+        const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
+        if (!nodeId || nodeId === army.currentNodeId || defenseAssignedCityIds.has(city.id)) continue;
+        const route = findRoute(worldMap, army.currentNodeId, nodeId);
+        if (!route.ok) continue;
+        const cityGarrison = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
+        const totalDefense = cityGarrison * (1 + (city.fortification ?? 0) / 150) *
+          (0.8 + (city.publicOrder ?? 60) / 500);
+        if (totalDefense + armyPower >= enemyPower * 1.15) continue;
+        defenseTargets.push({ city, nodeId, enemyPower, score: route.distanceKm + totalDefense * 0.01 });
+      }
+      defenseTargets.sort((left, right) => left.score - right.score || left.city.id.localeCompare(right.city.id));
+      const target = defenseTargets[0];
+      if (!target) continue;
+      defendingArmyIds.add(army.id);
+      defenseAssignedCityIds.add(target.city.id);
+      candidates.push({
+        priority: 110,
+        cityId: target.city.id,
+        order: { type: "MOVE_ARMY", armyId: army.id, destinationNodeId: target.nodeId },
+        reason: "敵軍正向我方城池推進，調派野戰軍回防 " + target.city.name,
+        estimatedCost: { gold: 0, food: 0 },
+        targetCityId: target.city.id
+      });
+    }
     const fieldArmies = state.armies
-      .filter((army) => army.factionId === factionId)
+      .filter((army) => army.factionId === factionId && !defendingArmyIds.has(army.id))
       .slice()
       .sort((left, right) => {
         const leftCount = Object.values(left.troops ?? {}).reduce((sum, count) => sum + count, 0);

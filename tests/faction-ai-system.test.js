@@ -298,3 +298,79 @@ test("AI does not send a second army to a city already assigned as a marching de
   assert.equal(moves.length, 1);
   assert.notEqual(moves[0].destinationNodeId, "node_chenliu");
 });
+
+
+test("AI recalls a field army to defend an owned city threatened by an enemy march", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  ownCity.nodeId = "node_own";
+  ownCity.garrison = { infantry: 100, cavalry: 0 };
+  enemyCity.nodeId = "node_enemy";
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_own", cityId: "city_ai", name: "Own City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
+      { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35, lon: 111 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
+      { id: "node_field", name: "Field", type: "landmark", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
+    ],
+    edges: [
+      { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true },
+      { id: "edge_field_own", from: "node_field", to: "node_own", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true }
+    ]
+  };
+  state.armies = [
+    { id: "army_ai_defender", factionId: "faction_ai", originCityId: "city_ai", currentNodeId: "node_field", destinationNodeId: null, routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0, routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0, commanderGeneralId: "general_ai_defender", deputyGeneralIds: [], troops: { infantry: 3000, cavalry: 0 }, food: 2000, morale: 75, status: "stationed" },
+    { id: "army_player_attack", factionId: "faction_player", originCityId: "city_player", currentNodeId: "node_enemy", destinationNodeId: "node_own", routeNodeIds: ["node_enemy", "node_field", "node_own"], routeEdgeIds: ["edge_enemy_field", "edge_field_own"], routeDistanceKm: 80, routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0, commanderGeneralId: "general_player_attack", deputyGeneralIds: [], troops: { infantry: 9000, cavalry: 0 }, food: 3000, morale: 90, status: "marching" }
+  ];
+  state.generals = [
+    { id: "general_ai_defender", factionId: "faction_ai", status: "assigned", location: { type: "army", id: "army_ai_defender" }, stats: { leadership: 80, war: 75 } },
+    { id: "general_player_attack", factionId: "faction_player", status: "assigned", location: { type: "army", id: "army_player_attack" }, stats: { leadership: 80, war: 80 } }
+  ];
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.orders[0].type, "MOVE_ARMY");
+  assert.equal(plan.orders[0].armyId, "army_ai_defender");
+  assert.equal(plan.orders[0].destinationNodeId, "node_own");
+  assert.match(plan.decisions[0].reason, /回防/);
+});
+
+test("AI leaves a city alone when its field army and garrison already outweigh the approaching enemy", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  ownCity.nodeId = "node_own";
+  ownCity.garrison = { infantry: 12000, cavalry: 0 };
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  enemyCity.nodeId = "node_enemy";
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_own", cityId: "city_ai", name: "Own City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
+      { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35, lon: 111 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
+      { id: "node_field", name: "Field", type: "landmark", coordinates: { lat: 35.5, lon: 110.5 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
+    ],
+    edges: [
+      { id: "edge_enemy_field", from: "node_enemy", to: "node_field", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true },
+      { id: "edge_field_own", from: "node_field", to: "node_own", distanceKm: 40, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true }
+    ]
+  };
+  state.armies = [
+    { id: "army_ai_safe", factionId: "faction_ai", originCityId: "city_ai", currentNodeId: "node_field", destinationNodeId: null, routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0, routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0, commanderGeneralId: "general_ai_safe", deputyGeneralIds: [], troops: { infantry: 10000, cavalry: 0 }, food: 2000, morale: 80, status: "stationed" },
+    { id: "army_enemy", factionId: "faction_player", originCityId: "city_player", currentNodeId: "node_enemy", destinationNodeId: "node_own", routeNodeIds: ["node_enemy", "node_field", "node_own"], routeEdgeIds: ["edge_enemy_field", "edge_field_own"], routeDistanceKm: 80, routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0, commanderGeneralId: "general_enemy", deputyGeneralIds: [], troops: { infantry: 2000, cavalry: 0 }, food: 2000, morale: 60, status: "marching" }
+  ];
+  state.generals = [
+    { id: "general_ai_safe", factionId: "faction_ai", status: "assigned", location: { type: "army", id: "army_ai_safe" }, stats: { leadership: 80, war: 80 } },
+    { id: "general_enemy", factionId: "faction_player", status: "assigned", location: { type: "army", id: "army_enemy" }, stats: { leadership: 50, war: 50 } }
+  ];
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.ok(plan.orders.every((order) => order.destinationNodeId !== "node_own"));
+});
