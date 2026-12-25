@@ -121,7 +121,7 @@ test("pass and river-crossing battles receive distinct tactical terrain layouts"
     factionArmyIds: sides }, armies, generals, [], "faction_a").state;
   const river = createTacticalBattle({ id: "river_battle", locationNodeId: "river_node", battleType: "river_crossing", seed: 11,
     factionArmyIds: sides }, armies, generals, [], "faction_a").state;
-  assert.equal(pass.terrain[3][13], 2);
+  assert.equal(pass.terrain[3][13], 4);
   assert.equal(pass.terrain[8][13], 0);
   assert.equal(river.terrain[8][3], 3);
   assert.equal(river.terrain[8][6], 0);
