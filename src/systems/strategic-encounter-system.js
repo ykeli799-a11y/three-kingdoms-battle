@@ -11,8 +11,10 @@ function nodeVisits(army) {
       visit && typeof visit.nodeId === "string" && Number.isSafeInteger(visit.day)
     )
     : [];
-  if (army.currentNodeId && !visits.some((visit) => visit.nodeId === army.currentNodeId)) {
-    visits.push({ nodeId: army.currentNodeId, day: null });
+  if (army.currentNodeId) {
+    const currentVisit = visits.find((visit) => visit.nodeId === army.currentNodeId);
+    if (currentVisit) currentVisit.day = null;
+    else visits.push({ nodeId: army.currentNodeId, day: null });
   }
   return visits;
 }
