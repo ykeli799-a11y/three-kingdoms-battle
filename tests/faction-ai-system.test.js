@@ -990,3 +990,64 @@ test("AI does not reinforce a campaign whose marching force already meets the de
     order.type === "MOVE_ARMY" && order.armyId === "army_campaign_reserve"
   ), false);
 });
+
+
+test("AI counts an active siege force before deciding whether to commit reserves", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  ownCity.nodeId = "node_ai";
+  ownCity.garrison = { infantry: 0, cavalry: 0 };
+  enemyCity.nodeId = "node_enemy";
+  enemyCity.garrison = { infantry: 3000, cavalry: 0 };
+  enemyCity.fortification = 0;
+  state.armies = [
+    {
+      id: "army_active_siege", factionId: "faction_ai", originCityId: "city_ai",
+      currentNodeId: "node_enemy", destinationNodeId: null,
+      routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+      routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 50,
+      commanderGeneralId: "general_active_siege", deputyGeneralIds: [],
+      troops: { infantry: 10000, cavalry: 0 }, food: 2000, morale: 80, status: "besieging"
+    },
+    {
+      id: "army_siege_reserve", factionId: "faction_ai", originCityId: "city_ai",
+      currentNodeId: "node_ai", destinationNodeId: null,
+      routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+      routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+      commanderGeneralId: "general_siege_reserve", deputyGeneralIds: [],
+      troops: { infantry: 2000, cavalry: 0 }, food: 1000, morale: 80, status: "stationed"
+    }
+  ];
+  state.generals = state.armies.map((army) => ({
+    id: army.commanderGeneralId, factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: army.id }, stats: { leadership: 80, war: 80 }
+  }));
+  state.pendingBattles = [];
+  state.pendingSieges = [{
+    id: "siege_active", cityId: "city_player",
+    attackerArmyId: "army_active_siege", status: "active"
+  }];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, cityId) => ({
+    id, cityId, name: id, type: "city",
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [node("node_ai", "city_ai"), node("node_enemy", "city_player")],
+    edges: [{
+      id: "road_siege", from: "node_ai", to: "node_enemy",
+      distanceKm: 50, routeKind: "regional_road",
+      evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+    }]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.orders.some((order) =>
+    order.type === "MOVE_ARMY" && order.armyId === "army_siege_reserve"
+  ), false);
+});
