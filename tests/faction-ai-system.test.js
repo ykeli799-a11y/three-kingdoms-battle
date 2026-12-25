@@ -732,3 +732,65 @@ test("AI does not dispatch a field army when its food cannot cover even the near
   );
   assert.equal(plan.orders.some((order) => order.type === "MOVE_ARMY" && order.armyId === "army_ai_starved"), false);
 });
+
+
+test("AI mobilizes from the road-threatened frontline city before drawing troops from the rear", () => {
+  const state = makeState();
+  const frontline = state.cities.find((city) => city.id === "city_ai");
+  frontline.nodeId = "node_front";
+  frontline.governorGeneralId = "front_governor";
+  frontline.generalIds = ["front_commander", "front_deputy_1", "front_deputy_2", "front_governor"];
+  frontline.garrison = { infantry: 5000, cavalry: 0 };
+  frontline.food = 8000;
+
+  const rear = makeCity("city_ai_rear", "faction_ai", {
+    nodeId: "node_rear",
+    governorGeneralId: "rear_governor",
+    generalIds: ["rear_commander", "rear_deputy_1", "rear_deputy_2", "rear_governor"],
+    garrison: { infantry: 3000, cavalry: 0 },
+    food: 8000
+  });
+  state.cities.push(rear);
+  const enemy = state.cities.find((city) => city.id === "city_player");
+  enemy.nodeId = "node_enemy";
+
+  const officersFor = (prefix, cityId) => [
+    { id: prefix + "_commander", factionId: "faction_ai", location: { type: "city", id: cityId }, status: "available", stats: { leadership: 80, war: 80, politics: 30 } },
+    { id: prefix + "_deputy_1", factionId: "faction_ai", location: { type: "city", id: cityId }, status: "available", stats: { leadership: 70, war: 70, politics: 40 } },
+    { id: prefix + "_deputy_2", factionId: "faction_ai", location: { type: "city", id: cityId }, status: "available", stats: { leadership: 60, war: 60, politics: 35 } },
+    { id: prefix + "_governor", factionId: "faction_ai", location: { type: "city", id: cityId }, status: "assigned", officeId: "governor", stats: { leadership: 40, war: 30, politics: 95 } }
+  ];
+  state.generals = [
+    ...officersFor("front", "city_ai"),
+    ...officersFor("rear", "city_ai_rear")
+  ];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, cityId) => ({
+    id, cityId, name: id, type: "city",
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      node("node_front", "city_ai"),
+      node("node_rear", "city_ai_rear"),
+      node("node_enemy", "city_player")
+    ],
+    edges: [
+      { id: "front_road", from: "node_front", to: "node_enemy", distanceKm: 60, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "rear_road", from: "node_rear", to: "node_enemy", distanceKm: 240, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const mobilizations = plan.orders.filter((order) => order.type === "CREATE_ARMY");
+  assert.equal(mobilizations[0]?.cityId, "city_ai");
+  assert.equal(mobilizations[0]?.troopAllocation.infantry, 3040);
+  assert.equal(mobilizations[1]?.cityId, "city_ai_rear");
+  assert.equal(mobilizations[1]?.troopAllocation.infantry, 2440);
+  assert.match(plan.decisions.find((decision) => decision.order.type === "CREATE_ARMY" && decision.cityId === "city_ai")?.reason ?? "", /前線城池/);
+  assert.match(plan.decisions.find((decision) => decision.order.type === "CREATE_ARMY" && decision.cityId === "city_ai_rear")?.reason ?? "", /後方城池/);
+});
