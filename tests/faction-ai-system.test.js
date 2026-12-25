@@ -1318,3 +1318,129 @@ test("AI aggregates multiple hostile siege columns without double-counting the s
   assert.equal(plan.ok, true);
   assert.equal(plan.orders.some((order) => order.type === "MOVE_ARMY"), false);
 });
+
+
+test("AI intercepts a hostile column at a nearby pass when its army can arrive first", () => {
+  const state = makeState();
+  state.cities.find((city) => city.id === "city_ai").nodeId = "node_ai";
+  state.cities.find((city) => city.id === "city_player").nodeId = "node_enemy";
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, type = "landmark", cityId = null) => ({
+    id, name: id, type, ...(cityId ? { cityId } : {}),
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const edge = (id, from, to, distanceKm) => ({
+    id, from, to, distanceKm, routeKind: "major_road", bidirectional: true,
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      node("node_ai", "city", "city_ai"),
+      node("node_enemy", "city", "city_player"),
+      node("node_pass", "pass"),
+      node("node_target")
+    ],
+    edges: [
+      edge("road_ai_pass", "node_ai", "node_pass", 20),
+      edge("road_enemy_pass", "node_enemy", "node_pass", 40),
+      edge("road_pass_target", "node_pass", "node_target", 80)
+    ]
+  };
+  const friendly = {
+    id: "army_interceptor", factionId: "faction_ai", originCityId: "city_ai",
+    currentNodeId: "node_ai", destinationNodeId: null,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_interceptor", deputyGeneralIds: [],
+    troops: { infantry: 5000, cavalry: 0 }, food: 5000, morale: 90, status: "stationed"
+  };
+  const enemy = {
+    id: "army_hostile_column", factionId: "faction_player", originCityId: "city_player",
+    currentNodeId: "node_enemy", destinationNodeId: "node_target",
+    routeNodeIds: ["node_enemy", "node_pass", "node_target"],
+    routeEdgeIds: ["road_enemy_pass", "road_pass_target"], routeDistanceKm: 120,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_hostile", deputyGeneralIds: [],
+    troops: { infantry: 3000, cavalry: 0 }, food: 5000, morale: 90, status: "marching"
+  };
+  state.armies = [friendly, enemy];
+  state.generals = [
+    { id: "general_interceptor", factionId: "faction_ai", status: "assigned",
+      location: { type: "army", id: friendly.id }, stats: { leadership: 80, war: 80 } },
+    { id: "general_hostile", factionId: "faction_player", status: "assigned",
+      location: { type: "army", id: enemy.id }, stats: { leadership: 80, war: 80 } }
+  ];
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const order = plan.orders.find((item) =>
+    item.type === "MOVE_ARMY" && item.armyId === friendly.id
+  );
+  assert.ok(order, JSON.stringify(plan));
+  assert.equal(order.destinationNodeId, "node_pass");
+  assert.match(
+    plan.decisions.find((decision) => decision.order?.armyId === friendly.id)?.reason ?? "",
+    /提前設伏截擊/
+  );
+});
+
+test("AI does not send an understrength or late army to intercept a hostile pass crossing", () => {
+  const state = makeState();
+  state.cities.find((city) => city.id === "city_ai").nodeId = "node_ai";
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, type = "landmark", cityId = null) => ({
+    id, name: id, type, ...(cityId ? { cityId } : {}),
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const edge = (id, from, to, distanceKm) => ({
+    id, from, to, distanceKm, routeKind: "major_road", bidirectional: true,
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [node("node_ai", "city", "city_ai"), node("node_enemy"), node("node_pass", "pass"), node("node_target")],
+    edges: [
+      edge("road_ai_pass", "node_ai", "node_pass", 80),
+      edge("road_enemy_pass", "node_enemy", "node_pass", 40),
+      edge("road_pass_target", "node_pass", "node_target", 80)
+    ]
+  };
+  const friendly = {
+    id: "army_weak_interceptor", factionId: "faction_ai", originCityId: "city_ai",
+    currentNodeId: "node_ai", destinationNodeId: null, routeNodeIds: [], routeEdgeIds: [],
+    routeDistanceKm: 0, routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_weak", deputyGeneralIds: [],
+    troops: { infantry: 1000, cavalry: 0 }, food: 5000, morale: 80, status: "stationed"
+  };
+  const enemy = {
+    id: "army_hostile_column", factionId: "faction_player", originCityId: "city_player",
+    currentNodeId: "node_enemy", destinationNodeId: "node_target",
+    routeNodeIds: ["node_enemy", "node_pass", "node_target"],
+    routeEdgeIds: ["road_enemy_pass", "road_pass_target"], routeDistanceKm: 120,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_hostile", deputyGeneralIds: [],
+    troops: { infantry: 3000, cavalry: 0 }, food: 5000, morale: 90, status: "marching"
+  };
+  state.armies = [friendly, enemy];
+  state.generals = [
+    { id: "general_weak", factionId: "faction_ai", status: "assigned",
+      location: { type: "army", id: friendly.id }, stats: { leadership: 50, war: 50 } },
+    { id: "general_hostile", factionId: "faction_player", status: "assigned",
+      location: { type: "army", id: enemy.id }, stats: { leadership: 80, war: 80 } }
+  ];
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.orders.some((item) =>
+    item.type === "MOVE_ARMY" && item.armyId === friendly.id
+  ), false);
+});
