@@ -576,3 +576,58 @@ test("AI develops commerce when a city's quarterly treasury flow is negative", (
   assert.equal(plan.orders[0].type, "DEVELOP_COMMERCE");
   assert.match(plan.decisions[0].reason, /財政支出超過收入/);
 });
+
+
+test("AI fortifies a road-connected frontline city before expanding its garrison", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  ownCity.nodeId = "node_ai";
+  ownCity.fortification = 20;
+  ownCity.gold = 5000;
+  ownCity.food = 8000;
+  ownCity.publicOrder = 70;
+  enemyCity.nodeId = "node_enemy";
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_ai", cityId: "city_ai", name: "AI City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35.2, lon: 110.3 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ],
+    edges: [{ id: "road_front", from: "node_ai", to: "node_enemy", distanceKm: 80, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, null, null, worldMap
+  );
+  assert.equal(plan.orders[0].type, "UPGRADE_FORTIFICATION");
+  assert.equal(plan.orders[0].cityId, "city_ai");
+  assert.match(plan.decisions[0].reason, /敵對勢力道路威脅/);
+  const execution = executeTurnOrders(state, [plan.orders[0]], { actorFactionId: "faction_ai" });
+  assert.equal(execution.ok, true, JSON.stringify(execution));
+  assert.equal(execution.state.cities.find((city) => city.id === "city_ai").fortification, 25);
+});
+
+test("AI does not spend on frontline fortification when the city is beyond road threat range", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  ownCity.nodeId = "node_ai";
+  ownCity.fortification = 20;
+  enemyCity.nodeId = "node_enemy";
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_ai", cityId: "city_ai", name: "AI City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35.2, lon: 110.3 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ],
+    edges: [{ id: "road_rear", from: "node_ai", to: "node_enemy", distanceKm: 240, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, null, null, worldMap
+  );
+  assert.equal(plan.orders.some((order) => order.type === "UPGRADE_FORTIFICATION"), false);
+});
