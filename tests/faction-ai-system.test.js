@@ -1444,3 +1444,69 @@ test("AI does not send an understrength or late army to intercept a hostile pass
     item.type === "MOVE_ARMY" && item.armyId === friendly.id
   ), false);
 });
+
+
+test("AI assigns the best locally stationed specialist to its city development order", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.food = 1800;
+  city.agriculture = 0;
+  city.governorGeneralId = "general_governor";
+  city.generalIds = ["general_governor", "general_low", "general_high"];
+  state.generals = [
+    { id: "general_governor", name: "太守", factionId: "faction_ai", location: { type: "city", id: city.id }, status: "assigned", stats: { politics: 50, charisma: 50, intelligence: 50 } },
+    { id: "general_low", name: "低政武將", factionId: "faction_ai", location: { type: "city", id: city.id }, status: "available", stats: { politics: 45, charisma: 95, intelligence: 40 } },
+    { id: "general_high", name: "高政武將", factionId: "faction_ai", location: { type: "city", id: city.id }, status: "available", stats: { politics: 92, charisma: 40, intelligence: 70 } }
+  ];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1
+  );
+  const agriculture = plan.orders.find((order) => order.type === "DEVELOP_AGRICULTURE");
+  assert.ok(agriculture);
+  assert.equal(agriculture.generalId, "general_high");
+  assert.match(plan.decisions.find((item) => item.order.type === "DEVELOP_AGRICULTURE").reason, /高政武將主持/);
+  const execution = executeTurnOrders(state, [agriculture], {
+    actorFactionId: "faction_ai", cityDevelopmentRules: CITY_DEVELOPMENT_RULES_V1
+  });
+  assert.equal(execution.ok, true);
+  assert.equal(execution.state.cities.find((item) => item.id === city.id).agriculture, 6);
+});
+
+test("AI never assigns one officer to two city development projects in the same quarter", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  const enemy = state.cities.find((item) => item.id === "city_player");
+  city.nodeId = "node_ai";
+  enemy.nodeId = "node_enemy";
+  city.gold = 3000;
+  city.food = 8000;
+  city.commerce = 0;
+  city.fortification = 20;
+  city.garrison = { infantry: 20000, cavalry: 0 };
+  city.governorGeneralId = "general_specialist";
+  city.generalIds = ["general_specialist"];
+  state.generals = [{
+    id: "general_specialist", name: "專才", factionId: "faction_ai",
+    location: { type: "city", id: city.id }, status: "assigned", officeId: "governor",
+    stats: { politics: 60, charisma: 95, intelligence: 90 }
+  }];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_ai", cityId: "city_ai", name: "AI City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35.2, lon: 110.3 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ],
+    edges: [{ id: "road_front", from: "node_ai", to: "node_enemy", distanceKm: 80, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, null, null, worldMap
+  );
+  const projects = plan.orders.filter((order) =>
+    ["DEVELOP_COMMERCE", "UPGRADE_FORTIFICATION"].includes(order.type)
+  );
+  assert.ok(projects.length >= 2);
+  assert.equal(projects.filter((order) => order.generalId === "general_specialist").length, 1);
+  assert.equal(projects.find((order) => order.generalId === "general_specialist").type, "UPGRADE_FORTIFICATION");
+});
