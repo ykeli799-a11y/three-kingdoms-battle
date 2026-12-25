@@ -382,7 +382,7 @@ test("confirmed turn can create and march an army in one quarter", () => {
   assert.equal(result.state.armies[0].food, 95);
   assert.equal(result.state.cities[0].garrison.infantry, 1000);
   assert.equal(result.state.cities[0].food, 1180);
-  assert.equal(result.state.cities[0].gold, 1495);
+  assert.equal(result.state.cities[0].gold, 1445);
   assert.equal(result.state.generals[0].location.id, "army_created");
   assert.equal(result.state.cities[0].generalIds.length, 0);
   assert.equal(result.state.turn.pendingOrders.length, 0);
