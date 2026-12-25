@@ -8,7 +8,7 @@ import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
 import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js";
 import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { saveGame, loadGame, exportGameSave, importGameSave } from "../src/systems/save-system.js";
-import { validateWorldMap } from "../src/map/geography.js";
+import { findRoute, validateWorldMap } from "../src/map/geography.js";
 import { createScenario190State, SCENARIO_190_METADATA } from "./scenario-190.js";
 import { loadSan11Generals, renderPersonnelView } from "./personnel.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
@@ -31,6 +31,7 @@ let currentView = "天下";
 let pendingPreview = null;
 let san11Generals = [];
 let selectedGeneralId = null;
+let selectedArmyId = null;
 
 function number(value) { return new Intl.NumberFormat("zh-TW").format(value == null ? 0 : value); }
 function htmlEscape(value) { return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll(String.fromCharCode(34), "&quot;").replaceAll(String.fromCharCode(39), "&#39;"); }
@@ -104,6 +105,21 @@ function renderMap() {
     svg.append(svgElement("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "map-road-under" }));
     svg.append(svgElement("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: "map-road" }));
   });
+  const armyRouteLayer = svgElement("g", { class: "army-route-layer", "aria-hidden": "true" });
+  (state.armies ?? []).forEach((army) => {
+    if (!["marching", "out_of_supply"].includes(army.status) || !Array.isArray(army.routeNodeIds) || army.routeNodeIds.length < 2) return;
+    const routePoints = army.routeNodeIds.map((nodeId) => positions.get(nodeId));
+    if (routePoints.some((point) => !point)) return;
+    const pathData = routePoints.map((point, index) =>
+      (index === 0 ? "M" : "L") + point.x.toFixed(1) + " " + point.y.toFixed(1)
+    ).join(" ");
+    armyRouteLayer.append(svgElement("path", {
+      d: pathData,
+      class: "army-route " + (army.factionId === state.playerFactionId ? "player" : "enemy") +
+        (army.id === selectedArmyId ? " selected" : "")
+    }));
+  });
+  svg.append(armyRouteLayer);
   WORLD_GEOGRAPHY_190.nodes.forEach((node) => {
     const p = positions.get(node.id);
     const city = node.cityId ? state.cities.find((item) => item.id === node.cityId) : null;
@@ -148,8 +164,10 @@ function renderMap() {
     if (!p) return;
     const group = svgElement("g", {
       transform: "translate(" + (p.x + 17 + (index % 3) * 10) + " " + (p.y + 19 + Math.floor(index / 3) * 9) + ")",
-      class: "army-map-marker",
-      "aria-label": "軍隊 " + army.id
+      class: "army-map-marker" + (army.id === selectedArmyId ? " selected" : ""),
+      "aria-label": generalName(army.commanderGeneralId) + "之軍，" + number(Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0)) + "人",
+      tabindex: "0",
+      role: "button"
     });
     group.append(svgElement("path", { d: "M0 11 V-13", class: "army-banner-pole" }));
     group.append(svgElement("path", { d: "M1 -12 L18 -9 L13 -2 L1 -4 Z", class: army.factionId === state.playerFactionId ? "army-marker-player" : "army-marker-enemy" }));
@@ -157,6 +175,20 @@ function renderMap() {
     const label = svgElement("text", { x: 20, y: 0 });
     label.textContent = number(Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0)) + "軍";
     group.append(label);
+    const openArmy = (event) => {
+      event.stopPropagation();
+      selectedArmyId = army.id;
+      currentView = "軍事";
+      render();
+      setMessage("已選擇軍隊：" + generalName(army.commanderGeneralId) + "。可查看軍情與行軍路線。");
+    };
+    group.addEventListener("click", openArmy);
+    group.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openArmy(event);
+      }
+    });
     svg.append(group);
   });
   if (mapMode === "overview") {
@@ -189,6 +221,7 @@ function renderMap() {
   $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜仍在擴充的東漢戰略區・色塊非史實國界";
 }
 function selectNode(nodeId) {
+  selectedArmyId = null;
   selectedNodeId = nodeId;
   if (CITY_BY_NODE.has(nodeId) && currentView === "天下") currentView = "內政";
   render();
@@ -534,6 +567,69 @@ function renderWorldOverview() {
   });
 }
 
+function renderArmyPanel(army) {
+  const faction = state.factions.find((item) => item.id === army.factionId);
+  const currentNode = NODE_BY_ID.get(army.currentNodeId);
+  const destination = army.destinationNodeId ? NODE_BY_ID.get(army.destinationNodeId) : null;
+  const troopEntries = Object.entries(army.troops ?? {});
+  const troopCount = troopEntries.reduce((sum, [, count]) => sum + count, 0);
+  const troopRows = troopEntries.map(([type, count]) =>
+    '<div class="order-item"><span>' + htmlEscape(type === "infantry" ? "步兵" : type === "cavalry" ? "騎兵" : type) +
+    '</span><strong>' + number(count) + ' 人</strong></div>'
+  ).join("");
+  const deputies = (army.deputyGeneralIds ?? []).map((id) => generalName(id)).filter(Boolean);
+  const statusLabels = {
+    stationed: "駐紮", marching: "行軍中", arrived: "已抵達",
+    out_of_supply: "補給中斷", retreating: "撤退中", leaderless: "失去主將",
+    destroyed: "全軍覆沒", disbanded: "已解散"
+  };
+  const canCommand = army.factionId === state.playerFactionId &&
+    !["marching", "out_of_supply", "destroyed", "disbanded", "leaderless"].includes(army.status);
+  const route = Array.isArray(army.routeNodeIds) ? army.routeNodeIds : [];
+  const routeLabel = route.length
+    ? route.map((id) => NODE_BY_ID.get(id)?.name || id).join(" → ")
+    : "尚未下達行軍命令";
+  const destinationOptions = canCommand
+    ? WORLD_GEOGRAPHY_190.nodes.filter((target) => target.id !== army.currentNodeId &&
+        findRoute(WORLD_GEOGRAPHY_190, army.currentNodeId, target.id).ok
+      ).map((target) => '<option value="' + htmlEscape(target.id) + '">' + htmlEscape(target.name) + '</option>').join("")
+    : "";
+  $("panel-view").textContent = "軍隊指揮";
+  $("detail-content").innerHTML =
+    '<div class="city-title">' + htmlEscape(generalName(army.commanderGeneralId)) + '之軍</div>' +
+    '<div class="city-subtitle">' + htmlEscape(faction?.name || army.factionId) + '｜' +
+    htmlEscape(statusLabels[army.status] || army.status || "狀態不明") + '</div>' +
+    '<div class="owner-line">目前位置：' + htmlEscape(currentNode?.name || army.currentNodeId) +
+    (destination ? '｜目的地：' + htmlEscape(destination.name) : '') + '</div>' +
+    '<div class="section-title">軍隊編制</div><div class="stat-grid">' +
+    stat("總兵力", troopCount, " 人") + stat("士氣", army.morale, " / 100") +
+    stat("軍糧", army.food) + stat("主將統率", (state.generals.find((general) => general.id === army.commanderGeneralId)?.stats?.leadership ?? 0)) +
+    '</div>' + troopRows +
+    '<div class="section-title">將領</div><div class="order-item"><span>主將</span><strong>' +
+    htmlEscape(generalName(army.commanderGeneralId)) + '</strong></div>' +
+    '<div class="order-item"><span>副將</span><strong>' + htmlEscape(deputies.join("、") || "未配置") + '</strong></div>' +
+    '<div class="section-title">行軍路線</div><div class="notice">' + htmlEscape(routeLabel) +
+    (army.status === "marching" || army.status === "out_of_supply"
+      ? '<p>已行軍 ' + number(Math.round(army.distanceTravelledKm ?? 0)) + ' / ' + number(Math.round(army.routeDistanceKm ?? 0)) +
+        ' 公里；剩餘約 ' + number(Math.max(0, Math.round((army.routeDistanceKm ?? 0) - (army.distanceTravelledKm ?? 0)))) + ' 公里。</p>'
+      : '') + '</div>' +
+    (canCommand
+      ? '<div class="section-title">下達新行軍命令</div><div class="notice">只列出道路網可抵達的地點；行軍、補給與遭遇均於季度結算推進。</div>' +
+        '<div class="army-move-row"><select id="selected-army-destination">' + destinationOptions + '</select>' +
+        '<button id="selected-army-move">下達行軍</button></div>'
+      : '<div class="notice">此軍隊不屬於玩家或目前無法重新下達行軍命令。</div>') +
+    '<button id="back-to-map" class="army-command-button">返回天下地圖</button>';
+  $("selected-army-move")?.addEventListener("click", () => {
+    const target = $("selected-army-destination")?.value;
+    if (target) queueArmyMovement(army.id, target);
+  });
+  $("back-to-map")?.addEventListener("click", () => {
+    selectedArmyId = null;
+    currentView = "天下";
+    render();
+  });
+}
+
 function render() {
   if (!state) {
     setMessage("正在載入初平元年劇本與三國志11武將資料……");
@@ -542,6 +638,12 @@ function render() {
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === currentView));
   renderHeader();
   renderMap();
+  const selectedArmy = selectedArmyId ? (state.armies ?? []).find((army) => army.id === selectedArmyId) : null;
+  if (selectedArmy) {
+    renderArmyPanel(selectedArmy);
+    return;
+  }
+  if (selectedArmyId) selectedArmyId = null;
   const node = NODE_BY_ID.get(selectedNodeId);
   const deployment = DEPLOYMENT_LOCATION_BY_ID.get(selectedNodeId);
   const city = cityForNode(selectedNodeId);
@@ -780,7 +882,7 @@ function save() {
 function load() {
   const result = loadGame(STORAGE, "manual");
   if (!result.ok) { setMessage("讀檔失敗：" + result.error); return; }
-  state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render(); setMessage("已載入本機存檔。");
+  state = result.state; selectedArmyId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render(); setMessage("已載入本機存檔。");
 }
 function downloadJson(raw) {
   const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
@@ -799,12 +901,13 @@ async function importSave(file) {
     const raw = await file.text();
     const result = importGameSave(raw);
     if (!result.ok) { setMessage("匯入失敗：" + result.error); return; }
-    state = result.state; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render();
+    state = result.state; selectedArmyId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render();
     setMessage("匯入成功。請確認劇本與存檔版本後繼續遊玩。");
   } catch { setMessage("無法讀取匯入檔案。"); }
 }
 
 document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
+  selectedArmyId = null;
   currentView = button.dataset.view;
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
   render();
@@ -831,6 +934,7 @@ document.querySelectorAll("[data-start-faction]").forEach((button) => {
   button.addEventListener("click", () => {
     try {
       state = createScenario190State(san11Generals, button.dataset.startFaction);
+      selectedArmyId = null;
       const selectedFaction = state.factions.find((faction) => faction.id === state.playerFactionId);
       selectedGeneralId = selectedFaction?.rulerGeneralId || null;
       const capital = selectedFaction?.capitalCityId;
