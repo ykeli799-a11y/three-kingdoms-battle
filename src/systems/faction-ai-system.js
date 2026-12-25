@@ -229,21 +229,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       .sort((left, right) => right.power - left.power ||
         left.army.id.localeCompare(right.army.id));
     const assignedOffensiveArmyIds = new Set();
-      .filter((army) => army.factionId === factionId &&
-        !defendingArmyIds.has(army.id) && !recoveringArmyIds.has(army.id) &&
-        !busyArmyIds.has(army.id) && ["stationed", "arrived"].includes(army.status))
-      .map((army) => {
-        const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
-        const commander = state.generals?.find((general) => general.id === army.commanderGeneralId);
-        const leadership = commander?.stats?.leadership ?? 50;
-        const war = commander?.stats?.war ?? 50;
-        const power = troopCount * (1 + leadership / 200 + war / 400) *
-          (0.5 + (army.morale ?? 50) / 200);
-        return { army, troopCount, power };
-      })
-      .filter((item) => item.troopCount > 0)
-      .sort((left, right) => right.power - left.power || left.army.id.localeCompare(right.army.id));
-    const assignedOffensiveArmyIds = new Set();
+
     // The assigned set is declared above so campaign support is reserved first.
     // Reinforce campaigns already in motion before opening a new front.
     // Their target is inferred from the stored destination/siege record, so no
