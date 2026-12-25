@@ -3,6 +3,7 @@ import { WORLD_WATERWAYS_190 } from "../src/data/waterways-190.js";
 import { drawMapArtwork } from "./map-art.js";
 import { buildTerritoryCells, factionColor } from "./territory-layer.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
+import { calculateCityEconomy } from "../src/systems/economy-system.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
 import { MILITARY_RULES_V1 } from "../src/data/military-rules.js";
 import { CITY_DEVELOPMENT_RULES_V1 } from "../src/data/city-development-rules.js";
@@ -266,9 +267,20 @@ function renderCityPanel(city, node) {
     stat("駐軍", garrison, "人") + stat("步兵", city.garrison && city.garrison.infantry, "人") + stat("城防", city.fortification, " / 100") + '</div>';
   const governor = (state.generals ?? []).find((general) => general.id === city.governorGeneralId);
   const stationedOfficerCount = (city.generalIds ?? []).length;
+  const governancePreview = calculateCityEconomy(city, ECONOMY_RULES_V1, state.generals ?? []);
+  const governance = governancePreview.ok ? governancePreview.governance : null;
+  const governanceRate = governance ? Math.round(governance.incomeModifier * 100) : 100;
+  const governanceOrder = governance?.publicOrderDelta ?? 0;
   const governanceCard = '<div class="governance-card"><div><small>城池治理</small><strong>' +
     htmlEscape(governor ? generalName(governor.id) : "尚未任命太守") + '</strong><span>' +
-    (governor ? "現任太守" : "需要安排在籍武將") + '｜在城武將 ' + number(stationedOfficerCount) + ' 名</span></div>' +
+    (governor ? "政治 " + number(governance?.governorPolitics) + "｜收入效率 " + governanceRate + "%" :
+      "無太守：收入效率 90%，建設成本 +10%，每季民心 -1") + '｜建設成本 ' +
+    Math.round((governor ? Math.max(0.85, Math.min(1.15, 1 - ((governance?.governorPolitics ?? 50) - 50) * 0.002)) : 1.1) * 100) +
+    '%｜在城武將 ' + number(stationedOfficerCount) + ' 名' +
+    (governanceOrder > 0 ? '｜預計民心 +' + number(governanceOrder) :
+      governanceOrder < 0 && governor ? '｜預計民心 ' + number(governanceOrder) : '') +
+    (governance?.supportOfficerCount ? '｜治理支援 ' + number(governance.supportOfficerCount) + ' 人' : '') +
+    '</span></div>' +
     '<button id="open-personnel" ' + (controlled ? "" : "disabled") + '>人事任命</button></div>';
   if (currentView === "內政") {
     $("detail-content").innerHTML = cityStats + governanceCard +
@@ -567,6 +579,15 @@ function renderWorldOverview() {
   const armyCount = (state.armies || []).filter((army) => army.factionId === state.playerFactionId).length;
   const battleCount = (state.pendingBattles || []).length;
   const siegeCount = (state.pendingSieges || []).length;
+  const governanceAlerts = playerCities.filter((city) =>
+    !city.governorGeneralId || city.publicOrder < 50
+  );
+  const governanceAlertRows = governanceAlerts.map((city) => {
+    const node = WORLD_GEOGRAPHY_190.nodes.find((item) => item.cityId === city.id);
+    const issue = !city.governorGeneralId ? "未任命太守" : "民心偏低";
+    return node ? '<button class="overview-city-link" data-overview-node="' + htmlEscape(node.id) +
+      '">' + htmlEscape(city.name) + '・' + issue + '</button>' : '';
+  }).join("");
   $("panel-view").textContent = "天下";
   $("detail-content").innerHTML =
     '<div class="overview-intro"><small>初平元年・反董卓聯軍</small>' +
@@ -577,6 +598,8 @@ function renderWorldOverview() {
     '<span>' + number(pendingOrders.length) + ' 項待執行命令</span></div></div>' +
     '<div class="overview-section-title">各方諸侯</div>' + factionRows +
     (neutralRows ? '<div class="overview-section-title">中立城池</div><div class="neutral-city-list">' + neutralRows + '</div>' : '') +
+    (governanceAlertRows ? '<div class="overview-section-title">治理待處理</div><div class="neutral-city-list">' +
+      governanceAlertRows + '</div>' : '') +
     '<div class="overview-section-title">戰場情報</div><div class="overview-alerts">' +
     '<div><strong>' + number(battleCount) + '</strong><span>待處理野戰</span></div>' +
     '<div><strong>' + number(siegeCount) + '</strong><span>進行中圍城</span></div></div>' +
@@ -811,11 +834,19 @@ function makeTurnPreview() {
       htmlEscape(generalName(defender?.commanderGeneralId)) + '即將交戰。</div>';
   }).join("");
   const rows = result.cities.map((entry) => {
-    const city = state.cities.find((item) => item.id === entry.cityId);
+    const city = result.preparedState.cities.find((item) => item.id === entry.cityId) ||
+      state.cities.find((item) => item.id === entry.cityId);
     const b = entry.calculation.breakdown, d = entry.calculation.delta;
+    const governance = entry.calculation.governance;
+    const governanceLine = governance?.governed === null ? "" :
+      '<br>治理：太守 ' + (governance?.governed ? htmlEscape(generalName(governance.governorId)) : "未任命") +
+      '｜收入效率 ' + Math.round((governance?.incomeModifier ?? 1) * 100) + '%' +
+      '｜季度民心 ' + ((governance?.publicOrderDelta ?? 0) > 0 ? '+' : '') +
+      number(governance?.publicOrderDelta ?? 0) +
+      (governance?.supportOfficerCount ? '｜在城支援 ' + number(governance.supportOfficerCount) + ' 人' : '');
     return '<div class="report-city"><strong>' + (city ? city.name : entry.cityId) + '</strong><br>金錢：收入 ' + number(b.goldIncome) + '－支出 ' + number(b.goldExpense) + '＝淨變化 ' + number(d.gold) +
       '<br>糧食：產出 ' + number(b.agricultureFoodProduction) + '－消耗 ' + number(b.foodConsumption) + '＝淨變化 ' + number(d.food) +
-      '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
+      governanceLine + '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
   }).join("");
   const commandLabels = {
     RECRUIT_TROOPS: "徵募步兵",

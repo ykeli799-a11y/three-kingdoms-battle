@@ -38,7 +38,7 @@ export function validateCityDevelopmentRules(rules) {
  * Apply one city development order to a copy of the city.
  * The caller owns command queuing and committing the returned city.
  */
-export function applyCityDevelopment(city, command, rules) {
+export function applyCityDevelopment(city, command, rules, costModifier = 1) {
   const ruleCheck = validateCityDevelopmentRules(rules);
   if (!ruleCheck.valid) return { ok: false, error: "INVALID_CITY_DEVELOPMENT_RULES", details: ruleCheck.errors };
   if (!isRecord(city) || typeof city.id !== "string" || city.id.trim().length === 0) {
@@ -62,8 +62,11 @@ export function applyCityDevelopment(city, command, rules) {
   if (!Number.isSafeInteger(city.gold) || city.gold < 0) {
     return { ok: false, error: "INVALID_CITY_GOLD" };
   }
+  if (typeof costModifier !== "number" || !Number.isFinite(costModifier) || costModifier <= 0) {
+    return { ok: false, error: "INVALID_GOVERNANCE_COST_MODIFIER" };
+  }
   const gain = development.gainPerLevel * levels;
-  const goldCost = development.goldCostPerLevel * levels;
+  const goldCost = Math.ceil(development.goldCostPerLevel * levels * costModifier);
   const nextValue = currentValue + gain;
   if (nextValue > development.maximum) {
     return { ok: false, error: "DEVELOPMENT_CAP_REACHED", field: development.field, currentValue, requestedGain: gain, maximum: development.maximum };
@@ -84,6 +87,7 @@ export function applyCityDevelopment(city, command, rules) {
       valueAfter: nextValue,
       gain,
       goldCost,
+      governanceCostModifier: costModifier,
       goldRemaining: nextCity.gold
     }
   };

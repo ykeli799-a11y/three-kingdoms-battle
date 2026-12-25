@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   calculateCityEconomy,
   calculateRecruitment,
-  settleCityEconomy
+  settleCityEconomy,
 } from "../src/systems/economy-system.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 
@@ -38,6 +38,41 @@ test("calculates tax, commerce, agriculture, population and garrison economy", (
   });
   assert.deepEqual(result.delta, { gold: 480, food: 720 });
   assert.deepEqual(result.projected, { gold: 1480, food: 1220 });
+});
+
+test("governor politics and stationed officers affect income and quarterly public order", () => {
+  const city = makeCity({
+    ownerFactionId: "faction_a",
+    governorGeneralId: "governor",
+    generalIds: ["governor", "officer_1", "officer_2"]
+  });
+  const generals = [
+    { id: "governor", factionId: "faction_a", location: { type: "city", id: city.id },
+      stats: { politics: 90, charisma: 90 } },
+    { id: "officer_1", factionId: "faction_a", location: { type: "city", id: city.id },
+      stats: { politics: 90, charisma: 90 } },
+    { id: "officer_2", factionId: "faction_a", location: { type: "city", id: city.id },
+      stats: { politics: 90, charisma: 90 } }
+  ];
+  const projection = calculateCityEconomy(city, ECONOMY_RULES_V1, generals);
+  assert.equal(projection.ok, true);
+  assert.equal(projection.governance.governed, true);
+  assert.equal(projection.governance.supportOfficerCount, 2);
+  assert.equal(projection.governance.incomeModifier, 1.116);
+  assert.equal(projection.governance.publicOrderDelta, 2);
+  const settled = settleCityEconomy(city, ECONOMY_RULES_V1, generals);
+  assert.equal(settled.city.publicOrder, 82);
+  assert.equal(city.publicOrder, 80);
+});
+
+test("an owned city without a governor loses income efficiency and public order", () => {
+  const city = makeCity({ ownerFactionId: "faction_a", generalIds: [] });
+  const projection = calculateCityEconomy(city, ECONOMY_RULES_V1, []);
+  assert.equal(projection.governance.governed, false);
+  assert.equal(projection.governance.incomeModifier, 0.9);
+  assert.equal(projection.governance.publicOrderDelta, -1);
+  const settled = settleCityEconomy(city, ECONOMY_RULES_V1, []);
+  assert.equal(settled.city.publicOrder, 79);
 });
 
 test("economy calculation does not mutate the source city", () => {

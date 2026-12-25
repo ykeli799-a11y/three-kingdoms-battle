@@ -17,6 +17,15 @@ import { createScenario190State, SCENARIO_190_METADATA } from "../game/scenario-
 import { SCENARIO_190_ROSTER_ASSIGNMENTS } from "../src/data/scenario-190-rosters.js";
 import { normalizeGeneralRecords } from "../src/data/generals.js";
 
+test("world overview highlights player cities needing a governor or public-order recovery", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /治理待處理/);
+  assert.match(source, /!city\.governorGeneralId \|\| city\.publicOrder < 50/);
+  assert.match(source, /收入效率/);
+  assert.match(source, /publicOrderDelta/);
+  assert.match(source, /治理：太守/);
+});
+
 test("scenario uses only existing geography nodes and labels sample values as non-historical", () => {
   const state = createTestScenarioState();
   assert.equal(TEST_SCENARIO_METADATA.year, 190);
@@ -49,12 +58,12 @@ test("player can queue city development and preview/settle the investment", () =
   const preview = previewSettlement(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   assert.equal(preview.ok, true);
   assert.equal(preview.commandResults[0].gain, 5);
-  assert.equal(preview.commandResults[0].goldCost, 500);
+  assert.equal(preview.commandResults[0].goldCost, 550);
   assert.equal(state.cities[0].agriculture, 58);
   const settled = settleTurn(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   assert.equal(settled.ok, true);
   assert.equal(settled.state.cities[0].agriculture, 63);
-  assert.equal(settled.state.cities[0].gold, 8000 - 500 + preview.cities[0].calculation.delta.gold);
+  assert.equal(settled.state.cities[0].gold, 8000 - 550 + preview.cities[0].calculation.delta.gold);
 });
 
 test("scenario round-trips through the versioned save envelope", () => {

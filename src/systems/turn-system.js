@@ -193,7 +193,7 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
     }
     cityIds.add(city.id);
 
-    const calculation = calculateCityEconomy(city, economyRules);
+    const calculation = calculateCityEconomy(city, economyRules, preparedState.generals ?? []);
     if (!calculation.ok) {
       errors.push(`City ${city.id} has invalid economy data.`);
       errors.push(...calculation.details);
@@ -357,7 +357,7 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
   const reportCities = [];
 
   for (const city of preview.preparedState.cities) {
-    const result = settleCityEconomy(city, economyRules);
+    const result = settleCityEconomy(city, economyRules, preview.preparedState.generals ?? []);
     if (!result.ok) {
       return {
         ok: false,
@@ -370,6 +370,7 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
       cityId: city.id,
       delta: result.calculation.delta,
       shortage: result.calculation.shortage,
+      governance: result.calculation.governance,
       warnings: result.warnings
     });
   }
