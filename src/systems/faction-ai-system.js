@@ -20,8 +20,8 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
   }
 
   const candidates = [];
+  const hostileCities = state.cities.filter((city) => city.ownerFactionId && city.ownerFactionId !== factionId);
   if (movementRules?.schemaVersion === 1 && worldMap && Array.isArray(state.armies)) {
-    const hostileCities = state.cities.filter((city) => city.ownerFactionId && city.ownerFactionId !== factionId);
     const busyArmyIds = new Set([
       ...(state.pendingBattles ?? []).flatMap((battle) => [battle.attackerArmyId, battle.defenderArmyId]),
       ...(state.pendingSieges ?? []).filter((siege) => siege.status === "active").map((siege) => siege.attackerArmyId)
@@ -309,16 +309,37 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
           );
         const commander = availableOfficers[0];
         if (commander) {
+          const infantry = city.garrison?.infantry ?? 0;
+          const cavalry = city.garrison?.cavalry ?? 0;
+          const totalGarrison = infantry + cavalry;
+          const targetGarrison = Math.floor(city.population * aiRules.targetGarrisonPopulationRate);
+          const cityNodeId = city.nodeId;
+          const frontlineDistance = aiRules.frontlineThreatDistanceKm ?? 120;
+          const nearestHostileDistance = hostileCities.reduce((nearest, hostileCity) => {
+            const hostileNodeId = hostileCity.nodeId ??
+              worldMap.nodes.find((node) => node.type === "city" && node.cityId === hostileCity.id)?.id;
+            if (!cityNodeId || !hostileNodeId) return nearest;
+            const route = findRoute(worldMap, cityNodeId, hostileNodeId);
+            return route.ok ? Math.min(nearest, route.distanceKm) : nearest;
+          }, Number.POSITIVE_INFINITY);
+          const isFrontlineCity = nearestHostileDistance <= frontlineDistance;
+          const reserveRate = isFrontlineCity
+            ? (aiRules.frontlineGarrisonReserveRate ?? 0.35)
+            : (aiRules.rearGarrisonReserveRate ?? 0.1);
+          const minimumReserve = aiRules.minimumCityGarrisonReserve ?? 500;
+          const garrisonReserve = Math.min(
+            totalGarrison,
+            Math.max(minimumReserve, Math.ceil(targetGarrison * reserveRate))
+          );
+          const deployableGarrison = Math.max(0, totalGarrison - garrisonReserve);
           const officeBonus = commander.officeId
             ? (militaryRules.officeTroopLimitBonus?.[commander.officeId] ?? 0)
             : 0;
           const commandLimit = commander.stats.leadership * militaryRules.troopsPerLeadershipPoint + officeBonus;
-          const infantry = city.garrison?.infantry ?? 0;
-          const cavalry = city.garrison?.cavalry ?? 0;
           let troopCount = Math.min(
             aiRules.armyMaxTroops,
             commandLimit,
-            infantry + cavalry
+            deployableGarrison
           );
           const availableFood = Math.max(0, city.food - aiRules.armyFoodReserve);
           const foodDays = Math.min(aiRules.armyFoodDays, movementRules.daysPerTurn);
