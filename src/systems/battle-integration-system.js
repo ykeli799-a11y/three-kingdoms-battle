@@ -87,7 +87,7 @@ export function createBattleEncounter({ battleId, battleType = "field", location
   const errors = [];
   if (rules?.schemaVersion !== 1) errors.push("Unsupported battle rules schema.");
   if (typeof battleId !== "string" || !battleId) errors.push("battleId is required.");
-  if (!["field", "city_siege", "pass"].includes(battleType)) errors.push("Unsupported battleType.");
+  if (!["field", "city_siege", "pass", "river_crossing"].includes(battleType) errors.push("Unsupported battleType.");
   if (typeof locationNodeId !== "string" || !locationNodeId) errors.push("locationNodeId is required.");
   errors.push(...validateSide(attackerArmy, "attackerArmy"), ...validateSide(defenderArmy, "defenderArmy"));
   if (attackerArmy?.factionId === defenderArmy?.factionId) errors.push("Battle sides must belong to different factions.");
