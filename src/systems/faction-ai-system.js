@@ -181,7 +181,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
     // Plan the offensive front as a whole. A city may receive a coordinated
     // force when no single army is strong enough, but only one group is formed
     // for each objective and each army receives at most one order.
-    const fieldArmies = state.armies
+    const availableFieldArmies = state.armies
       .filter((army) => army.factionId === factionId &&
         !defendingArmyIds.has(army.id) && !recoveringArmyIds.has(army.id) &&
         !busyArmyIds.has(army.id) && ["stationed", "arrived"].includes(army.status))
@@ -194,9 +194,42 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
           (0.5 + (army.morale ?? 50) / 200);
         return { army, troopCount, power };
       })
-      .filter((item) => item.troopCount > 0)
-      .sort((left, right) => right.power - left.power || left.army.id.localeCompare(right.army.id));
+      .filter((item) => item.troopCount > 0);
+
+    // Keep one capable army in the strategic rear when the faction has enough
+    // field forces to sustain both an active front and a reserve. This reserve
+    // remains eligible for the defensive response above, but is not consumed
+    // by routine offensives or campaign reinforcement.
+    const frontlineThreatDistance = aiRules.frontlineThreatDistanceKm ?? 120;
+    const rearReserveCandidates = availableFieldArmies
+      .filter((item) => {
+        const currentNode = worldMap.nodes.find((node) => node.id === item.army.currentNodeId);
+        const currentCity = state.cities.find((city) =>
+          city.id === currentNode?.cityId && city.ownerFactionId === factionId
+        );
+        if (!currentCity || !["stationed", "arrived"].includes(item.army.status)) return false;
+        const nearestHostileDistance = hostileCities.reduce((nearest, hostileCity) => {
+          const hostileNodeId = hostileCity.nodeId ??
+            worldMap.nodes.find((node) => node.type === "city" && node.cityId === hostileCity.id)?.id;
+          if (!hostileNodeId) return nearest;
+          const route = findRoute(worldMap, item.army.currentNodeId, hostileNodeId);
+          return route.ok ? Math.min(nearest, route.distanceKm) : nearest;
+        }, Number.POSITIVE_INFINITY);
+        return Number.isFinite(nearestHostileDistance) &&
+          nearestHostileDistance > frontlineThreatDistance;
+      })
+      .sort((left, right) => right.power - left.power ||
+        left.army.id.localeCompare(right.army.id));
+    const strategicReserveArmyIds = new Set();
+    if (availableFieldArmies.length >= 3 && rearReserveCandidates.length > 0) {
+      strategicReserveArmyIds.add(rearReserveCandidates[0].army.id);
+    }
+    const fieldArmies = availableFieldArmies
+      .filter((item) => !strategicReserveArmyIds.has(item.army.id))
+      .sort((left, right) => right.power - left.power ||
+        left.army.id.localeCompare(right.army.id));
     const assignedOffensiveArmyIds = new Set();
+
     // The assigned set is declared above so campaign support is reserved first.
     // Reinforce campaigns already in motion before opening a new front.
     // Their target is inferred from the stored destination/siege record, so no
