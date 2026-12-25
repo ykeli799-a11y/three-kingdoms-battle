@@ -243,8 +243,50 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       });
     };
 
-    // First allocate armies that can independently take a viable objective.
+    // Select the faction's main offensive theater before assigning secondary
+    // objectives. A capital or strategically valuable city can justify a
+    // coordinated force even when a nearer weak city is individually viable.
+    const rankedTheaters = offensiveTargets
+      .map((target) => {
+        const reachable = getReachable(target, fieldArmies);
+        const nearest = reachable[0];
+        return nearest ? {
+          ...target,
+          reachable,
+          campaignScore: nearest.distanceKm + target.defensePower * 0.02 -
+            target.capitalBonus - target.strategicValueBonus
+        } : null;
+      })
+      .filter(Boolean)
+      .sort((left, right) =>
+        left.campaignScore - right.campaignScore ||
+        left.city.id.localeCompare(right.city.id)
+      );
+
+    // Commit at most one coordinated main front per quarter. Pick the
+    // smallest reachable force that clears the safety margin; the remaining
+    // armies can then take independently viable secondary objectives.
+    for (const target of rankedTheaters) {
+      if (target.defenderCount <= 0 || reservedTargetCityIds.has(target.city.id) ||
+          target.reachable.length < 2 ||
+          target.reachable[0].power >= target.defensePower * 0.85) continue;
+      const group = [];
+      let combinedPower = 0;
+      for (const item of target.reachable) {
+        group.push(item);
+        combinedPower += item.power;
+        if (combinedPower >= target.defensePower * 1.15) break;
+      }
+      if (combinedPower < target.defensePower * 1.15 || group.length < 2) continue;
+      for (const item of group) addOffensiveOrder(item, target, true);
+      reservedTargetCityIds.add(target.city.id);
+      break;
+    }
+
+    // After the main theater has its required force, distribute remaining
+    // independent armies to other reachable objectives they can defeat alone.
     for (const item of fieldArmies) {
+      if (assignedOffensiveArmyIds.has(item.army.id)) continue;
       const targets = [];
       for (const target of offensiveTargets) {
         if (reservedTargetCityIds.has(target.city.id) || !target.nodeId ||
@@ -262,26 +304,6 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       const target = targets[0];
       if (!target) continue;
       addOffensiveOrder(item, target, false);
-      reservedTargetCityIds.add(target.city.id);
-    }
-
-    // Remaining forces may combine against a fortified objective. Only send
-    // the smallest reachable group whose combined power reaches the safety
-    // margin; never dispatch a lone weak army on a hopeless assault.
-    const unassigned = fieldArmies.filter((item) => !assignedOffensiveArmyIds.has(item.army.id));
-    for (const target of offensiveTargets) {
-      if (reservedTargetCityIds.has(target.city.id) || target.defenderCount <= 0) continue;
-      const reachable = getReachable(target, unassigned);
-      if (reachable.length < 2 || reachable[0].power >= target.defensePower * 0.85) continue;
-      const group = [];
-      let combinedPower = 0;
-      for (const item of reachable) {
-        group.push(item);
-        combinedPower += item.power;
-        if (combinedPower >= target.defensePower * 1.15) break;
-      }
-      if (combinedPower < target.defensePower * 1.15 || group.length < 2) continue;
-      for (const item of group) addOffensiveOrder(item, target, true);
       reservedTargetCityIds.add(target.city.id);
     }
 
