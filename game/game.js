@@ -458,6 +458,46 @@ function renderCityPanel(city, node) {
   }
   if (currentView === "情報") {
     const cityHistory = SCENARIO_190_HISTORY.cityNotes[city.id];
+    const cityFaction = state.factions.find((faction) => faction.id === city.ownerFactionId);
+    const cityGovernor = state.generals.find((general) => general.id === city.governorGeneralId);
+    const cityRoster = (state.generals ?? []).filter((general) =>
+      general.factionId === city.ownerFactionId &&
+      general.location?.type === "city" && general.location.id === city.id &&
+      (general.status === "available" || general.status === "assigned")
+    );
+    const cityArmies = (state.armies ?? []).filter((army) =>
+      army.currentNodeId === node.id || (Array.isArray(army.routeNodeIds) && army.routeNodeIds.includes(node.id))
+    );
+    const citySieges = (state.pendingSieges ?? []).filter((siege) =>
+      siege.cityId === city.id && siege.status === "active"
+    );
+    const cityBattles = (state.pendingBattles ?? []).filter((battle) =>
+      battle.nodeId === node.id || battle.locationNodeId === node.id || battle.encounterNodeId === node.id
+    );
+    const garrisonTotal = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + Number(count || 0), 0);
+    const intelligenceRows = [
+      '<div class="order-item"><span>目前控制勢力</span><strong>' + htmlEscape(cityFaction?.name || "中立／未確認") + '</strong></div>',
+      '<div class="order-item"><span>太守</span><strong>' + htmlEscape(cityGovernor?.name || "尚未任命") + '</strong></div>',
+      '<div class="order-item"><span>在城可用武將</span><strong>' + number(cityRoster.length) + '</strong></div>',
+      '<div class="order-item"><span>城池駐軍</span><strong>' + number(garrisonTotal) + '</strong></div>',
+      '<div class="order-item"><span>涉及本城的軍隊</span><strong>' + number(cityArmies.length) + '</strong></div>',
+      '<div class="order-item"><span>進行中的圍城</span><strong>' + number(citySieges.length) + '</strong></div>',
+      '<div class="order-item"><span>待處理戰鬥</span><strong>' + number(cityBattles.length) + '</strong></div>'
+    ].join("");
+    const armyIntelligence = cityArmies.map((army) => {
+      const commander = state.generals.find((general) => general.id === army.commanderGeneralId);
+      const faction = state.factions.find((item) => item.id === army.factionId);
+      const locationLabel = army.currentNodeId === node.id ? "目前位於此地" : "行軍路線經過此地";
+      return '<div class="history-leader"><strong>' + htmlEscape(commander?.name || "無主將") + '之軍</strong><span>' +
+        htmlEscape(faction?.name || army.factionId || "未知勢力") + '｜' + htmlEscape(locationLabel) + '</span><small>兵力：' +
+        number(Object.values(army.troops ?? {}).reduce((sum, count) => sum + Number(count || 0), 0)) +
+        '｜士氣：' + number(army.morale ?? 0) + '｜狀態：' + htmlEscape(army.status || "未知") + '</small></div>';
+    }).join("");
+    const siegeIntelligence = citySieges.map((siege) => {
+      const attacker = state.factions.find((faction) => faction.id === siege.attackerFactionId);
+      return '<div class="notice"><strong>' + htmlEscape(attacker?.name || "未知攻方") +
+        '正在圍困本城</strong><p>圍城進度：' + number(siege.progress ?? 0) + '%</p></div>';
+    }).join("");
     const events = SCENARIO_190_HISTORY.events.map((event) =>
       '<article class="history-event"><small>' + htmlEscape(event.date) + '</small><strong>' +
       htmlEscape(event.title) + '</strong><p>' + htmlEscape(event.summary) + '</p></article>'
@@ -485,6 +525,9 @@ function renderCityPanel(city, node) {
       '" target="_blank" rel="noopener noreferrer">' + htmlEscape(source.title) + '</a></div>'
     ).join("");
     $("detail-content").innerHTML = cityStats +
+      '<div class="section-title">即時軍情</div>' + intelligenceRows +
+      (armyIntelligence || '<div class="notice">目前沒有軍隊經過或駐留此地。</div>') +
+      (siegeIntelligence || '<div class="notice">目前沒有圍城威脅。</div>') +
       '<div class="section-title">本城史事</div><div class="notice"><strong>' +
       htmlEscape(cityHistory ? cityHistory.title : "史料待補") + '</strong><p>' +
       htmlEscape(cityHistory ? cityHistory.text : "目前沒有足夠資料確認此地在190年的政治與軍事歸屬。") +
