@@ -85,6 +85,50 @@ test("executes a recruitment order through the economy service", () => {
   assert.equal(result.results[0].troopsAdded, 100);
 });
 
+test("resupplies a stationed friendly army from its city without creating food", () => {
+  const map = makeWorldMap();
+  const city = makeCity("city_a", { ownerFactionId: "faction_a", food: 1200 });
+  const army = makeArmy({ factionId: "faction_a", food: 100, troops: { infantry: 10000 } });
+  const state = { playerFactionId: "faction_a", cities: [city], armies: [army] };
+  const result = executeTurnOrders(state, [{
+    type: "SUPPLY_ARMY", armyId: "army_1", cityId: "city_a", foodAmount: 150
+  }], { worldMap: map, movementRules: MOVEMENT_RULES_V1 });
+  assert.equal(result.ok, true);
+  assert.equal(result.state.armies[0].food, 250);
+  assert.equal(result.state.cities[0].food, 1050);
+  assert.equal(result.results[0].foodTransferred, 150);
+  assert.equal(state.armies[0].food, 100);
+  assert.equal(state.cities[0].food, 1200);
+});
+
+test("army resupply cannot exceed the ninety-day carrying capacity", () => {
+  const map = makeWorldMap();
+  const state = {
+    playerFactionId: "faction_a",
+    cities: [makeCity("city_a", { ownerFactionId: "faction_a", food: 5000 })],
+    armies: [makeArmy({ factionId: "faction_a", food: 80, troops: { infantry: 1000 } })]
+  };
+  const result = executeTurnOrders(state, [{
+    type: "SUPPLY_ARMY", armyId: "army_1", cityId: "city_a", foodAmount: 11
+  }], { worldMap: map, movementRules: MOVEMENT_RULES_V1 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "ARMY_SUPPLY_CAPACITY_EXCEEDED");
+});
+
+test("army resupply requires a friendly city at the army's current location", () => {
+  const map = makeWorldMap();
+  const state = {
+    playerFactionId: "faction_a",
+    cities: [makeCity("city_a", { ownerFactionId: "faction_a", food: 5000 })],
+    armies: [makeArmy({ factionId: "faction_a", status: "marching" })]
+  };
+  const result = executeTurnOrders(state, [{
+    type: "SUPPLY_ARMY", armyId: "army_1", cityId: "city_a", foodAmount: 100
+  }], { worldMap: map, movementRules: MOVEMENT_RULES_V1 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error, "ARMY_NOT_AT_SUPPLY_CITY");
+});
+
 test("executes a movement order through the road graph", () => {
   const map = makeWorldMap();
   const state = { cities: [makeCity()], armies: [makeArmy()] };
