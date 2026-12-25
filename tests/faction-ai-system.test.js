@@ -34,6 +34,63 @@ function makeState() {
   };
 }
 
+test("AI prioritizes resupplying a stranded army at a friendly city while preserving the city reserve", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.nodeId = "node_ai";
+  city.food = 5000;
+  state.armies = [{
+    id: "army_stranded", factionId: "faction_ai", status: "out_of_supply",
+    currentNodeId: "node_ai", destinationNodeId: "node_player",
+    troops: { infantry: 1000 }, food: 0, morale: 45,
+    routeNodeIds: ["node_ai", "node_player"], routeEdgeIds: ["road_ai_player"],
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    routeDistanceKm: 100
+  }];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_ai", cityId: "city_ai", name: "AI城", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "node_player", cityId: "city_player", name: "玩家城", type: "city", coordinates: { lat: 35, lon: 111 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ],
+    edges: [{ id: "road_ai_player", from: "node_ai", to: "node_player", distanceKm: 100, routeKind: "major_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.ok, true);
+  assert.equal(plan.orders[0].type, "SUPPLY_ARMY");
+  assert.equal(plan.orders[0].armyId, "army_stranded");
+  assert.equal(plan.orders[0].foodAmount, 90);
+  assert.equal(plan.decisions[0].priority, 120);
+  const executed = executeTurnOrders(state, [plan.orders[0]], {
+    worldMap, movementRules: MOVEMENT_RULES_V1, actorFactionId: "faction_ai"
+  });
+  assert.equal(executed.ok, true);
+  assert.equal(executed.state.armies[0].food, 90);
+  assert.equal(executed.state.cities.find((item) => item.id === "city_ai").food, 4910);
+});
+
+test("AI does not use its strategic food reserve to resupply a stranded army", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.nodeId = "node_ai";
+  city.food = FACTION_AI_RULES_V1.armyFoodReserve;
+  state.armies = [{
+    id: "army_stranded", factionId: "faction_ai", status: "out_of_supply",
+    currentNodeId: "node_ai", troops: { infantry: 1000 }, food: 0
+  }];
+  const { worldMap } = makeAIMilitaryContext();
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.ok, true);
+  assert.equal(plan.orders.some((order) => order.type === "SUPPLY_ARMY"), false);
+});
+
 test("AI planner is deterministic, faction-scoped and does not mutate state", () => {
   const state = makeState();
   const before = structuredClone(state);
