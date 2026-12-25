@@ -234,7 +234,8 @@ export function waitTacticalHero(state, heroId) {
   hero.acted = true; state.selectedHeroId = null; state.log.unshift(hero.name + "暫守本陣。");
   return { ok: true, state };
 }
-\nexport function selectTacticalUnit(state, unitId) { const unit = unitById(state, unitId); if (!unit || unit.hp <= 0 || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" }; state.selectedUnitId = unitId; state.selectedHeroId = null; state.commandMode = "select"; return { ok: true, state }; }
+
+export function selectTacticalUnit(state, unitId) { const unit = unitById(state, unitId); if (!unit || unit.hp <= 0 || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" }; state.selectedUnitId = unitId; state.selectedHeroId = null; state.commandMode = "select"; return { ok: true, state }; }
 export function waitTacticalUnit(state, unitId) {
   const unit = unitById(state, unitId);
   if (!unit || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" };
@@ -303,7 +304,8 @@ export function renderTacticalBattle(container, state, labels = {}) {
       '<rect x="-13" y="14" width="26" height="3" rx="1" class="unit-hp-bg"/>' +
       '<rect x="-13" y="14" width="' + (26 * unit.hp / unit.maxHp) + '" height="3" rx="1" class="unit-hp"/></g>';
   }).join("");
-  const selected = unitById(state, state.selectedUnitId);\n  const selectedHero = heroById(state, state.selectedHeroId);
+  const selected = unitById(state, state.selectedUnitId);
+  const selectedHero = heroById(state, state.selectedHeroId);
   const unacted = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted).length + (state.heroes ?? []).filter((hero) => hero.factionId === state.playerFactionId && hero.hp > 0 && !hero.acted).length;
   const roster = state.units.map((unit) => '<div class="tactical-roster-row ' +
     (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
