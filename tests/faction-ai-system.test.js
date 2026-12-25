@@ -1510,3 +1510,50 @@ test("AI never assigns one officer to two city development projects in the same 
   assert.equal(projects.filter((order) => order.generalId === "general_specialist").length, 1);
   assert.equal(projects.find((order) => order.generalId === "general_specialist").type, "UPGRADE_FORTIFICATION");
 });
+
+
+test("AI replaces a weak governor when a stationed officer materially improves projected governance", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.governorGeneralId = "governor_weak";
+  city.generalIds = ["governor_weak", "governor_strong", "officer_support"];
+  state.generals = [
+    { id: "governor_weak", factionId: "faction_ai", location: { type: "city", id: city.id },
+      status: "assigned", officeId: "governor", stats: { politics: 35, charisma: 35 } },
+    { id: "governor_strong", factionId: "faction_ai", location: { type: "city", id: city.id },
+      status: "available", stats: { politics: 92, charisma: 90 } },
+    { id: "officer_support", factionId: "faction_ai", location: { type: "city", id: city.id },
+      status: "available", stats: { politics: 70, charisma: 70 } }
+  ];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1
+  );
+  const appointment = plan.orders.find((order) =>
+    order.type === "APPOINT_GOVERNOR" && order.cityId === city.id
+  );
+  assert.ok(appointment);
+  assert.equal(appointment.generalId, "governor_strong");
+  assert.match(plan.decisions.find((item) => item.order === appointment).reason, /治理預估明顯優於現任太守/);
+  const result = executeTurnOrders(state, [appointment], { actorFactionId: "faction_ai" });
+  assert.equal(result.ok, true);
+  assert.equal(result.state.cities.find((item) => item.id === city.id).governorGeneralId, "governor_strong");
+});
+
+test("AI does not churn governor appointments when a candidate offers no material governance improvement", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.governorGeneralId = "governor_current";
+  city.generalIds = ["governor_current", "governor_candidate"];
+  state.generals = [
+    { id: "governor_current", factionId: "faction_ai", location: { type: "city", id: city.id },
+      status: "assigned", officeId: "governor", stats: { politics: 75, charisma: 75 } },
+    { id: "governor_candidate", factionId: "faction_ai", location: { type: "city", id: city.id },
+      status: "available", stats: { politics: 76, charisma: 75 } }
+  ];
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1
+  );
+  assert.equal(plan.orders.some((order) =>
+    order.type === "APPOINT_GOVERNOR" && order.cityId === city.id
+  ), false);
+});
