@@ -337,8 +337,7 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       distanceBasis: "依中牟至許縣之間平原地形走廊估算；非史書里程。",
       historicalNotes: "連接河南尹中牟與潁川郡許縣方向的遊戲路網重建，古道與渡河位置仍待考證。",
       sourceRefs: refs("hou_hanshu_junguo_zhi", "zhongmu_ancient_city", "xu_county_history")
-    }
-
+    },
     {
       id: "road_luoyang_mengjin",
       from: "node_luoyang",
