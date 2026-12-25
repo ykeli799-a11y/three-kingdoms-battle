@@ -86,7 +86,7 @@ test("player can attack an adjacent hostile army and damage is deterministic", (
 test("end player turn runs opposing factions and tactical result records per-army losses", () => {
   const { state } = setup(3);
   state.units.filter((unit) => unit.factionId === state.playerFactionId).forEach((unit) => { unit.acted = true; });
-  state.round = 8;
+  state.heroes.filter((hero) => hero.factionId === state.playerFactionId).forEach((hero) => { hero.acted = true; });\n  state.round = 8;
   const turn = endTacticalPlayerTurn(state);
   assert.equal(turn.ok, true);
   assert.equal(state.finished, true);
