@@ -344,6 +344,57 @@ export function executeTurnOrders(state, commands, context = {}) {
       continue;
     }
 
+    if (command.type === "SUPPLY_ARMY") {
+      const armyIndex = armies.findIndex((army) => army.id === command.armyId);
+      if (armyIndex < 0) {
+        return { ok: false, error: "ARMY_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
+      }
+      const army = armies[armyIndex];
+      const actorFactionId = context.actorFactionId ?? state.playerFactionId;
+      if (actorFactionId && army.factionId !== actorFactionId) {
+        return { ok: false, error: "ARMY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
+      }
+      const cityIndex = cities.findIndex((city) => city.id === command.cityId);
+      if (cityIndex < 0) {
+        return { ok: false, error: "CITY_NOT_FOUND", failedCommandIndex: index, failedCommand: command };
+      }
+      const city = cities[cityIndex];
+      if (actorFactionId && city.ownerFactionId !== actorFactionId) {
+        return { ok: false, error: "CITY_NOT_CONTROLLED_BY_ACTOR", failedCommandIndex: index, failedCommand: command };
+      }
+      if (city.ownerFactionId !== army.factionId) {
+        return { ok: false, error: "CITY_NOT_CONTROLLED_BY_ARMY", failedCommandIndex: index, failedCommand: command };
+      }
+      if (!context.worldMap || !context.movementRules) {
+        return { ok: false, error: "MISSING_MOVEMENT_CONTEXT", failedCommandIndex: index, failedCommand: command };
+      }
+      const cityNodeId = city.nodeId ??
+        context.worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
+      if (!cityNodeId || army.currentNodeId !== cityNodeId ||
+          !["stationed", "arrived"].includes(army.status)) {
+        return { ok: false, error: "ARMY_NOT_AT_SUPPLY_CITY", failedCommandIndex: index, failedCommand: command };
+      }
+      if (!Number.isSafeInteger(command.foodAmount) || command.foodAmount <= 0) {
+        return { ok: false, error: "INVALID_SUPPLY_AMOUNT", failedCommandIndex: index, failedCommand: command };
+      }
+      const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+      const dailyFood = Math.ceil(troopCount / 1000 * context.movementRules.foodPer1000TroopsPerDay);
+      const capacity = dailyFood * context.movementRules.daysPerTurn;
+      const availableCapacity = Math.max(0, capacity - army.food);
+      if (command.foodAmount > availableCapacity) {
+        return { ok: false, error: "ARMY_SUPPLY_CAPACITY_EXCEEDED", failedCommandIndex: index,
+          failedCommand: command, details: ["Army can carry at most " + availableCapacity + " more food."] };
+      }
+      if (command.foodAmount > city.food) {
+        return { ok: false, error: "INSUFFICIENT_CITY_FOOD", failedCommandIndex: index, failedCommand: command };
+      }
+      cities[cityIndex] = { ...city, food: city.food - command.foodAmount };
+      armies[armyIndex] = { ...army, troops: { ...(army.troops ?? {}) }, food: army.food + command.foodAmount };
+      results.push({ commandIndex: index, type: command.type, armyId: army.id, cityId: city.id,
+        foodTransferred: command.foodAmount, armyFood: armies[armyIndex].food, cityFood: cities[cityIndex].food });
+      continue;
+    }
+
     if (command.type === "MOVE_ARMY") {
       const armyIndex = armies.findIndex((army) => army.id === command.armyId);
       if (armyIndex < 0) {
