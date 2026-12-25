@@ -20,8 +20,8 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
   }
 
   const candidates = [];
+  const hostileCities = state.cities.filter((city) => city.ownerFactionId && city.ownerFactionId !== factionId);
   if (movementRules?.schemaVersion === 1 && worldMap && Array.isArray(state.armies)) {
-    const hostileCities = state.cities.filter((city) => city.ownerFactionId && city.ownerFactionId !== factionId);
     const busyArmyIds = new Set([
       ...(state.pendingBattles ?? []).flatMap((battle) => [battle.attackerArmyId, battle.defenderArmyId]),
       ...(state.pendingSieges ?? []).filter((siege) => siege.status === "active").map((siege) => siege.attackerArmyId)
