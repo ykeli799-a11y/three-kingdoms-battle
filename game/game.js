@@ -33,6 +33,7 @@ let pendingPreview = null;
 let san11Generals = [];
 let selectedGeneralId = null;
 let selectedArmyId = null;
+let selectedBattleId = null;
 
 function number(value) { return new Intl.NumberFormat("zh-TW").format(value == null ? 0 : value); }
 function htmlEscape(value) { return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll(String.fromCharCode(34), "&quot;").replaceAll(String.fromCharCode(39), "&#39;"); }
@@ -186,6 +187,7 @@ function renderMap() {
     group.append(label);
     const openArmy = (event) => {
       event.stopPropagation();
+      selectedBattleId = null;
       selectedArmyId = army.id;
       currentView = "軍事";
       render();
@@ -199,6 +201,40 @@ function renderMap() {
       }
     });
     svg.append(group);
+  });
+  (state.pendingBattles ?? []).forEach((battle, index) => {
+    const node = NODE_BY_ID.get(battle.locationNodeId);
+    const p = node ? positions.get(node.id) : null;
+    if (!p) return;
+    const marker = svgElement("g", {
+      transform: "translate(" + (p.x - 18 - (index % 2) * 12) + " " + (p.y - 27 - Math.floor(index / 2) * 11) + ")",
+      class: "battle-map-marker" + (selectedBattleId === battle.id ? " selected" : ""),
+      tabindex: "0", role: "button",
+      "aria-label": "待處理會戰：" + node.name + "，" +
+        ((battle.attackerArmyIds ?? [battle.attackerArmyId]).length +
+         (battle.defenderArmyIds ?? [battle.defenderArmyId]).length) + "支軍隊"
+    });
+    marker.append(svgElement("circle", { cx: 0, cy: 0, r: 15, class: "battle-marker-ring" }));
+    const glyph = svgElement("text", { x: 0, y: 5, class: "battle-marker-glyph", "text-anchor": "middle" });
+    glyph.textContent = "戰";
+    marker.append(glyph);
+    const label = svgElement("text", { x: 18, y: 4, class: "battle-marker-label" });
+    label.textContent = (battle.battleType === "pass" ? "關隘會戰" :
+      battle.battleType === "river_crossing" ? "渡口會戰" : "野戰") + "・待結算";
+    marker.append(label);
+    const openBattle = (event) => {
+      event.stopPropagation();
+      selectedArmyId = null;
+      selectedBattleId = battle.id;
+      currentView = "軍事";
+      render();
+      setMessage("已選擇" + node.name + "的待處理會戰，可檢視雙方軍隊後結算。");
+    };
+    marker.addEventListener("click", openBattle);
+    marker.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openBattle(event); }
+    });
+    svg.append(marker);
   });
   if (mapMode === "overview") {
     SCENARIO_190_DEPLOYMENT_LOCATIONS.filter((location) => location.coordinates && !WORLD_GEOGRAPHY_190.nodes.some((node) => node.cityId && node.coordinates.lat === location.coordinates.lat && node.coordinates.lon === location.coordinates.lon)).forEach((location) => {
@@ -231,6 +267,7 @@ function renderMap() {
 }
 function selectNode(nodeId) {
   selectedArmyId = null;
+  selectedBattleId = null;
   selectedNodeId = nodeId;
   if (CITY_BY_NODE.has(nodeId) && currentView === "天下") currentView = "內政";
   render();
@@ -336,12 +373,19 @@ function renderCityPanel(city, node) {
     }).join("");
     const battles = (state.pendingBattles ?? []).filter((battle) => battle.locationNodeId === node.id);
     const battleRows = battles.map((battle) => {
-      const attacker = (state.armies ?? []).find((army) => army.id === battle.attackerArmyId);
-      const defender = (state.armies ?? []).find((army) => army.id === battle.defenderArmyId);
-      return '<div class="battle-card"><strong>遭遇戰待處理</strong><p>' +
-        htmlEscape(generalName(attacker?.commanderGeneralId)) + ' 對 ' + htmlEscape(generalName(defender?.commanderGeneralId)) +
-        '</p><small>' + (battle.battleType === "pass" ? "關隘遭遇" : "野戰遭遇") + '</small>' +
-        '<button data-resolve-battle="' + htmlEscape(battle.id) + '">進行戰鬥結算</button></div>';
+      const attackerIds = battle.attackerArmyIds ?? [battle.attackerArmyId];
+      const defenderIds = battle.defenderArmyIds ?? [battle.defenderArmyId];
+      const names = (ids) => ids.map((id) => {
+        const army = (state.armies ?? []).find((item) => item.id === id);
+        return generalName(army?.commanderGeneralId);
+      }).join("、");
+      return '<div class="battle-card"><strong>待處理' +
+        (attackerIds.length + defenderIds.length > 2 ? '多軍會戰' : '遭遇戰') + '</strong><p>' +
+        htmlEscape(names(attackerIds)) + ' 對 ' + htmlEscape(names(defenderIds)) +
+        '</p><small>' + (battle.battleType === "pass" ? "關隘遭遇" :
+          battle.battleType === "river_crossing" ? "渡口遭遇" : "野戰遭遇") +
+        '｜' + (attackerIds.length + defenderIds.length) + ' 支軍隊</small>' +
+        '<button data-open-battle="' + htmlEscape(battle.id) + '">檢視戰場與結算</button></div>';
     }).join("");
     const availableGenerals = (state.generals ?? []).filter((general) =>
       controlled && general.factionId === state.playerFactionId && general.location?.type === "city" &&
@@ -388,8 +432,8 @@ function renderCityPanel(city, node) {
         if (select) queueArmyMovement(button.dataset.queueMove, select.value);
       });
     });
-    document.querySelectorAll("[data-resolve-battle]").forEach((button) => {
-      button.addEventListener("click", () => resolveBattle(button.dataset.resolveBattle));
+    document.querySelectorAll("[data-open-battle]").forEach((button) => {
+      button.addEventListener("click", () => openBattlePanel(button.dataset.openBattle));
     });
     document.querySelectorAll("[data-siege-action]").forEach((button) => {
       button.addEventListener("click", () => resolveSiege(button.dataset.siegeId, button.dataset.siegeAction));
@@ -525,12 +569,16 @@ function resolveBattle(battleId) {
   }
   state = result.state;
   const place = NODE_BY_ID.get(result.result.locationNodeId)?.name || result.result.locationNodeId;
-  const winnerArmy = state.armies.find((army) => army.id === (result.result.winner === "attacker"
-    ? result.result.sides.attacker.armyId : result.result.sides.defender.armyId));
+  const winnerSide = result.result.sides[result.result.winner];
+  const winnerMembers = winnerSide.armies ?? [winnerSide];
+  const winnerArmy = state.armies.find((army) => army.id === winnerMembers[0]?.armyId);
   const winnerName = generalName(winnerArmy?.commanderGeneralId);
   const a = result.result.sides.attacker;
   const d = result.result.sides.defender;
-  setMessage(place + "戰鬥結束：" + winnerName + "獲勝。雙方傷亡 " + number(a.casualtyCount) + "／" + number(d.casualtyCount) + " 人。");
+  const casualties = (side) => side.casualtyCount ?? (side.armies ?? []).reduce((sum, member) => sum + (member.casualtyCount ?? 0), 0);
+  selectedBattleId = battleId;
+  setMessage(place + "會戰結束：" + winnerName + "所屬勢力獲勝。雙方傷亡 " +
+    number(casualties(a)) + "／" + number(casualties(d)) + " 人。");
   render();
 }
 
@@ -601,11 +649,115 @@ function renderWorldOverview() {
     (governanceAlertRows ? '<div class="overview-section-title">治理待處理</div><div class="neutral-city-list">' +
       governanceAlertRows + '</div>' : '') +
     '<div class="overview-section-title">戰場情報</div><div class="overview-alerts">' +
-    '<div><strong>' + number(battleCount) + '</strong><span>待處理野戰</span></div>' +
+    '<div><strong>' + number(battleCount) + '</strong><span>待處理會戰</span></div>' +
     '<div><strong>' + number(siegeCount) + '</strong><span>進行中圍城</span></div></div>' +
+    ((state.pendingBattles ?? []).length ? '<div class="battle-list">' +
+      (state.pendingBattles ?? []).map((battle) => {
+        const node = NODE_BY_ID.get(battle.locationNodeId);
+        const count = (battle.attackerArmyIds ?? [battle.attackerArmyId]).length +
+          (battle.defenderArmyIds ?? [battle.defenderArmyId]).length;
+        return '<button class="battle-list-item" data-open-battle="' + htmlEscape(battle.id) + '">' +
+          '<strong>' + htmlEscape(node?.name || battle.locationNodeId) + '・待處理會戰</strong>' +
+          '<small>' + count + ' 支軍隊參戰｜' +
+          (battle.battleType === "pass" ? "關隘" : battle.battleType === "river_crossing" ? "渡口" : "野戰") +
+          '</small></button>';
+      }).join("") + '</div>' : '<div class="notice">目前沒有待處理野戰。</div>') +
+    ((state.battleHistory ?? []).length ? '<div class="section-title">近期戰果</div>' +
+      (state.battleHistory ?? []).slice(-3).reverse().map((battle) => {
+        const node = NODE_BY_ID.get(battle.locationNodeId);
+        const winner = battle.sides?.[battle.winner];
+        const members = winner?.armies ?? (winner ? [winner] : []);
+        const leader = members[0] ? generalName((state.armies ?? []).find((army) => army.id === members[0].armyId)?.commanderGeneralId) : "勝方";
+        const totalLoss = ["attacker", "defender"].reduce((sum, side) => {
+          const value = battle.sides?.[side];
+          return sum + (value?.casualtyCount ?? (value?.armies ?? []).reduce((subtotal, member) => subtotal + (member.casualtyCount ?? 0), 0));
+        }, 0);
+        return '<div class="battle-history-row"><strong>' + htmlEscape(node?.name || battle.locationNodeId) +
+          '・' + htmlEscape(leader) + '勝</strong><small>雙方傷亡 ' + number(totalLoss) + ' 人</small></div>';
+      }).join("") + '</div>' : '') +
     '<div class="notice">地圖目前開放河內、冀州南部、東郡、中原、潁川、南陽與汝南的已建置城池。歷史駐地參照不等於可操作領土；其他州郡仍在擴充中。</div>';
   document.querySelectorAll("[data-overview-node]").forEach((button) => {
     button.addEventListener("click", () => selectNode(button.dataset.overviewNode));
+  });
+  document.querySelectorAll("[data-open-battle]").forEach((button) => {
+    button.addEventListener("click", () => openBattlePanel(button.dataset.openBattle));
+  });
+}
+
+function openBattlePanel(battleId) {
+  selectedArmyId = null;
+  selectedBattleId = battleId;
+  currentView = "軍事";
+  render();
+}
+
+function renderBattlePanel(battleId) {
+  const pending = (state.pendingBattles ?? []).find((battle) => battle.id === battleId) ?? null;
+  const result = pending ? null : (state.battleHistory ?? []).find((battle) => battle.battleId === battleId) ?? null;
+  const record = pending ?? result;
+  if (!record) {
+    selectedBattleId = null;
+    currentView = "天下";
+    render();
+    return;
+  }
+  const node = NODE_BY_ID.get(record.locationNodeId);
+  const attackerIds = pending ? (pending.attackerArmyIds ?? [pending.attackerArmyId]) : [];
+  const defenderIds = pending ? (pending.defenderArmyIds ?? [pending.defenderArmyId]) : [];
+  const sideData = result?.sides ?? null;
+  const sideMarkup = (sideName, title) => {
+    const ids = sideName === "attacker" ? attackerIds : defenderIds;
+    const sideResult = sideData?.[sideName];
+    const members = pending
+      ? ids.map((id) => ({ armyId: id, army: (state.armies ?? []).find((item) => item.id === id), casualtyCount: null, survivors: null }))
+      : (sideResult?.armies ?? (sideResult ? [sideResult] : [])).map((member) => ({
+          ...member, army: (state.armies ?? []).find((item) => item.id === member.armyId)
+        }));
+    const factionId = pending ? members[0]?.army?.factionId : sideResult?.factionId;
+    const faction = (state.factions ?? []).find((item) => item.id === factionId);
+    const total = members.reduce((sum, member) => sum + Object.values(
+      member.army?.troops ?? member.survivors ?? {}
+    ).reduce((subtotal, count) => subtotal + count, 0), 0);
+    const losses = members.reduce((sum, member) => sum + (member.casualtyCount ?? 0), 0);
+    return '<section class="battle-side-card ' + sideName + '"><div class="battle-side-heading">' +
+      '<strong>' + title + '・' + htmlEscape(faction?.name || factionId || "勢力") + '</strong>' +
+      '<span>' + members.length + ' 支軍隊</span></div><div class="battle-side-summary">' +
+      '<b>' + number(total) + '</b><small>' + (pending ? "目前兵力" : "戰後存活") + '</small>' +
+      (pending ? '' : '<b>' + number(losses) + '</b><small>傷亡</small>') + '</div>' +
+      members.map((member) => {
+        const army = member.army;
+        const general = army ? generalName(army.commanderGeneralId) : member.armyId;
+        const deputies = (army?.deputyGeneralIds ?? []).map((id) => generalName(id)).join("、");
+        const count = Object.values(army?.troops ?? member.survivors ?? {}).reduce((sum, value) => sum + value, 0);
+        return '<div class="battle-participant"><strong>' + htmlEscape(general) + '之軍</strong>' +
+          '<span>' + number(pending ? count : member.casualtyCount ?? 0) +
+          (pending ? ' 人' : ' 人傷亡') + '</span><small>' +
+          (army ? '兵力 ' + number(count) + '｜士氣 ' + number(army.morale) +
+            '｜' + (deputies ? '副將：' + htmlEscape(deputies) : '未配置副將') :
+            '軍隊資料已不在目前編制') + '</small></div>';
+      }).join("") + '</section>';
+  };
+  const pendingCount = attackerIds.length + defenderIds.length;
+  const winnerSide = result?.winner === "attacker" ? "進攻方" : result?.winner === "defender" ? "防守方" : "";
+  const heading = pending ? (pendingCount > 2 ? "多軍野戰會戰" : "戰略遭遇戰") : "會戰結果";
+  $("panel-view").textContent = "戰場指揮";
+  $("detail-content").innerHTML =
+    '<div class="battle-panel-title"><small>' + (pending ? "待處理戰事" : "已完成戰事") + '</small><h2>' + heading + '</h2>' +
+    '<p>' + htmlEscape(node?.name || record.locationNodeId) + '｜' +
+    (record.battleType === "pass" ? "關隘地形" : record.battleType === "river_crossing" ? "河渡地形" : "野戰地形") +
+    (record.routeCrossing ? '｜行軍途中接戰' : '') + '</p></div>' +
+    (sideData ? '<div class="battle-result-banner">' + winnerSide + '獲勝｜戰鬥 ' +
+      number(result.rounds) + ' 回合' + '</div>' :
+      '<div class="notice">這場戰鬥在同一戰略節點結算。參戰軍隊仍各自保留編制；戰果不會合併軍隊或改寫其原本季末位置。</div>') +
+    '<div class="battle-sides">' + sideMarkup("attacker", "進攻方") + sideMarkup("defender", "防守方") + '</div>' +
+    (pending ? '<button id="resolve-selected-battle" class="battle-resolve-button">確認並結算這場會戰</button>' :
+      '<div class="notice">戰果已寫入戰史。各軍兵力、士氣與將領狀態已回寫。</div>') +
+    '<button id="back-to-battle-map" class="army-command-button">返回天下地圖</button>';
+  $("resolve-selected-battle")?.addEventListener("click", () => resolveBattle(battleId));
+  $("back-to-battle-map")?.addEventListener("click", () => {
+    selectedBattleId = null;
+    currentView = "天下";
+    render();
   });
 }
 
@@ -680,6 +832,10 @@ function render() {
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item.dataset.view === currentView));
   renderHeader();
   renderMap();
+  if (selectedBattleId) {
+    renderBattlePanel(selectedBattleId);
+    return;
+  }
   const selectedArmy = selectedArmyId ? (state.armies ?? []).find((army) => army.id === selectedArmyId) : null;
   if (selectedArmy) {
     renderArmyPanel(selectedArmy);
@@ -935,7 +1091,7 @@ function save() {
 function load() {
   const result = loadGame(STORAGE, "manual");
   if (!result.ok) { setMessage("讀檔失敗：" + result.error); return; }
-  state = result.state; selectedArmyId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render(); setMessage("已載入本機存檔。");
+  state = result.state; selectedArmyId = null; selectedBattleId = null; selectedGeneralId = state.factions.find((faction) => faction.id === state.playerFactionId)?.rulerGeneralId || null; selectedNodeId = "node_luoyang"; currentView = "天下"; render(); setMessage("已載入本機存檔。");
 }
 function downloadJson(raw) {
   const blob = new Blob([raw], { type: "application/json;charset=utf-8" });
@@ -961,6 +1117,7 @@ async function importSave(file) {
 
 document.querySelectorAll(".nav-item").forEach((button) => button.addEventListener("click", () => {
   selectedArmyId = null;
+  selectedBattleId = null;
   currentView = button.dataset.view;
   document.querySelectorAll(".nav-item").forEach((item) => item.classList.toggle("active", item === button));
   render();
@@ -988,6 +1145,7 @@ document.querySelectorAll("[data-start-faction]").forEach((button) => {
     try {
       state = createScenario190State(san11Generals, button.dataset.startFaction);
       selectedArmyId = null;
+      selectedBattleId = null;
       const selectedFaction = state.factions.find((faction) => faction.id === state.playerFactionId);
       selectedGeneralId = selectedFaction?.rulerGeneralId || null;
       const capital = selectedFaction?.capitalCityId;

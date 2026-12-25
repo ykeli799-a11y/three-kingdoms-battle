@@ -283,3 +283,36 @@ body{background:#171512;color:#e8dfc9}
 /* City governance summary and direct personnel access. */
 .governance-card{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 14px;padding:12px;border:1px solid #766344;border-left:3px solid var(--gold);background:linear-gradient(110deg,#302b20,#222827);border-radius:7px}
 .governance-card>div{display:grid;gap:3px;min-width:0}.governance-card small{color:var(--gold2);font-size:11px;letter-spacing:.08em}.governance-card strong{font-size:15px;color:#f0e5c8}.governance-card span{font-size:11px;color:var(--muted)}.governance-card button{flex:0 0 auto;min-height:38px}
+
+/* Strategic encounter visibility and readable battle reports */
+.battle-map-marker{cursor:pointer;pointer-events:auto;filter:drop-shadow(0 2px 3px #101413cc)}
+.battle-marker-ring{fill:#4b211d;stroke:#f0c17a;stroke-width:2.5}
+.battle-marker-glyph{fill:#fff0d2;font-family:serif;font-size:15px;font-weight:800;pointer-events:none}
+.battle-marker-label{fill:#ffe2b0;font-size:10px;font-weight:700;paint-order:stroke;stroke:#1c211e;stroke-width:3px;stroke-linejoin:round;pointer-events:none}
+.battle-map-marker.selected .battle-marker-ring{stroke:#fff2b4;stroke-width:4;fill:#8e3328}
+.battle-list{display:grid;gap:6px;margin:8px 0}
+.battle-list-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;background:#302b25;border-color:#8b6541;padding:9px}
+.battle-list-item strong{color:#f0d8a8;font-size:11px}
+.battle-list-item small{color:#c3b69a;font-size:9px}
+.battle-history-row{display:flex;justify-content:space-between;gap:8px;padding:7px 2px;border-bottom:1px solid #4a5048}
+.battle-history-row strong{font-size:10px;color:#e4d2a9}
+.battle-history-row small{font-size:9px;color:#aeb3a6}
+.battle-panel-title{padding:12px;background:linear-gradient(145deg,#342c24,#242a27);border:1px solid #796343}
+.battle-panel-title small{color:#d7b879;letter-spacing:1px}
+.battle-panel-title h2{margin:5px 0;color:#f1dfba;font-family:serif;font-size:21px}
+.battle-panel-title p{margin:0;color:#c1b8a3;font-size:11px}
+.battle-result-banner{margin:9px 0;padding:10px;text-align:center;background:#4a3824;border:1px solid #b48a4e;color:#ffe2a5;font-weight:700}
+.battle-sides{display:grid;gap:9px;margin:10px 0}
+.battle-side-card{padding:9px;background:#272e2b;border:1px solid #626c5c;border-left:4px solid #9c7450}
+.battle-side-card.defender{border-left-color:#668b9b}
+.battle-side-heading{display:flex;justify-content:space-between;gap:6px;color:#e9d6ad;font-size:11px}
+.battle-side-heading span{color:#b6b9ad;font-size:9px}
+.battle-side-summary{display:flex;align-items:baseline;gap:5px;margin:7px 0;padding-bottom:7px;border-bottom:1px solid #48514a}
+.battle-side-summary b{font-size:16px;color:#f1dfba}
+.battle-side-summary small{font-size:9px;color:#aeb6a9;margin-right:9px}
+.battle-participant{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:7px 0;border-bottom:1px solid #414943}
+.battle-participant:last-child{border-bottom:0}
+.battle-participant strong{font-size:10px;color:#e9e1cf}
+.battle-participant span{font-size:10px;color:#e4c18b}
+.battle-participant small{grid-column:1/-1;font-size:9px;color:#aeb7ac;line-height:1.45}
+.battle-resolve-button{width:100%;margin:8px 0;background:linear-gradient(#923f31,#622a23);border-color:#b66d53;color:#fff0d2;padding:11px}
