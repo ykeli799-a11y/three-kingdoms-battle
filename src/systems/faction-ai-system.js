@@ -77,6 +77,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       if (!current || enemyPower > current.enemyPower) threatenedCities.set(city.id, { city, enemyPower });
     }
     const defendingArmyIds = new Set();
+    const defenseAssignedCityIds = new Set();
     const availableDefenders = state.armies
       .filter((army) => army.factionId === factionId &&
         ["stationed", "arrived", "retreating"].includes(army.status) &&
@@ -96,7 +97,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       const defenseTargets = [];
       for (const { city, enemyPower } of threatenedCities.values()) {
         const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
-        if (!nodeId || nodeId === army.currentNodeId || reservedTargetCityIds.has(city.id)) continue;
+        if (!nodeId || nodeId === army.currentNodeId || defenseAssignedCityIds.has(city.id)) continue;
         const route = findRoute(worldMap, army.currentNodeId, nodeId);
         if (!route.ok) continue;
         const cityGarrison = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
@@ -109,7 +110,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       const target = defenseTargets[0];
       if (!target) continue;
       defendingArmyIds.add(army.id);
-      reservedTargetCityIds.add(target.city.id);
+      defenseAssignedCityIds.add(target.city.id);
       candidates.push({
         priority: 110,
         cityId: target.city.id,
