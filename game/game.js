@@ -846,7 +846,10 @@ function makeTurnPreview() {
       (governance?.supportOfficerCount ? '｜在城支援 ' + number(governance.supportOfficerCount) + ' 人' : '');
     return '<div class="report-city"><strong>' + (city ? city.name : entry.cityId) + '</strong><br>金錢：收入 ' + number(b.goldIncome) + '－支出 ' + number(b.goldExpense) + '＝淨變化 ' + number(d.gold) +
       '<br>糧食：產出 ' + number(b.agricultureFoodProduction) + '－消耗 ' + number(b.foodConsumption) + '＝淨變化 ' + number(d.food) +
-      governanceLine + '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
+      '<br>人口：' + number(city?.population ?? 0) + ' → ' + number(city?.population + entry.calculation.effects.populationDelta) +
+      '（' + (entry.calculation.effects.populationDelta > 0 ? '+' : '') + number(entry.calculation.effects.populationDelta) + '）' +
+      '<br>民心：' + number(city?.publicOrder ?? 0) + ' → ' +
+      number(entry.calculation.projected.publicOrder) + governanceLine + '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
   }).join("");
   const commandLabels = {
     RECRUIT_TROOPS: "徵募步兵",

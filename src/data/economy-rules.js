@@ -30,5 +30,11 @@ export const ECONOMY_RULES_V1 = Object.freeze({
     maxTroopsPerTurn: 5000,
     maxPopulationRate: 0.02,
     publicOrderLossPer1000: 1.5
+  },
+  population: {
+    growthRatePerQuarter: 0.002,
+    minimumPublicOrderForGrowth: 50,
+    maxLossRatePerQuarter: 0.02,
+    maxPublicOrderLossPerQuarter: 15
   }
 });

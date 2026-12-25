@@ -37,7 +37,7 @@ test("calculates tax, commerce, agriculture, population and garrison economy", (
     foodConsumption: 280
   });
   assert.deepEqual(result.delta, { gold: 480, food: 720 });
-  assert.deepEqual(result.projected, { gold: 1480, food: 1220 });
+  assert.deepEqual(result.projected, { gold: 1480, food: 1220, population: 100120, publicOrder: 80 });
 });
 
 test("governor politics and stationed officers affect income and quarterly public order", () => {
@@ -80,6 +80,51 @@ test("economy calculation does not mutate the source city", () => {
   const before = structuredClone(city);
   calculateCityEconomy(city, ECONOMY_RULES_V1);
   assert.deepEqual(city, before);
+});
+
+test("food surplus and stable public order support capped quarterly population growth", () => {
+  const city = makeCity({ population: 100000, food: 1000, agriculture: 50, publicOrder: 80 });
+  const result = settleCityEconomy(city, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.calculation.effects.populationGrowth, 120);
+  assert.equal(result.calculation.effects.populationLoss, 0);
+  assert.equal(result.city.population, 100120);
+  assert.equal(city.population, 100000);
+});
+
+test("food shortage reduces public order and population instead of allowing endless growth", () => {
+  const city = makeCity({
+    population: 100000, publicOrder: 80, food: 0,
+    agriculture: 0, garrison: { infantry: 4000 }
+  });
+  const result = settleCityEconomy(city, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.calculation.effects.populationGrowth, 0);
+  assert.equal(result.calculation.effects.populationLoss, 2000);
+  assert.equal(result.city.population, 98000);
+  assert.equal(result.city.publicOrder, 70);
+  assert.ok(result.warnings.includes("POPULATION_DECLINE"));
+  assert.ok(result.warnings.includes("PUBLIC_ORDER_DECLINE"));
+});
+
+test("stored food absorbs a seasonal deficit before hardship affects people", () => {
+  const city = makeCity({
+    population: 100000, publicOrder: 80, food: 500,
+    agriculture: 0, garrison: { infantry: 4000 }
+  });
+  const result = settleCityEconomy(city, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.city.food, 220);
+  assert.equal(result.calculation.effects.populationLoss, 0);
+  assert.equal(result.calculation.effects.foodShortagePublicOrderLoss, 0);
+  assert.equal(result.city.publicOrder, 80);
+});
+
+test("low public order prevents population growth even when food is abundant", () => {
+  const city = makeCity({ population: 100000, publicOrder: 40, food: 5000 });
+  const result = settleCityEconomy(city, ECONOMY_RULES_V1);
+  assert.equal(result.calculation.effects.populationGrowth, 0);
+  assert.equal(result.city.population, 100000);
 });
 
 test("settlement clamps resources at zero and reports shortages", () => {
