@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit,
+  endTacticalPlayerTurn, tacticalBattleReport
+} from "../game/tactical-battle.js";
+
+function army(id, factionId, overrides = {}) {
+  return { id, factionId, currentNodeId: "node_hulao",
+    commanderGeneralId: id + "_chief", deputyGeneralIds: [id + "_deputy1", id + "_deputy2"],
+    troops: { infantry: 4000, archers: 1000 }, morale: 78, status: "arrived", ...overrides };
+}
+function generalsFor(armies) {
+  return armies.flatMap((army) => [army.commanderGeneralId, ...army.deputyGeneralIds].map((id, index) => ({
+    id, name: id, stats: { war: 65 + index * 3, leadership: 70 + index * 2 }
+  })));
+}
+function setup(sideCount = 2) {
+  const armies = [];
+  const sides = [];
+  for (let i = 0; i < sideCount; i += 1) {
+    const item = army("army_" + i, "faction_" + i);
+    armies.push(item);
+    sides.push({ factionId: item.factionId, armyIds: [item.id] });
+  }
+  const battle = { id: "battle_tactical_test", locationNodeId: "node_hulao",
+    battleType: "pass", seed: 6490, factionArmyIds: sides };
+  const result = createTacticalBattle(battle, armies, generalsFor(armies),
+    sides.map((side) => ({ id: side.factionId, name: side.factionId })), "faction_0");
+  assert.equal(result.ok, true);
+  return { state: result.state, armies };
+}
+
+test("tactical deployment keeps each army and its commander plus up to two deputies together", () => {
+  const { state } = setup(3);
+  assert.equal(state.units.length, 3);
+  assert.equal(new Set(state.units.map((unit) => unit.armyId)).size, 3);
+  assert.equal(new Set(state.units.map((unit) => unit.factionId)).size, 3);
+  assert.deepEqual(state.units[0].deputyGeneralIds, ["army_0_deputy1", "army_0_deputy2"]);
+  assert.equal(state.width, 28);
+  assert.equal(state.height, 18);
+});
+
+test("player army can be selected, move once, and retain its original army identity", () => {
+  const { state } = setup();
+  const unit = state.units.find((item) => item.factionId === state.playerFactionId);
+  assert.equal(selectTacticalUnit(state, unit.id).ok, true);
+  let destination = null;
+  for (let y = 1; y < state.height - 1 && !destination; y += 1) {
+    for (let x = 1; x < state.width - 1; x += 1) {
+      if (Math.abs(x - unit.x) + Math.abs(y - unit.y) > 0 &&
+          Math.abs(x - unit.x) + Math.abs(y - unit.y) <= unit.moveRange &&
+          state.terrain[y][x] !== 3 &&
+          !state.units.some((other) => other.hp > 0 && other.id !== unit.id && other.x === x && other.y === y)) {
+        destination = { x, y }; break;
+      }
+    }
+  }
+  assert.ok(destination);
+  const moved = moveTacticalUnit(state, unit.id, destination.x, destination.y);
+  assert.equal(moved.ok, true);
+  assert.equal(unit.acted, true);
+  assert.equal(unit.id, "army_0");
+  assert.equal(moveTacticalUnit(state, unit.id, unit.x, unit.y).ok, false);
+});
+
+test("player can attack an adjacent hostile army and damage is deterministic", () => {
+  const first = setup();
+  const second = setup();
+  const attackerA = first.state.units.find((unit) => unit.factionId === "faction_0");
+  const defenderA = first.state.units.find((unit) => unit.factionId === "faction_1");
+  const attackerB = second.state.units.find((unit) => unit.factionId === "faction_0");
+  const defenderB = second.state.units.find((unit) => unit.factionId === "faction_1");
+  defenderA.x = attackerA.x + 1; defenderA.y = attackerA.y;
+  defenderB.x = attackerB.x + 1; defenderB.y = attackerB.y;
+  const before = defenderA.hp;
+  const resultA = attackTacticalUnit(first.state, attackerA.id, defenderA.id);
+  const resultB = attackTacticalUnit(second.state, attackerB.id, defenderB.id);
+  assert.equal(resultA.ok, true);
+  assert.equal(resultB.ok, true);
+  assert.ok(defenderA.hp < before);
+  assert.equal(defenderA.hp, defenderB.hp);
+  assert.equal(attackerA.acted, true);
+});
+
+test("end player turn runs opposing factions and tactical result records per-army losses", () => {
+  const { state } = setup(3);
+  state.units.filter((unit) => unit.factionId === state.playerFactionId).forEach((unit) => { unit.acted = true; });
+  state.round = 8;
+  const turn = endTacticalPlayerTurn(state);
+  assert.equal(turn.ok, true);
+  assert.equal(state.finished, true);
+  const report = tacticalBattleReport(state);
+  assert.equal(report.ok, true);
+  assert.equal(report.report.battleId, "battle_tactical_test");
+  assert.equal(Object.keys(report.report.armyResults).length, 3);
+  for (const result of Object.values(report.report.armyResults)) {
+    assert.ok(result.remainingTroops >= 0);
+    assert.ok(result.remainingTroops <= result.initialTroops);
+    assert.ok(result.lossRatio >= 0 && result.lossRatio <= 1);
+  }
+});
