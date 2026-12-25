@@ -38,6 +38,7 @@ let san11Generals = [];
 let selectedGeneralId = null;
 let selectedArmyId = null;
 let selectedBattleId = null;
+let tacticalBattleState = null;
 
 function number(value) { return new Intl.NumberFormat("zh-TW").format(value == null ? 0 : value); }
 function htmlEscape(value) { return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll(String.fromCharCode(34), "&quot;").replaceAll(String.fromCharCode(39), "&#39;"); }
