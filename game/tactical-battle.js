@@ -234,7 +234,7 @@ export function waitTacticalHero(state, heroId) {
   hero.acted = true; state.selectedHeroId = null; state.log.unshift(hero.name + "暫守本陣。");
   return { ok: true, state };
 }
-\nexport function selectTacticalUnit(state, unitId) { const unit = unitById(state, unitId); if (!unit || unit.hp <= 0 || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" }; state.selectedUnitId = unitId; state.commandMode = "select"; return { ok: true, state }; }
+\nexport function selectTacticalUnit(state, unitId) { const unit = unitById(state, unitId); if (!unit || unit.hp <= 0 || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" }; state.selectedUnitId = unitId; state.selectedHeroId = null; state.commandMode = "select"; return { ok: true, state }; }
 export function waitTacticalUnit(state, unitId) {
   const unit = unitById(state, unitId);
   if (!unit || unit.factionId !== state.playerFactionId || unit.acted || state.finished) return { ok: false, error: "TACTICAL_UNIT_NOT_AVAILABLE" };
