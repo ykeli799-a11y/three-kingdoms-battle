@@ -18,7 +18,9 @@ const CITY_TEST_VALUES = {
   city_yangzhai: { population: 58000, publicOrder: 70, gold: 3900, food: 7600, agriculture: 58, commerce: 46, garrison: { infantry: 0, cavalry: 0 }, fortification: 38, ownerFactionId: null },
   city_wan: { population: 82000, publicOrder: 72, gold: 5600, food: 10400, agriculture: 68, commerce: 61, garrison: { infantry: 0, cavalry: 0 }, fortification: 46, ownerFactionId: null },
   city_huai: { population: 57000, publicOrder: 70, gold: 3800, food: 7800, agriculture: 59, commerce: 42, garrison: { infantry: 0, cavalry: 0 }, fortification: 36, ownerFactionId: null },
-  city_pingyu: { population: 66000, publicOrder: 70, gold: 4200, food: 8600, agriculture: 66, commerce: 43, garrison: { infantry: 0, cavalry: 0 }, fortification: 37, ownerFactionId: null }
+  city_pingyu: { population: 66000, publicOrder: 70, gold: 4200, food: 8600, agriculture: 66, commerce: 43, garrison: { infantry: 0, cavalry: 0 }, fortification: 37, ownerFactionId: null },
+  city_liyang: { population: 54000, publicOrder: 69, gold: 3600, food: 7400, agriculture: 57, commerce: 44, garrison: { infantry: 0, cavalry: 0 }, fortification: 37, ownerFactionId: null },
+  city_puyang: { population: 72000, publicOrder: 70, gold: 4700, food: 8900, agriculture: 60, commerce: 55, garrison: { infantry: 0, cavalry: 0 }, fortification: 42, ownerFactionId: null }
 };
 
 export function createTestScenarioState() {
