@@ -29,14 +29,14 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
   coordinateSystem: "WGS84",
   scenarioYear: 190,
   regionId: "eastern_han_central_plains_west",
-  regionName: "東漢中原戰略區：河內—雒陽—鄴—陳留—潁川—南陽—汝南",
+  regionName: "東漢中原戰略區：河內—雒陽—鄴—黎陽—濮陽—陳留—潁川—南陽—汝南",
   notes: [
     "此為第一塊連續可玩區域，不是完整東漢天下地圖。",
     "城市存在與行政背景優先參照《後漢書·郡國志》；座標以考古遺址或現代地理參照點作低精度定位。",
     "陳留漢代故城的精確位置尚有疑義，採低可信度推定點，不可視為已確認遺址座標。",
     "道路距離為沿地形走廊的遊戲用重建估算，不是史書記載里程，也不是兩點直線距離。",
     "本資料未複製或重新散布 CHGIS 資料。",
-    "河內懷縣、汝南平輿與孟津渡均以區域代表點呈現；現代座標不代表東漢城牆、古渡登岸點或精確軍營位置。"
+    "河內懷縣、汝南平輿、黎陽、濮陽與孟津／延津渡津均以區域代表點呈現；現代座標不代表東漢城牆、古渡登岸點或精確軍營位置。"
   ],
   nodes: [
     {
@@ -217,6 +217,51 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       coordinateBasis: "以會盟鎮現代代表點標示孟津渡區域；研究指出黃河南北岸有多處渡口，且古河道變遷使具體登岸點仍有爭議。",
       historicalNotes: "孟津渡與東漢小平津為不同渡口；本節點只代表孟津渡與孟津關相關的黃河交通區域，不把兩處渡口混為一處，也不指定精確關址。",
       sourceRefs: refs("mengjin_ferry_eight_passes", "mengjin_ferry_research", "huimeng_modern_reference")
+    },
+
+    {
+      id: "node_liyang",
+      cityId: "city_liyang",
+      name: "黎陽",
+      type: "city",
+      coordinates: { lat: 35.67757, lon: 114.56793 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -206,
+      validToYear: 220,
+      modernReference: "今河南省鶴壁市浚縣黎陽故城遺址一帶",
+      coordinateBasis: "河南省文物考古研究院確認黎陽城遺址位於浚縣黎陽街道河道村東，並為西漢至北宋故城；座標採附近黎陽廣場現代代表點作低可信度定位，不等於遺址中心或東漢城牆位置。",
+      historicalNotes: "黎陽縣屬東漢魏郡。此節點代表漢代黎陽縣城區域，河道變遷及後世城址沿革使精確漢代城垣仍需進一步考證。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "liyang_city_archaeology", "liyang_han_county_history", "liyang_modern_reference")
+    },
+    {
+      id: "node_puyang",
+      cityId: "city_puyang",
+      name: "濮陽",
+      type: "city",
+      coordinates: { lat: 35.66361, lon: 115.08426 },
+      evidenceType: "historical_attested",
+      confidence: "low",
+      validFromYear: -221,
+      validToYear: 220,
+      modernReference: "今河南省濮陽市濮陽縣五星鄉高城遺址一帶",
+      coordinateBasis: "使用濮陽高城遺址公開代表座標；考古研究支持其與秦漢東郡郡治的歷史地理關係，但遺址範圍廣大且黃河淤積深厚，座標不代表東漢城門或完整城牆中心。",
+      historicalNotes: "濮陽為東郡重要治所區域。190年當地具體控制者未在本劇本確認，開局保持中立，不推定為曹操或其他勢力所有。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "puyang_gaocheng_archaeology", "puyang_dongjun_historical_seat", "puyang_gaocheng_coordinates")
+    },
+    {
+      id: "crossing_yanjin",
+      name: "延津／靈昌津區域",
+      type: "river_crossing",
+      coordinates: { lat: 35.1658, lon: 114.2057 },
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      validFromYear: -200,
+      validToYear: 220,
+      modernReference: "今河南省新鄉市延津縣一帶",
+      coordinateBasis: "《元和郡縣圖志》記延津即靈昌津；使用現代延津縣代表點作區域定位，古黃河河道與津渡位置均有變遷，非精確登岸點。",
+      historicalNotes: "此節點代表東郡北部黃河渡津區域，不代表一座可治理城池，也不將現代延津縣治冒充漢代渡口精確位置。",
+      sourceRefs: refs("yanjin_lingchang_ferry_history", "yanjin_modern_reference")
     },
   ],
   edges: [
@@ -402,6 +447,59 @@ export const WORLD_GEOGRAPHY_190 = Object.freeze({
       distanceBasis: "南陽盆地東南向汝南地區的區域交通走廊估算；非史書里程，並未將淮河支流與古渡位置假設為已知。",
       historicalNotes: "連接宛與汝南的南部戰略路廊；沿線縣邑、水系和實際道路仍需分批考證。",
       sourceRefs: refs("wan_city_archaeology_2024", "pingyu_historical_seat", "hou_hanshu_junguo_zhi")
+    },
+
+    {
+      id: "road_chenliu_yanjin",
+      from: "node_chenliu",
+      to: "crossing_yanjin",
+      distanceKm: 75,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "陳留向北通往延津／靈昌津區域的平原走廊估算；非史書里程，也非已確認古道線位。",
+      historicalNotes: "此路段只表示陳留郡北向黃河渡津的戰略走廊，實際道路與古河道需進一步考證。",
+      sourceRefs: refs("hou_hanshu_junguo_zhi", "yanjin_lingchang_ferry_history")
+    },
+    {
+      id: "road_yanjin_liyang",
+      from: "crossing_yanjin",
+      to: "node_liyang",
+      distanceKm: 90,
+      routeKind: "river_crossing",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "由延津／靈昌津渡津區域向北連接黎陽的走廊估算；非史書里程，渡河線位不確定。",
+      historicalNotes: "連接黃河南北交通與魏郡黎陽方向；古黃河河道曾多次改道，路線僅供戰略層使用。",
+      sourceRefs: refs("yanjin_lingchang_ferry_history", "liyang_city_archaeology", "liyang_han_county_history")
+    },
+    {
+      id: "road_ye_liyang",
+      from: "node_ye",
+      to: "node_liyang",
+      distanceKm: 95,
+      routeKind: "major_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "鄴向魏郡黎陽的南向平原交通走廊估算；非史書里程，具體道路與渡口仍待考證。",
+      historicalNotes: "連接冀州南部鄴縣與黎陽縣城區域的低可信度路廊。",
+      sourceRefs: refs("ye_county_dila", "liyang_city_archaeology", "liyang_han_county_history")
+    },
+    {
+      id: "road_liyang_puyang",
+      from: "node_liyang",
+      to: "node_puyang",
+      distanceKm: 70,
+      routeKind: "regional_road",
+      bidirectional: true,
+      evidenceType: "geographic_reconstruction",
+      confidence: "low",
+      distanceBasis: "黎陽向東南連接濮陽的區域交通走廊估算；非史書里程，古黃河支流與渡點未作精確復原。",
+      historicalNotes: "連接魏郡黎陽與東郡濮陽的低可信度戰略路廊，不表示可沿直線穿越古河道。",
+      sourceRefs: refs("liyang_city_archaeology", "puyang_gaocheng_archaeology", "puyang_dongjun_historical_seat")
     },
   ]
 });
