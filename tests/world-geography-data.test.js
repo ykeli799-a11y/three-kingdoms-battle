@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { WORLD_GEOGRAPHY_190 } from "../src/data/world-geography.js";
+import { WORLD_WATERWAYS_190 } from "../src/data/waterways-190.js";
 import { GEOGRAPHY_SOURCES_V1 } from "../src/data/geography-sources.js";
 import { findRoute, validateWorldMap } from "../src/map/geography.js";
 
@@ -163,4 +164,22 @@ test("Dongjun and Liyang expand the northern and eastern strategic theatre", () 
   assert.equal(route.ok, true);
   assert.deepEqual(route.nodeIds, ["node_ye", "node_liyang", "node_puyang"]);
   assert.equal(route.distanceKm, 165);
+});
+
+
+test("Eastern Han waterways are separate, sourced map overlays and never become movement edges", () => {
+  const sourceIds = new Set(GEOGRAPHY_SOURCES_V1.map((source) => source.sourceId));
+  assert.deepEqual(WORLD_WATERWAYS_190.map((river) => river.name), ["黃河", "洛水", "伊水"]);
+  for (const river of WORLD_WATERWAYS_190) {
+    assert.equal(river.confidence, "low");
+    assert.ok(river.points.length >= 4);
+    assert.ok(river.coordinateBasis.includes("不") || river.coordinateBasis.includes("非"));
+    assert.ok(river.sourceIds.length > 0);
+    for (const sourceId of river.sourceIds) assert.ok(sourceIds.has(sourceId), "missing river source " + sourceId);
+    for (const point of river.points) {
+      assert.ok(Number.isFinite(point.lat) && point.lat >= 32 && point.lat <= 39);
+      assert.ok(Number.isFinite(point.lon) && point.lon >= 111 && point.lon <= 118);
+    }
+    assert.equal(WORLD_GEOGRAPHY_190.edges.some((edge) => edge.id === river.id), false);
+  }
 });
