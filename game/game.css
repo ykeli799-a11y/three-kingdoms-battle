@@ -278,3 +278,8 @@ body{background:#171512;color:#e8dfc9}
 .map-node.siege-underway .node-ring{stroke:#d65c42;stroke-width:3;filter:drop-shadow(0 0 5px #d65c4299)}
 .city-siege-badge{fill:#8d3028;stroke:#f0c27a;stroke-width:1.5;filter:drop-shadow(0 1px 2px #17110b)}
 .city-siege-label{fill:#fff2d5;font-size:9px;font-weight:800;text-anchor:middle;pointer-events:none}
+
+
+/* City governance summary and direct personnel access. */
+.governance-card{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 14px;padding:12px;border:1px solid #766344;border-left:3px solid var(--gold);background:linear-gradient(110deg,#302b20,#222827);border-radius:7px}
+.governance-card>div{display:grid;gap:3px;min-width:0}.governance-card small{color:var(--gold2);font-size:11px;letter-spacing:.08em}.governance-card strong{font-size:15px;color:#f0e5c8}.governance-card span{font-size:11px;color:var(--muted)}.governance-card button{flex:0 0 auto;min-height:38px}
