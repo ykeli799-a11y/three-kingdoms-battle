@@ -95,6 +95,7 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
   const player = sides.some((side) => side.factionId === playerFactionId) ? playerFactionId : sides[0].factionId;
   const factionOrder = sides.map((side) => side.factionId);
   const units = [];
+  let spawnFailure = false;
   sides.forEach((side, sideIndex) => side.armyIds.forEach((armyId, armyIndex) => {
     const army = armies.find((item) => item.id === armyId);
     const commander = generals.find((item) => item.id === army.commanderGeneralId);
@@ -107,7 +108,7 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
     else { const angle = Math.PI * 2 * sideIndex / sides.length + (armyIndex % 2) * 0.12; x = Math.round(WIDTH / 2 + Math.cos(angle) * 10); y = Math.round(HEIGHT / 2 + Math.sin(angle) * 6); }
     x = Math.max(1, Math.min(WIDTH - 2, x)); y = Math.max(1, Math.min(HEIGHT - 2, y));
     const spawn = findSpawnCell(terrain, units, x, y);
-    if (!spawn) return;
+    if (!spawn) { spawnFailure = true; return; }
     x = spawn.x; y = spawn.y;
     const war = commander?.stats?.war ?? 50; const leadership = commander?.stats?.leadership ?? 50;
     const deputyWar = deputies.length ? deputies.reduce((sum, general) => sum + (general.stats?.war ?? 50), 0) / deputies.length : 50;
@@ -121,6 +122,7 @@ export function createTacticalBattle(pendingBattle, armies, generals, factions, 
       moveRange: 3, x, y, terrain: terrain[y][x], acted: false,
       playerControlled: side.factionId === player });
   }));
+  if (spawnFailure || units.length !== allIds.length) return { ok: false, error: "TACTICAL_DEPLOYMENT_SPACE_EXHAUSTED" };
   return { ok: true, state: { schemaVersion: 1, battleId: pendingBattle.id,
     locationNodeId: pendingBattle.locationNodeId, battleType: pendingBattle.battleType,
     seed, width: WIDTH, height: HEIGHT, terrain, units, factionOrder,
