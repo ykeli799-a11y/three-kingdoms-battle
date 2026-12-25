@@ -166,3 +166,23 @@ test("a development officer must belong to the controlled city roster", () => {
   assert.equal(result.ok, false);
   assert.equal(result.error, "DEVELOPMENT_OFFICER_NOT_STATIONED");
 });
+
+
+test("commerce, public-order and fortification projects use their matching officer specialties", () => {
+  const cases = [
+    ["DEVELOP_COMMERCE", "charisma", "commerce", 36],
+    ["RESTORE_PUBLIC_ORDER", "charisma", "publicOrder", 82],
+    ["UPGRADE_FORTIFICATION", "intelligence", "fortification", 26]
+  ];
+  for (const [type, specialty, field, expected] of cases) {
+    const officer = { id: "specialist", stats: { politics: 0, charisma: 0, intelligence: 0 } };
+    officer.stats[specialty] = 100;
+    const result = applyCityDevelopment(
+      makeCity(), { type, levels: 1 }, CITY_DEVELOPMENT_RULES_V1, 1, officer
+    );
+    assert.equal(result.ok, true, type);
+    assert.equal(result.city[field], expected, type);
+    assert.equal(result.result.officerStat, specialty, type);
+    assert.equal(result.result.officerGainModifier, 1.25, type);
+  }
+});
