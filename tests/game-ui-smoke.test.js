@@ -569,3 +569,12 @@ test("T070 immersive strategic map removes dashboard chrome and exposes contextu
   assert.match(source, /troop-badge/);
   assert.match(source, /map-zoom-in/);
 });
+
+test("new game, load and import start with no selected city and full-map zoom", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /let selectedNodeId = ""/);
+  assert.match(source, /selectedNodeId = ""; mapMode = "overview"; mapZoom = 1; overviewOpen = false; currentView = "天下"; render\(\); setMessage\("已載入本機存檔。"/);
+  assert.match(source, /state = result\.state; selectedArmyId = null; selectedGeneralId[\s\S]*?selectedNodeId = ""; mapMode = "overview"; mapZoom = 1; overviewOpen = false; currentView = "天下"; render\(\);/);
+  assert.match(source, /Start on the complete strategic map; do not preselect the player's capital\./);
+  assert.doesNotMatch(source, /selectedNodeId = "node_luoyang"/);
+});
