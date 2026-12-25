@@ -794,3 +794,74 @@ test("AI mobilizes from the road-threatened frontline city before drawing troops
   assert.match(plan.decisions.find((decision) => decision.order.type === "CREATE_ARMY" && decision.cityId === "city_ai")?.reason ?? "", /前線城池/);
   assert.match(plan.decisions.find((decision) => decision.order.type === "CREATE_ARMY" && decision.cityId === "city_ai_rear")?.reason ?? "", /後方城池/);
 });
+
+
+test("AI chooses one strategic main theater for coordinated force before assigning a secondary weak city", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  ownCity.nodeId = "node_ai";
+  ownCity.garrison = { infantry: 0, cavalry: 0 };
+  const capital = state.cities.find((city) => city.id === "city_player");
+  capital.nodeId = "node_capital";
+  capital.name = "敵方首府";
+  capital.garrison = { infantry: 5000, cavalry: 0 };
+  capital.fortification = 30;
+  state.factions.find((faction) => faction.id === "faction_player").capitalCityId = capital.id;
+  const weakCity = makeCity("city_weak_enemy", "faction_player", {
+    nodeId: "node_weak_enemy",
+    name: "側翼弱城",
+    garrison: { infantry: 1000, cavalry: 0 },
+    fortification: 10
+  });
+  state.cities.push(weakCity);
+
+  const army = (id, generalId) => ({
+    id, factionId: "faction_ai", originCityId: "city_ai",
+    currentNodeId: "node_ai", destinationNodeId: null,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: generalId, deputyGeneralIds: [],
+    troops: { infantry: 3000, cavalry: 0 }, food: 3000, morale: 80, status: "stationed"
+  });
+  state.armies = [
+    army("army_main_a", "general_main_a"),
+    army("army_main_b", "general_main_b")
+  ];
+  state.generals = state.armies.map((item) => ({
+    id: item.commanderGeneralId, factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: item.id }, stats: { leadership: 80, war: 80 }
+  }));
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, cityId) => ({
+    id, cityId, name: id, type: "city",
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      node("node_ai", "city_ai"),
+      node("node_capital", "city_player"),
+      node("node_weak_enemy", "city_weak_enemy")
+    ],
+    edges: [
+      { id: "road_capital", from: "node_ai", to: "node_capital", distanceKm: 35, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "road_weak", from: "node_ai", to: "node_weak_enemy", distanceKm: 80, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const moves = plan.orders.filter((order) => order.type === "MOVE_ARMY");
+  assert.equal(moves.length, 2, JSON.stringify(plan));
+  assert.deepEqual(
+    moves.filter((order) => order.destinationNodeId === "node_capital").map((order) => order.armyId).sort(),
+    ["army_main_a", "army_main_b"]
+  );
+  assert.equal(moves.filter((order) => order.destinationNodeId === "node_weak_enemy").length, 0);
+  assert.ok(plan.decisions.filter((decision) => decision.order?.destinationNodeId === "node_capital")
+    .every((decision) => /主攻方向/.test(decision.reason)));
+});
