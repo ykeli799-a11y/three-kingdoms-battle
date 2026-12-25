@@ -1,5 +1,28 @@
 import { calculateCityEconomy } from "./economy-system.js";
 import { findRoute } from "../map/geography.js";
+function hasFoodForRoute(army, route, worldMap, movementRules) {
+  if (!army || !route?.ok || !Array.isArray(route.edgeIds) ||
+      movementRules?.schemaVersion !== 1 || !Number.isFinite(movementRules.baseSpeedKmPerDay) ||
+      movementRules.baseSpeedKmPerDay <= 0) return false;
+  const edgeById = new Map(worldMap.edges.map((edge) => [edge.id, edge]));
+  let travelDaysExact = 0;
+  for (const edgeId of route.edgeIds) {
+    const edge = edgeById.get(edgeId);
+    if (!edge || !Number.isFinite(edge.distanceKm) || edge.distanceKm < 0) return false;
+    const multiplier = movementRules.routeKindSpeedMultipliers?.[edge.routeKind] ??
+      movementRules.defaultRouteKindMultiplier;
+    if (!Number.isFinite(multiplier) || multiplier <= 0) return false;
+    travelDaysExact += edge.distanceKm / (movementRules.baseSpeedKmPerDay * multiplier);
+  }
+  const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
+  const dailyFood = Math.ceil(troopCount / 1000 * movementRules.foodPer1000TroopsPerDay);
+  const travelDays = Math.ceil(travelDaysExact);
+  // Keep two extra days of provisions so a route is not planned at the exact
+  // point where a minor delay would strand the army.
+  const requiredFood = dailyFood * (travelDays + 2);
+  return Number.isFinite(army.food) && army.food >= requiredFood;
+}
+
 
 /**
  * Plan one faction's deterministic quarterly governance orders.
@@ -134,7 +157,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
         if (!nodeId || nodeId === army.currentNodeId || defenseAssignedCityIds.has(city.id)) continue;
         const route = findRoute(worldMap, army.currentNodeId, nodeId);
-        if (!route.ok) continue;
+        if (!route.ok || !hasFoodForRoute(army, route, worldMap, movementRules)) continue;
         const cityGarrison = Object.values(city.garrison ?? {}).reduce((sum, count) => sum + count, 0);
         const totalDefense = cityGarrison * (1 + (city.fortification ?? 0) / 150) *
           (0.8 + (city.publicOrder ?? 60) / 500);
@@ -200,7 +223,8 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
     const getReachable = (target, pool) => pool
       .map((item) => {
         const route = findRoute(worldMap, item.army.currentNodeId, target.nodeId);
-        return route.ok ? { ...item, distanceKm: route.distanceKm } : null;
+        return route.ok && hasFoodForRoute(item.army, route, worldMap, movementRules)
+          ? { ...item, distanceKm: route.distanceKm } : null;
       })
       .filter(Boolean)
       .sort((left, right) => left.distanceKm - right.distanceKm ||
@@ -227,7 +251,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
             target.nodeId === item.army.currentNodeId) continue;
         if (target.defenderCount > 0 && item.power < target.defensePower * 0.85) continue;
         const route = findRoute(worldMap, item.army.currentNodeId, target.nodeId);
-        if (!route.ok) continue;
+        if (!route.ok || !hasFoodForRoute(item.army, route, worldMap, movementRules)) continue;
         targets.push({
           ...target,
           score: route.distanceKm + target.defensePower * 0.02 -
