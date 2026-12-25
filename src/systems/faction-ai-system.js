@@ -208,9 +208,9 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       return troops * (1 + (commander?.stats?.leadership ?? 50) / 200 +
         (commander?.stats?.war ?? 50) / 400) * (0.5 + (army.morale ?? 50) / 200);
     };
-    const addCampaignCommitment = (city, army) => {
+    const addCampaignCommitment = (city, army, allowSiegeLocked = false) => {
       if (!city || city.ownerFactionId === factionId || !army ||
-          army.factionId !== factionId || busyArmyIds.has(army.id) ||
+          army.factionId !== factionId || (!allowSiegeLocked && busyArmyIds.has(army.id)) ||
           ["destroyed", "disbanded", "leaderless", "retreating"].includes(army.status)) return;
       const current = ongoingCampaigns.get(city.id) ?? { city, committedPower: 0, armyIds: new Set() };
       if (current.armyIds.has(army.id)) return;
@@ -229,7 +229,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
     for (const siege of (state.pendingSieges ?? []).filter((item) => item.status === "active")) {
       const city = hostileCities.find((item) => item.id === siege.cityId);
       const siegeArmy = state.armies.find((item) => item.id === siege.attackerArmyId);
-      addCampaignCommitment(city, siegeArmy);
+      addCampaignCommitment(city, siegeArmy, true);
     }
     for (const campaign of [...ongoingCampaigns.values()].sort((left, right) =>
       left.city.id.localeCompare(right.city.id)
