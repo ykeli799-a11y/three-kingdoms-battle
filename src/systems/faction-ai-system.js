@@ -196,6 +196,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       })
       .filter((item) => item.troopCount > 0)
       .sort((left, right) => right.power - left.power || left.army.id.localeCompare(right.army.id));
+    const assignedOffensiveArmyIds = new Set();
     // The assigned set is declared above so campaign support is reserved first.
     // Reinforce campaigns already in motion before opening a new front.
     // Their target is inferred from the stored destination/siege record, so no
@@ -299,7 +300,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         };
       })
       .filter((target) => target.nodeId);
-    const assignedOffensiveArmyIds = new Set();
+
     const getReachable = (target, pool) => pool
       .map((item) => {
         const route = findRoute(worldMap, item.army.currentNodeId, target.nodeId);
