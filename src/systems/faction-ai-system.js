@@ -1,4 +1,4 @@
-import { calculateCityEconomy } from "./economy-system.js";
+import { calculateCityEconomy, calculateCityGovernance } from "./economy-system.js";
 import { findRoute } from "../map/geography.js";
 
 const DEVELOPMENT_OFFICER_SPECIALTIES = Object.freeze({
@@ -669,6 +669,53 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
             cityId: city.id,
             order: { type: "APPOINT_GOVERNOR", cityId: city.id, generalId: reassignment.general.id },
             reason: "調任武將抵達後接任新佔領城池太守",
+            estimatedCost: { gold: 0, food: 0 }
+          });
+        }
+      }
+    } else if (city.governorGeneralId && Array.isArray(city.generalIds) && Array.isArray(state.generals)) {
+      const currentGovernor = state.generals.find((general) =>
+        general.id === city.governorGeneralId &&
+        general.factionId === factionId &&
+        general.location?.type === "city" && general.location.id === city.id
+      );
+      if (currentGovernor) {
+        const currentGovernance = calculateCityGovernance(city, state.generals);
+        const replacementCandidates = state.generals
+          .filter((general) =>
+            general.id !== currentGovernor.id &&
+            city.generalIds.includes(general.id) &&
+            general.factionId === factionId &&
+            general.location?.type === "city" && general.location.id === city.id &&
+            general.status === "available" &&
+            !general.isRuler &&
+            !reservedGovernorIds.has(general.id)
+          )
+          .map((general) => {
+            const projected = calculateCityGovernance(
+              { ...city, governorGeneralId: general.id }, state.generals
+            );
+            return { general, projected };
+          })
+          .sort((left, right) =>
+            right.projected.incomeModifier - left.projected.incomeModifier ||
+            right.projected.publicOrderDelta - left.projected.publicOrderDelta ||
+            (right.general.stats?.politics ?? 0) - (left.general.stats?.politics ?? 0) ||
+            left.general.id.localeCompare(right.general.id)
+          );
+        const replacement = replacementCandidates[0];
+        const materiallyBetter = replacement && (
+          replacement.projected.incomeModifier >= currentGovernance.incomeModifier + 0.02 ||
+          (replacement.projected.publicOrderDelta > currentGovernance.publicOrderDelta &&
+            replacement.projected.incomeModifier >= currentGovernance.incomeModifier - 0.01)
+        );
+        if (materiallyBetter) {
+          reservedGovernorIds.add(replacement.general.id);
+          candidates.push({
+            priority: 91,
+            cityId: city.id,
+            order: { type: "APPOINT_GOVERNOR", cityId: city.id, generalId: replacement.general.id },
+            reason: "在城武將的治理預估明顯優於現任太守，調整任命以改善城市收入或民心",
             estimatedCost: { gold: 0, food: 0 }
           });
         }
