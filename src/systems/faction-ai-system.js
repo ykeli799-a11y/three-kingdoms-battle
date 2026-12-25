@@ -76,11 +76,46 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       const current = threatenedCities.get(city.id);
       if (!current || enemyPower > current.enemyPower) threatenedCities.set(city.id, { city, enemyPower });
     }
+    // A defeated army must regroup at friendly territory before receiving
+    // another offensive or defensive assignment. Retreating armies are not
+    // treated as ready reserves while they are still exposed in the field.
+    const recoveringArmyIds = new Set();
+    const retreatingArmies = state.armies
+      .filter((army) => army.factionId === factionId && army.status === "retreating" &&
+        !busyArmyIds.has(army.id) &&
+        Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0) > 0)
+      .slice()
+      .sort((left, right) => left.id.localeCompare(right.id));
+    for (const army of retreatingArmies) {
+      const recoveryTargets = [];
+      for (const city of state.cities) {
+        if (city.ownerFactionId !== factionId) continue;
+        const nodeId = city.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === city.id)?.id;
+        if (!nodeId || nodeId === army.currentNodeId) continue;
+        const route = findRoute(worldMap, army.currentNodeId, nodeId);
+        if (!route.ok) continue;
+        recoveryTargets.push({ city, nodeId, distanceKm: route.distanceKm });
+      }
+      recoveryTargets.sort((left, right) =>
+        left.distanceKm - right.distanceKm || left.city.id.localeCompare(right.city.id)
+      );
+      const target = recoveryTargets[0];
+      if (!target) continue;
+      recoveringArmyIds.add(army.id);
+      candidates.push({
+        priority: 108,
+        cityId: target.city.id,
+        order: { type: "MOVE_ARMY", armyId: army.id, destinationNodeId: target.nodeId },
+        reason: "部隊戰敗撤退，先沿道路返回 " + target.city.name + " 整補",
+        estimatedCost: { gold: 0, food: 0 },
+        targetCityId: null
+      });
+    }
     const defendingArmyIds = new Set();
     const defenseAssignedCityIds = new Set();
     const availableDefenders = state.armies
       .filter((army) => army.factionId === factionId &&
-        ["stationed", "arrived", "retreating"].includes(army.status) &&
+        ["stationed", "arrived"].includes(army.status) &&
         !busyArmyIds.has(army.id) &&
         Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0) > 0)
       .slice()
@@ -121,7 +156,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       });
     }
     const fieldArmies = state.armies
-      .filter((army) => army.factionId === factionId && !defendingArmyIds.has(army.id))
+      .filter((army) => army.factionId === factionId && !defendingArmyIds.has(army.id) && !recoveringArmyIds.has(army.id))
       .slice()
       .sort((left, right) => {
         const leftCount = Object.values(left.troops ?? {}).reduce((sum, count) => sum + count, 0);
@@ -130,7 +165,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       });
     for (const army of fieldArmies) {
       if (army.factionId !== factionId || busyArmyIds.has(army.id) ||
-          !["stationed", "arrived", "retreating"].includes(army.status)) continue;
+          !["stationed", "arrived"].includes(army.status)) continue;
       const troopCount = Object.values(army.troops ?? {}).reduce((sum, count) => sum + count, 0);
       if (troopCount <= 0) continue;
       const commander = state.generals?.find((general) => general.id === army.commanderGeneralId);
