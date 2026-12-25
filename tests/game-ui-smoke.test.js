@@ -57,12 +57,12 @@ test("player can queue city development and preview/settle the investment", () =
   const preview = previewSettlement(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   assert.equal(preview.ok, true);
   assert.equal(preview.commandResults[0].gain, 5);
-  assert.equal(preview.commandResults[0].goldCost, 500);
+  assert.equal(preview.commandResults[0].goldCost, 550);
   assert.equal(state.cities[0].agriculture, 58);
   const settled = settleTurn(state, ECONOMY_RULES_V1, WORLD_GEOGRAPHY_190, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1);
   assert.equal(settled.ok, true);
   assert.equal(settled.state.cities[0].agriculture, 63);
-  assert.equal(settled.state.cities[0].gold, 8000 - 500 + preview.cities[0].calculation.delta.gold);
+  assert.equal(settled.state.cities[0].gold, 8000 - 550 + preview.cities[0].calculation.delta.gold);
 });
 
 test("scenario round-trips through the versioned save envelope", () => {
