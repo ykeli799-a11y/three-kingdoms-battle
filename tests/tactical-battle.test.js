@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit,
-  endTacticalPlayerTurn, waitTacticalUnit, tacticalBattleReport
+  endTacticalPlayerTurn, waitTacticalUnit, tacticalBattleReport, selectTacticalHero, moveTacticalHero, attackTacticalHero, waitTacticalHero
 } from "../game/tactical-battle.js";
 
 function army(id, factionId, overrides = {}) {
@@ -138,4 +138,55 @@ test("pass cliffs block movement except through the central gate", () => {
   unit.x = 12; unit.y = 8;
   assert.equal(state.terrain[8][13], 0);
   assert.equal(moveTacticalUnit(state, unit.id, 14, 8).ok, true);
+});
+
+test("individual hero deployment preserves one army and its three-person roster", () => {
+  const { state } = setup();
+  const armyUnit = state.units[0];
+  const roster = state.heroes.filter((hero) => hero.armyId === armyUnit.armyId);
+  assert.equal(roster.length, 3);
+  assert.deepEqual(roster.map((hero) => hero.role), ["commander", "deputy", "deputy"]);
+  assert.equal(state.units.filter((unit) => unit.armyId === armyUnit.armyId).length, 1);
+});
+test("commander incapacity transfers command to the first able deputy", () => {
+  const { state } = setup();
+  const commander = state.heroes.find((hero) => hero.role === "commander");
+  const deputy = state.heroes.find((hero) => hero.armyId === commander.armyId && hero.role === "deputy");
+  const enemy = state.heroes.find((hero) => hero.factionId !== commander.factionId);
+  commander.hp = 10;
+  enemy.x = commander.x + 1; enemy.y = commander.y;
+  assert.equal(attackTacticalHero(state, enemy.id, commander.id).ok, false);
+  const playerHero = state.heroes.find((hero) => hero.factionId === state.playerFactionId);
+  const hostile = state.heroes.find((hero) => hero.factionId !== state.playerFactionId);
+  playerHero.x = hostile.x - 1; playerHero.y = hostile.y;
+  playerHero.acted = false; commander.hp = 10;
+  assert.equal(attackTacticalHero(state, playerHero.id, commander.id).ok, true);
+  assert.equal(commander.hp, 0);
+  assert.equal(state.units.find((unit) => unit.armyId === commander.armyId).activeCommanderGeneralId, deputy.id);
+});
+test("individual general combat does not deduct the army troop pool", () => {
+  const { state } = setup();
+  const hero = state.heroes.find((item) => item.factionId === state.playerFactionId);
+  const target = state.heroes.find((item) => item.factionId !== state.playerFactionId);
+  const armyUnit = state.units.find((unit) => unit.armyId === hero.armyId);
+  const before = armyUnit.hp;
+  target.x = hero.x + 1; target.y = hero.y;
+  assert.equal(selectTacticalHero(state, hero.id).ok, true);
+  assert.equal(attackTacticalHero(state, hero.id, target.id).ok, true);
+  assert.ok(target.hp < 100);
+  assert.equal(armyUnit.hp, before);
+});
+test("hero can move independently and wait without changing army identity", () => {
+  const { state } = setup();
+  const hero = state.heroes.find((item) => item.factionId === state.playerFactionId);
+  const armyId = hero.armyId;
+  assert.equal(selectTacticalHero(state, hero.id).ok, true);
+  const destination = { x: hero.x, y: hero.y + 1 };
+  if (state.terrain[destination.y]?.[destination.x] === 3 || state.terrain[destination.y]?.[destination.x] === 4) {
+    destination.x = hero.x + 1; destination.y = hero.y;
+  }
+  assert.equal(moveTacticalHero(state, hero.id, destination.x, destination.y).ok, true);
+  assert.equal(hero.armyId, armyId);
+  const other = state.heroes.find((item) => item.factionId === state.playerFactionId && item.id !== hero.id);
+  assert.equal(waitTacticalHero(state, other.id).ok, true);
 });
