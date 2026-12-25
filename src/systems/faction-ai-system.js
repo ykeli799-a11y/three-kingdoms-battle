@@ -506,6 +506,31 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
       }
     }
 
+    // Fortify exposed cities before expanding the standing army. The threat
+    // check uses only the official road graph and never invents a direct route.
+    const fortificationRule = developmentRules.developments.fortification;
+    if (worldMap && city.nodeId && city.publicOrder >= aiRules.lowPublicOrderThreshold &&
+        !foodReserveIsUnsafe && !treasuryReserveIsUnsafe &&
+        city.fortification < Math.min(60, fortificationRule.maximum)) {
+      const nearestThreatDistance = hostileCities.reduce((nearest, hostileCity) => {
+        const hostileNodeId = hostileCity.nodeId ??
+          worldMap.nodes.find((node) => node.type === "city" && node.cityId === hostileCity.id)?.id;
+        if (!hostileNodeId) return nearest;
+        const route = findRoute(worldMap, city.nodeId, hostileNodeId);
+        return route.ok ? Math.min(nearest, route.distanceKm) : nearest;
+      }, Number.POSITIVE_INFINITY);
+      const isExposedFrontier = nearestThreatDistance <= (aiRules.frontlineThreatDistanceKm ?? 120);
+      if (isExposedFrontier &&
+          city.gold >= fortificationRule.goldCostPerLevel + aiRules.goldReserve) {
+        candidates.push({
+          priority: 65, cityId: city.id,
+          order: { type: "UPGRADE_FORTIFICATION", cityId: city.id, levels: 1 },
+          reason: "城池位於敵對勢力道路威脅範圍，先加固城防再擴充兵力",
+          estimatedCost: { gold: fortificationRule.goldCostPerLevel, food: 0 }
+        });
+      }
+    }
+
     const canRecruitSafely = !foodReserveIsUnsafe && !treasuryReserveIsUnsafe &&
       city.publicOrder >= aiRules.lowPublicOrderThreshold;
     if (canRecruitSafely && recruitCount >= aiRules.minimumRecruitment) {
