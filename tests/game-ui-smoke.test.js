@@ -366,11 +366,12 @@ test("strategic overview map exposes only sourced, coordinate-backed deployment 
   assert.equal(yuanShao.deploymentLocationId, "loc_henei_huai");
 });
 
-test("game page includes the overview toggle and renders historical deployment markers", () => {
+test("game page uses the immersive overview HUD and renders historical deployment markers", () => {
   const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
   const js = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
-  assert.match(html, /id="map-mode-toggle"/);
-  assert.match(html, /data-start-faction="faction_han_fu"/);
+  assert.match(html, /class="hud-nav"/);
+  assert.match(html, /data-view="勢"/);
+  assert.match(html, /id="map-zoom-in"/);
   assert.match(js, /mapMode === "overview"/);
   assert.match(js, /class: "map-node deployment-node/);
   assert.match(js, /function renderDeploymentLocation/);
@@ -378,7 +379,7 @@ test("game page includes the overview toggle and renders historical deployment m
   assert.match(js, /漢代郡治遺址參照/);
   assert.match(js, /魯陽縣域・低可信度/);
   assert.match(js, /minLat: 32\.6/);
-  assert.match(js, /mapMode = mapMode === "local" \? "overview" : "local"/);
+  assert.match(js, /mapZoom >= 1\.25/);
 });
 
 test("military view exposes army formation, route orders, and battle resolution controls", () => {
@@ -400,20 +401,23 @@ test("military view exposes army formation, route orders, and battle resolution 
 });
 
 
-test("game opens on a readable faction overview before city management", () => {
+test("game opens on the full-screen strategic map and reveals faction overview on demand", () => {
   const html = readFileSync(new URL("../game/index.html", import.meta.url), "utf8");
   const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
-  assert.match(html, /data-view="天下"/);
-  assert.match(html, /id="map-coverage"/);
-  assert.match(html, /切回中原局部/);
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(html, /class="immersive-game"/);
+  assert.match(html, /class="game-hud-top"/);
+  assert.match(html, /data-view="勢"/);
+  assert.match(html, /id="city-float-card"/);
+  assert.match(css, /width:100vw;height:100vh;height:100dvh/);
   assert.match(game, /let currentView = "天下"/);
-  assert.match(game, /let mapMode = "overview"/);
+  assert.match(game, /let overviewOpen = false/);
   assert.match(game, /function renderWorldOverview/);
   assert.match(game, /各方諸侯/);
   assert.match(game, /待處理野戰/);
-  assert.match(game, /仍在擴充的東漢戰略區/);
-  assert.match(game, /if \(currentView === "天下" && !deployment\) renderWorldOverview\(\)/);
-  assert.match(game, /if \(CITY_BY_NODE\.has\(nodeId\) && currentView === "天下"\) currentView = "內政"/);
+  assert.match(game, /overviewOpen = true/);
+  assert.match(game, /if \(overviewOpen\)/);
+  assert.match(game, /currentView = "天下";/);
 });
 
 test("strategic map uses illustrated city, pass, crossing and army banners", () => {
