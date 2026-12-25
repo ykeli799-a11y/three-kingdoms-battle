@@ -423,11 +423,11 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
 
   candidates.sort((a, b) => b.priority - a.priority || a.cityId.localeCompare(b.cityId));
   const selected = [];
-  const selectedCampaignTargets = new Set();
   for (const candidate of candidates) {
-    if (candidate.targetCityId && selectedCampaignTargets.has(candidate.targetCityId)) continue;
+    // Coordinated campaign orders intentionally share one target city. Target
+    // reservation happens during planning; do not discard the second/third
+    // army here or the main force would arrive as a lone detachment.
     selected.push(candidate);
-    if (candidate.targetCityId) selectedCampaignTargets.add(candidate.targetCityId);
     if (selected.length >= aiRules.maxOrdersPerFaction) break;
   }
   return {
