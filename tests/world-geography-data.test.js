@@ -13,9 +13,9 @@ test("playable geography has five city nodes, one pass, one crossing and a conne
   const cities = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "city");
   const passes = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass");
   const crossings = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "river_crossing");
-  assert.equal(cities.length, 7);
+  assert.equal(cities.length, 9);
   assert.equal(passes.length, 1);
-  assert.equal(crossings.length, 1);
+  assert.equal(crossings.length, 2);
 
   const route = findRoute(WORLD_GEOGRAPHY_190, "node_luoyang", "node_xu");
   assert.equal(route.ok, true);
@@ -119,4 +119,28 @@ test("Yangzhai and Wan expand the playable map into Yingchuan and Nanyang", () =
   assert.equal(route.ok, true);
   assert.deepEqual(route.nodeIds, ["node_chenliu", "node_xu", "node_yangzhai", "node_wan"]);
   assert.equal(route.distanceKm, 385);
+});
+
+test("Henei, Mengjin ferry corridor and Runan expand the playable 190 CE map", () => {
+  const huai = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_huai");
+  const pingyu = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "node_pingyu");
+  const mengjin = WORLD_GEOGRAPHY_190.nodes.find((node) => node.id === "crossing_mengjin");
+  assert.equal(huai.cityId, "city_huai");
+  assert.equal(huai.name, "懷縣");
+  assert.equal(huai.confidence, "low");
+  assert.ok(huai.sourceRefs.some((source) => source.sourceId === "henei_commandery_dila"));
+  assert.equal(pingyu.cityId, "city_pingyu");
+  assert.equal(pingyu.name, "平輿");
+  assert.equal(pingyu.confidence, "low");
+  assert.ok(pingyu.sourceRefs.some((source) => source.sourceId === "pingyu_historical_seat"));
+  assert.equal(mengjin.type, "river_crossing");
+  assert.match(mengjin.historicalNotes, /小平津為不同渡口/);
+  const northernRoute = findRoute(WORLD_GEOGRAPHY_190, "node_luoyang", "node_huai");
+  assert.equal(northernRoute.ok, true);
+  assert.deepEqual(northernRoute.nodeIds, ["node_luoyang", "crossing_mengjin", "node_huai"]);
+  assert.equal(northernRoute.distanceKm, 120);
+  const southernRoute = findRoute(WORLD_GEOGRAPHY_190, "node_xu", "node_pingyu");
+  assert.equal(southernRoute.ok, true);
+  assert.deepEqual(southernRoute.nodeIds, ["node_xu", "node_pingyu"]);
+  assert.equal(southernRoute.distanceKm, 165);
 });
