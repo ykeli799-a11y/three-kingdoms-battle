@@ -6,7 +6,8 @@ import {
   applyBattleResultToArmies,
   createMultiArmyBattleEncounter,
   resolveMultiArmyBattleEncounter,
-  applyMultiArmyBattleResultToArmies
+  applyMultiArmyBattleResultToArmies, createMultiFactionBattleEncounter,
+  resolveMultiFactionBattleEncounter, applyMultiFactionBattleResultToArmies
 } from "../src/systems/battle-integration-system.js";
 import { BATTLE_INTEGRATION_RULES_V1 } from "../src/data/battle-integration-rules.js";
 
@@ -135,4 +136,58 @@ test("multi-army result rejects duplicate army participation", () => {
   assert.equal(applyMultiArmyBattleResultToArmies(
     [army("army_a", "faction_a")], result, generals()
   ).error, "INVALID_MULTI_ARMY_BATTLE_PARTICIPANTS");
+});
+
+
+test("three-faction battle resolves one winner while retaining per-army casualties and identities", () => {
+  const participants = [
+    army("army_a", "faction_a"),
+    army("army_b", "faction_b"),
+    army("army_c", "faction_c"),
+    army("army_c2", "faction_c", { troops: { infantry: 1800, cavalry: 200 } })
+  ];
+  const allGenerals = [
+    ...generals(),
+    { id: "army_c_leader", stats: { leadership: 72, war: 74 }, status: "assigned", location: { type: "army", id: "army_c" } },
+    { id: "army_c_deputy", stats: { leadership: 58, war: 60 }, status: "assigned", location: { type: "army", id: "army_c" } },
+    { id: "army_c2_leader", stats: { leadership: 64, war: 68 }, status: "assigned", location: { type: "army", id: "army_c2" } },
+    { id: "army_c2_deputy", stats: { leadership: 52, war: 55 }, status: "assigned", location: { type: "army", id: "army_c2" } }
+  ];
+  const encounter = createMultiFactionBattleEncounter({
+    battleId: "battle_three", locationNodeId: "node_hulao", seed: 20261225,
+    factionArmies: [
+      { factionId: "faction_a", armies: [participants[0]] },
+      { factionId: "faction_b", armies: [participants[1]] },
+      { factionId: "faction_c", armies: [participants[2], participants[3]] }
+    ]
+  }, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(encounter.ok, true);
+  const resolved = resolveMultiFactionBattleEncounter(encounter.encounter, allGenerals, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.result.factions.length, 3);
+  assert.ok(resolved.result.winnerFactionId);
+  assert.equal(resolved.result.factions.find((side) => side.factionId === "faction_c").armies.length, 2);
+  const applied = applyMultiFactionBattleResultToArmies(participants, resolved.result, allGenerals);
+  assert.equal(applied.ok, true);
+  assert.equal(applied.reports.length, 4);
+  for (const side of resolved.result.factions) for (const member of side.armies) {
+    const before = participants.find((item) => item.id === member.armyId);
+    const after = applied.armies.find((item) => item.id === member.armyId);
+    assert.equal(Object.values(after.troops).reduce((sum, count) => sum + count, 0) + member.casualtyCount,
+      Object.values(before.troops).reduce((sum, count) => sum + count, 0));
+    assert.equal(after.lastBattleId, "battle_three");
+  }
+});
+
+test("multi-faction resolver rejects repeated faction and repeated army records", () => {
+  const sample = army("army_a", "faction_a");
+  const invalid = createMultiFactionBattleEncounter({
+    battleId: "bad", locationNodeId: "node_hulao",
+    factionArmies: [
+      { factionId: "faction_a", armies: [sample] },
+      { factionId: "faction_a", armies: [army("army_b", "faction_a")] },
+      { factionId: "faction_c", armies: [army("army_c", "faction_c")] }
+    ]
+  }, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(invalid.ok, false);
 });
