@@ -443,3 +443,20 @@ test("city administration panel exposes governor status and a direct personnel a
   assert.match(game, /currentView = "人事";[\s\S]*render\(\);/);
   assert.match(css, /\.governance-card/);
 });
+
+
+test("strategic battle map markers open a battle command panel with multi-army sides and battle history", () => {
+  const game = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(game, /let selectedBattleId = null/);
+  assert.match(game, /class: "battle-map-marker"/);
+  assert.match(game, /function openBattlePanel\(battleId\)/);
+  assert.match(game, /function renderBattlePanel\(battleId\)/);
+  assert.match(game, /battle\.attackerArmyIds \?\? \[battle\.attackerArmyId\]/);
+  assert.match(game, /member\.casualtyCount/);
+  assert.match(game, /id="resolve-selected-battle"/);
+  assert.match(game, /近期戰果/);
+  assert.match(css, /\.battle-map-marker/);
+  assert.match(css, /\.battle-side-card/);
+  assert.match(css, /\.battle-resolve-button/);
+});
