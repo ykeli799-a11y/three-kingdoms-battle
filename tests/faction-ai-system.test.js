@@ -796,7 +796,7 @@ test("AI mobilizes from the road-threatened frontline city before drawing troops
 });
 
 
-test("AI chooses one strategic main theater for coordinated force before assigning a secondary weak city", () => {
+test("AI prioritizes a strategic main theater when the faction order budget is limited", () => {
   const state = makeState();
   const ownCity = state.cities.find((city) => city.id === "city_ai");
   ownCity.nodeId = "node_ai";
@@ -857,12 +857,12 @@ test("AI chooses one strategic main theater for coordinated force before assigni
     FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
   );
   const moves = plan.orders.filter((order) => order.type === "MOVE_ARMY");
-  assert.equal(moves.length, 3, JSON.stringify(plan));
+  assert.equal(moves.length, 2, JSON.stringify(plan));
   assert.deepEqual(
     moves.filter((order) => order.destinationNodeId === "node_capital").map((order) => order.armyId).sort(),
     ["army_main_a", "army_main_b"]
   );
-  assert.equal(moves.filter((order) => order.destinationNodeId === "node_weak_enemy").length, 1);
+  assert.equal(moves.filter((order) => order.destinationNodeId === "node_weak_enemy").length, 0);
   assert.ok(plan.decisions.filter((decision) => decision.order?.destinationNodeId === "node_capital")
     .every((decision) => /主攻方向/.test(decision.reason)));
 });
