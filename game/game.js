@@ -650,16 +650,21 @@ function renderTacticalBattleScreen() {
     renderTacticalBattleScreen();
   }));
   body.querySelectorAll("[data-cell-x]").forEach((element) => element.addEventListener("click", () => {
-    if (tacticalBattleState.commandMode !== "move" || !tacticalBattleState.selectedUnitId) return;
-    const action = moveTacticalUnit(tacticalBattleState, tacticalBattleState.selectedUnitId,
-      Number(element.dataset.cellX), Number(element.dataset.cellY));
+    if (tacticalBattleState.commandMode !== "move") return;
+    const x = Number(element.dataset.cellX), y = Number(element.dataset.cellY);
+    const action = tacticalBattleState.selectedHeroId
+      ? moveTacticalHero(tacticalBattleState, tacticalBattleState.selectedHeroId, x, y)
+      : tacticalBattleState.selectedUnitId
+        ? moveTacticalUnit(tacticalBattleState, tacticalBattleState.selectedUnitId, x, y) : null;
+    if (!action) return;
     if (!action.ok) setMessage("移動未執行：" + action.error);
     storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
     renderTacticalBattleScreen();
   }));
   body.querySelector("[data-tactical-wait]")?.addEventListener("click", () => {
-    if (!tacticalBattleState.selectedUnitId) return;
-    waitTacticalUnit(tacticalBattleState, tacticalBattleState.selectedUnitId);
+    if (tacticalBattleState.selectedHeroId) waitTacticalHero(tacticalBattleState, tacticalBattleState.selectedHeroId);
+    else if (tacticalBattleState.selectedUnitId) waitTacticalUnit(tacticalBattleState, tacticalBattleState.selectedUnitId);
+    else return;
     storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
     renderTacticalBattleScreen();
   });
