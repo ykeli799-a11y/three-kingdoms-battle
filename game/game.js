@@ -274,7 +274,9 @@ function renderCityPanel(city, node) {
   const governanceCard = '<div class="governance-card"><div><small>城池治理</small><strong>' +
     htmlEscape(governor ? generalName(governor.id) : "尚未任命太守") + '</strong><span>' +
     (governor ? "政治 " + number(governance?.governorPolitics) + "｜收入效率 " + governanceRate + "%" :
-      "無太守：收入效率 90%，每季民心 -1") + '｜在城武將 ' + number(stationedOfficerCount) + ' 名' +
+      "無太守：收入效率 90%，建設成本 +10%，每季民心 -1") + '｜建設成本 ' +
+    Math.round((governor ? Math.max(0.85, Math.min(1.15, 1 - ((governance?.governorPolitics ?? 50) - 50) * 0.002)) : 1.1) * 100) +
+    '%｜在城武將 ' + number(stationedOfficerCount) + ' 名' +
     (governanceOrder > 0 ? '｜預計民心 +' + number(governanceOrder) :
       governanceOrder < 0 && governor ? '｜預計民心 ' + number(governanceOrder) : '') +
     (governance?.supportOfficerCount ? '｜治理支援 ' + number(governance.supportOfficerCount) + ' 人' : '') +
