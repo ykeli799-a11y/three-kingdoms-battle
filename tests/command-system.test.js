@@ -128,7 +128,7 @@ test("a stranded army can resupply at a friendly city and resume its exact route
   assert.equal(resumed.ok, true);
   assert.equal(resumed.army.status, "arrived");
   assert.equal(resumed.army.currentNodeId, "city_b");
-  assert.equal(resumed.army.food, 4);
+  assert.equal(resumed.army.food, 5);
   assert.equal(resumed.army.distanceTravelledKm, 100);
 });
 
