@@ -410,3 +410,86 @@ test("invalid army formation cancels the entire turn before any settlement", () 
   assert.deepEqual(state, before);
 });
 
+
+
+
+test("AI-controlled sieges automatically choose to continue when the defenders are stronger", () => {
+  const map = makeWorldMap();
+  const state = makeState({
+    turn: { turnNumber: 2, year: 190, season: "summer", phase: "planning", pendingOrders: [] },
+    playerFactionId: "faction_player",
+    factions: [
+      { id: "faction_player", name: "玩家", capitalCityId: "city_b" },
+      { id: "faction_ai", name: "電腦勢力", capitalCityId: "city_a" }
+    ],
+    cities: [
+      makeCity("city_a", { ownerFactionId: "faction_ai", nodeId: "city_a", garrison: { infantry: 8000 }, food: 5000 }),
+      makeCity("city_b", { ownerFactionId: "faction_player", nodeId: "city_b", garrison: { infantry: 8000 }, food: 10000, fortification: 80 })
+    ],
+    generals: [],
+    armies: [{
+      id: "army_ai_siege", factionId: "faction_ai", originCityId: "city_a",
+      currentNodeId: "city_b", destinationNodeId: null,
+      routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+      routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+      commanderGeneralId: null, deputyGeneralIds: [],
+      troops: { infantry: 1000 }, food: 2000, morale: 60, status: "besieging"
+    }],
+    pendingBattles: [],
+    pendingSieges: [{
+      id: "siege_ai_city_b", cityId: "city_b", cityNodeId: "city_b",
+      attackerArmyId: "army_ai_siege", attackerFactionId: "faction_ai",
+      defenderFactionId: "faction_player", startedTurn: 1,
+      progress: 0, status: "active", assaultCount: 0, initialGarrison: 8000
+    }]
+  });
+  const before = structuredClone(state);
+  const result = previewSettlement(
+    state, ECONOMY_RULES_V1, map, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1
+  );
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.aiSiegeReports.length, 1);
+  assert.equal(result.aiSiegeReports[0].action, "continue");
+  assert.equal(result.pendingSieges[0].progress, 8);
+  assert.equal(result.preparedState.cities.find((city) => city.id === "city_b").food, 9040);
+  assert.deepEqual(state, before);
+});
+
+test("player-controlled sieges remain under player control and do not auto-resolve", () => {
+  const map = makeWorldMap();
+  const state = makeState({
+    turn: { turnNumber: 2, year: 190, season: "summer", phase: "planning", pendingOrders: [] },
+    playerFactionId: "faction_player",
+    factions: [
+      { id: "faction_player", name: "玩家", capitalCityId: "city_a" },
+      { id: "faction_ai", name: "電腦勢力", capitalCityId: "city_b" }
+    ],
+    cities: [
+      makeCity("city_a", { ownerFactionId: "faction_player", nodeId: "city_a", garrison: { infantry: 8000 }, food: 5000 }),
+      makeCity("city_b", { ownerFactionId: "faction_ai", nodeId: "city_b", garrison: { infantry: 8000 }, food: 10000 })
+    ],
+    generals: [],
+    armies: [{
+      id: "army_player_siege", factionId: "faction_player", originCityId: "city_a",
+      currentNodeId: "city_b", destinationNodeId: null,
+      routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+      routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+      commanderGeneralId: null, deputyGeneralIds: [],
+      troops: { infantry: 9000 }, food: 2000, morale: 80, status: "besieging"
+    }],
+    pendingBattles: [],
+    pendingSieges: [{
+      id: "siege_player_city_b", cityId: "city_b", cityNodeId: "city_b",
+      attackerArmyId: "army_player_siege", attackerFactionId: "faction_player",
+      defenderFactionId: "faction_ai", startedTurn: 1,
+      progress: 0, status: "active", assaultCount: 0, initialGarrison: 8000
+    }]
+  });
+  const result = previewSettlement(
+    state, ECONOMY_RULES_V1, map, MOVEMENT_RULES_V1, MILITARY_RULES_V1, CITY_DEVELOPMENT_RULES_V1
+  );
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.aiSiegeReports.length, 0);
+  assert.equal(result.pendingSieges[0].progress, 0);
+  assert.equal(result.preparedState.cities.find((city) => city.id === "city_b").food, 10000);
+});
