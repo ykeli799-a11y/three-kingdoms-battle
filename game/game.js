@@ -834,11 +834,19 @@ function makeTurnPreview() {
       htmlEscape(generalName(defender?.commanderGeneralId)) + '即將交戰。</div>';
   }).join("");
   const rows = result.cities.map((entry) => {
-    const city = state.cities.find((item) => item.id === entry.cityId);
+    const city = result.preparedState.cities.find((item) => item.id === entry.cityId) ||
+      state.cities.find((item) => item.id === entry.cityId);
     const b = entry.calculation.breakdown, d = entry.calculation.delta;
+    const governance = entry.calculation.governance;
+    const governanceLine = governance?.governed === null ? "" :
+      '<br>治理：太守 ' + (governance?.governed ? htmlEscape(generalName(governance.governorId)) : "未任命") +
+      '｜收入效率 ' + Math.round((governance?.incomeModifier ?? 1) * 100) + '%' +
+      '｜季度民心 ' + ((governance?.publicOrderDelta ?? 0) > 0 ? '+' : '') +
+      number(governance?.publicOrderDelta ?? 0) +
+      (governance?.supportOfficerCount ? '｜在城支援 ' + number(governance.supportOfficerCount) + ' 人' : '');
     return '<div class="report-city"><strong>' + (city ? city.name : entry.cityId) + '</strong><br>金錢：收入 ' + number(b.goldIncome) + '－支出 ' + number(b.goldExpense) + '＝淨變化 ' + number(d.gold) +
       '<br>糧食：產出 ' + number(b.agricultureFoodProduction) + '－消耗 ' + number(b.foodConsumption) + '＝淨變化 ' + number(d.food) +
-      '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
+      governanceLine + '<br>警告：' + (entry.warnings.length ? entry.warnings.join("、") : "無") + '</div>';
   }).join("");
   const commandLabels = {
     RECRUIT_TROOPS: "徵募步兵",
