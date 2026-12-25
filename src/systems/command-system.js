@@ -173,7 +173,21 @@ export function executeTurnOrders(state, commands, context = {}) {
       if (!context.cityDevelopmentRules) {
         return { ok: false, error: "MISSING_CITY_DEVELOPMENT_RULES", failedCommandIndex: index, failedCommand: command };
       }
-      const development = applyCityDevelopment(cities[cityIndex], command, context.cityDevelopmentRules);
+      const developmentCity = cities[cityIndex];
+      const governor = generals.find((general) =>
+        general.id === developmentCity.governorGeneralId &&
+        general.factionId === developmentCity.ownerFactionId &&
+        general.location?.type === "city" && general.location.id === developmentCity.id
+      );
+      const governorPolitics = governor ? Math.max(0, Math.min(100, Number(governor.stats?.politics) || 0)) : null;
+      const governanceCostModifier = !developmentCity.ownerFactionId || !Array.isArray(state.generals)
+        ? 1
+        : governor
+          ? Math.max(0.85, Math.min(1.15, 1 - (governorPolitics - 50) * 0.002))
+          : 1.1;
+      const development = applyCityDevelopment(
+        developmentCity, command, context.cityDevelopmentRules, governanceCostModifier
+      );
       if (!development.ok) {
         return {
           ok: false,
