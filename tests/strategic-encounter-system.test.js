@@ -334,3 +334,31 @@ test("tactical battlefield report drives strategic army casualties and winner", 
   assert.equal(b.morale, 91);
   assert.equal(a.status, "retreating");
 });
+
+
+test("three-faction tactical result overrides the strategic winner and updates each faction report", () => {
+  const initial = state();
+  const third = army("army_c", "faction_c", "c");
+  const armies = [...initial.armies, third];
+  const generals = [...initial.generals,
+    { id: "c_leader", status: "assigned", location: { type: "army", id: "army_c" }, stats: { leadership: 82, war: 88 } },
+    { id: "c_deputy", status: "assigned", location: { type: "army", id: "army_c" }, stats: { leadership: 60, war: 70 } }
+  ];
+  const scan = detectStrategicEncounters(armies, worldMap, [], 5);
+  const battle = { ...scan.created[0], tacticalReport: {
+    schemaVersion: 1, battleId: scan.created[0].id, winnerFactionId: "faction_c", rounds: 6,
+    armyResults: {
+      army_a: { initialTroops: 4500, remainingTroops: 3000, lossRatio: 1 / 3, morale: 30, defeated: false },
+      army_b: { initialTroops: 4500, remainingTroops: 2700, lossRatio: 0.4, morale: 25, defeated: false },
+      army_c: { initialTroops: 4500, remainingTroops: 4200, lossRatio: 1 / 15, morale: 94, defeated: false }
+    }
+  } };
+  const result = resolvePendingStrategicBattle({ ...initial, armies, generals, pendingBattles: [battle] },
+    battle.id, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(result.ok, true);
+  assert.equal(result.result.winnerFactionId, "faction_c");
+  assert.equal(result.result.factions.find((side) => side.factionId === "faction_c").winner, true);
+  assert.equal(result.result.factions.find((side) => side.factionId === "faction_a").retreat, true);
+  assert.equal(Object.values(result.state.armies.find((item) => item.id === "army_c").troops)
+    .reduce((sum, count) => sum + count, 0), 4200);
+});
