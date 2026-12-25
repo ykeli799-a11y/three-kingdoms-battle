@@ -418,3 +418,74 @@ test("AI sends a defeated retreating army to the nearest friendly city before it
   assert.equal(plan.orders[0].destinationNodeId, "node_home");
   assert.match(plan.decisions[0].reason, /整補/);
 });
+
+
+test("AI preserves a larger garrison reserve at a city near a hostile city", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.nodeId = "node_ai";
+  city.generalIds = ["general_commander", "general_deputy_1", "general_deputy_2", "general_governor"];
+  city.garrison = { infantry: 5000, cavalry: 0 };
+  city.food = 5000;
+  state.cities.find((item) => item.id === "city_player").nodeId = "node_enemy";
+  state.generals = [
+    { id: "general_commander", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 80, war: 80, politics: 30 } },
+    { id: "general_deputy_1", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 70, war: 70, politics: 40 } },
+    { id: "general_deputy_2", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 60, war: 60, politics: 35 } },
+    { id: "general_governor", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", isRuler: false, stats: { leadership: 40, war: 30, politics: 95 } }
+  ];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_ai", cityId: "city_ai", name: "AI City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] },
+      { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35, lon: 111 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }
+    ],
+    edges: [{ id: "edge_front", from: "node_ai", to: "node_enemy", distanceKm: 80, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }], bidirectional: true }]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const createArmy = plan.orders.find((order) => order.type === "CREATE_ARMY");
+  assert.ok(createArmy);
+  assert.equal(Object.values(createArmy.troopAllocation).reduce((sum, count) => sum + count, 0), 3040);
+  const result = executeTurnOrders(state, plan.orders, {
+    actorFactionId: "faction_ai", worldMap, militaryRules: MILITARY_RULES_V1
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const remaining = result.state.cities.find((item) => item.id === "city_ai").garrison;
+  assert.equal(remaining.infantry + remaining.cavalry, 1960);
+});
+
+test("AI keeps a minimum reserve even when mobilizing from a rear city", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.nodeId = "node_ai";
+  city.generalIds = ["general_commander", "general_deputy_1", "general_deputy_2", "general_governor"];
+  city.garrison = { infantry: 3000, cavalry: 0 };
+  city.food = 5000;
+  state.generals = [
+    { id: "general_commander", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 80, war: 80, politics: 30 } },
+    { id: "general_deputy_1", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 70, war: 70, politics: 40 } },
+    { id: "general_deputy_2", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", stats: { leadership: 60, war: 60, politics: 35 } },
+    { id: "general_governor", factionId: "faction_ai", location: { type: "city", id: "city_ai" }, status: "available", isRuler: false, stats: { leadership: 40, war: 30, politics: 95 } }
+  ];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [{ id: "node_ai", cityId: "city_ai", name: "AI City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs: [{ sourceId: "test", title: "Fixture", url: "https://example.com/test" }] }],
+    edges: []
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const createArmy = plan.orders.find((order) => order.type === "CREATE_ARMY");
+  assert.ok(createArmy);
+  assert.equal(Object.values(createArmy.troopAllocation).reduce((sum, count) => sum + count, 0), 2440);
+  const result = executeTurnOrders(state, plan.orders, {
+    actorFactionId: "faction_ai", worldMap, militaryRules: MILITARY_RULES_V1
+  });
+  assert.equal(result.ok, true, JSON.stringify(result));
+  const remaining = result.state.cities.find((item) => item.id === "city_ai").garrison;
+  assert.equal(remaining.infantry + remaining.cavalry, 560);
+});
