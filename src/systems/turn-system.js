@@ -205,7 +205,9 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
       calculation,
       warnings: [
         ...(calculation.shortage.gold > 0 ? ["GOLD_SHORTAGE"] : []),
-        ...(calculation.shortage.food > 0 ? ["FOOD_SHORTAGE"] : [])
+        ...(calculation.shortage.food > 0 ? ["FOOD_SHORTAGE"] : []),
+        ...(calculation.effects.populationLoss > 0 ? ["POPULATION_DECLINE"] : []),
+        ...(calculation.effects.foodShortagePublicOrderLoss > 0 ? ["PUBLIC_ORDER_DECLINE"] : [])
       ]
     });
   });
@@ -371,6 +373,7 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
       delta: result.calculation.delta,
       shortage: result.calculation.shortage,
       governance: result.calculation.governance,
+      effects: result.calculation.effects,
       warnings: result.warnings
     });
   }
