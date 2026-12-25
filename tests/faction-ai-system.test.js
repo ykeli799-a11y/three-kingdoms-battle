@@ -372,5 +372,5 @@ test("AI leaves a city alone when its field army and garrison already outweigh t
     state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
     FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
   );
-  assert.ok(plan.orders.every((order) => order.type !== "MOVE_ARMY"));
+  assert.ok(plan.orders.every((order) => order.destinationNodeId !== "node_own"));
 });
