@@ -290,8 +290,7 @@ export const GEOGRAPHY_SOURCES_V1 = Object.freeze([
     publisher: "公開地理座標彙整",
     sourceType: "modern_coordinate_reference",
     notes: "只以現代延津縣代表點標示靈昌津區域的低可信度定位，不代表古渡的精確位置。"
-  }
-
+  },
   {
     sourceId: "yellow_river_han_course_research",
     title: "長谷川順二：前漢至東漢黃河河道變遷研究",
