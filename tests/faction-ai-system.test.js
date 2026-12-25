@@ -635,3 +635,100 @@ test("AI does not spend on frontline fortification when the city is beyond road 
   );
   assert.equal(plan.orders.some((order) => order.type === "UPGRADE_FORTIFICATION"), false);
 });
+
+
+test("AI selects a reachable campaign target only when the army can carry enough food for the road journey", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const farEnemy = state.cities.find((city) => city.id === "city_player");
+  ownCity.nodeId = "node_ai";
+  ownCity.garrison = { infantry: 0, cavalry: 0 };
+  farEnemy.nodeId = "node_far_enemy";
+  farEnemy.garrison = { infantry: 1000, cavalry: 0 };
+  farEnemy.fortification = 10;
+  const nearEnemy = makeCity("city_near_enemy", "faction_player", {
+    nodeId: "node_near_enemy",
+    garrison: { infantry: 1000, cavalry: 0 },
+    fortification: 10
+  });
+  state.cities.push(nearEnemy);
+  state.armies = [{
+    id: "army_ai_supply", factionId: "faction_ai", originCityId: "city_ai",
+    currentNodeId: "node_ai", destinationNodeId: null,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_ai_supply", deputyGeneralIds: [],
+    troops: { infantry: 5000, cavalry: 0 }, food: 20, morale: 80, status: "stationed"
+  }];
+  state.generals = [{
+    id: "general_ai_supply", factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: "army_ai_supply" }, stats: { leadership: 80, war: 80 }
+  }];
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const node = (id, cityId) => ({
+    id, cityId, name: id, type: "city",
+    coordinates: { lat: 35, lon: 110 },
+    evidenceType: "gameplay_connection", confidence: "low", sourceRefs
+  });
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      node("node_ai", "city_ai"),
+      node("node_near_enemy", "city_near_enemy"),
+      node("node_far_enemy", "city_player")
+    ],
+    edges: [
+      { id: "road_near", from: "node_ai", to: "node_near_enemy", distanceKm: 50, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "road_far", from: "node_ai", to: "node_far_enemy", distanceKm: 1000, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  const move = plan.orders.find((order) => order.type === "MOVE_ARMY" && order.armyId === "army_ai_supply");
+  assert.ok(move, JSON.stringify(plan));
+  assert.equal(move.destinationNodeId, "node_near_enemy");
+  assert.match(plan.decisions.find((decision) => decision.order?.armyId === "army_ai_supply")?.reason ?? "", /道路距離/);
+});
+
+test("AI does not dispatch a field army when its food cannot cover even the nearest campaign route", () => {
+  const state = makeState();
+  const ownCity = state.cities.find((city) => city.id === "city_ai");
+  const enemyCity = state.cities.find((city) => city.id === "city_player");
+  ownCity.nodeId = "node_ai";
+  ownCity.garrison = { infantry: 0, cavalry: 0 };
+  enemyCity.nodeId = "node_enemy";
+  enemyCity.garrison = { infantry: 1000, cavalry: 0 };
+  enemyCity.fortification = 10;
+  state.armies = [{
+    id: "army_ai_starved", factionId: "faction_ai", originCityId: "city_ai",
+    currentNodeId: "node_ai", destinationNodeId: null,
+    routeNodeIds: [], routeEdgeIds: [], routeDistanceKm: 0,
+    routeSegmentIndex: 0, routeSegmentProgressKm: 0, distanceTravelledKm: 0,
+    commanderGeneralId: "general_ai_starved", deputyGeneralIds: [],
+    troops: { infantry: 5000, cavalry: 0 }, food: 1, morale: 80, status: "stationed"
+  }];
+  state.generals = [{
+    id: "general_ai_starved", factionId: "faction_ai", status: "assigned",
+    location: { type: "army", id: "army_ai_starved" }, stats: { leadership: 80, war: 80 }
+  }];
+  state.pendingBattles = [];
+  state.pendingSieges = [];
+  const sourceRefs = [{ sourceId: "fixture", title: "Synthetic test fixture", url: "https://example.com/fixture" }];
+  const worldMap = {
+    schemaVersion: 1, coordinateSystem: "WGS84",
+    nodes: [
+      { id: "node_ai", cityId: "city_ai", name: "AI City", type: "city", coordinates: { lat: 35, lon: 110 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs },
+      { id: "node_enemy", cityId: "city_player", name: "Enemy City", type: "city", coordinates: { lat: 35.2, lon: 110.3 }, evidenceType: "gameplay_connection", confidence: "low", sourceRefs }
+    ],
+    edges: [{ id: "road_enemy", from: "node_ai", to: "node_enemy", distanceKm: 50, routeKind: "regional_road", evidenceType: "gameplay_connection", confidence: "low", sourceRefs }]
+  };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1,
+    FACTION_AI_RULES_V1, MILITARY_RULES_V1, MOVEMENT_RULES_V1, worldMap
+  );
+  assert.equal(plan.orders.some((order) => order.type === "MOVE_ARMY" && order.armyId === "army_ai_starved"), false);
+});
