@@ -728,6 +728,16 @@ function makeTurnPreview() {
     }
     return '<div class="report-city">命令：' + (commandLabels[order.type] || order.type) + '，' + order.field + ' +' + number(order.gain) + '，消耗金錢 ' + number(order.goldCost) + '。</div>';
   }).join("");
+  const aiSiegeRows = (result.aiSiegeReports || []).map((report) => {
+    const city = state.cities.find((item) => item.id === report.cityId);
+    const action = report.action === "assault" ? "發動攻城" : "繼續圍困";
+    const outcome = report.outcome === "captured" || report.outcome === "captured_by_starvation"
+      ? "城池陷落"
+      : report.outcome === "assault_repulsed" ? "攻城受挫" : report.outcome === "continued" ? "圍困推進" : report.outcome;
+    return '<div class="report-city"><strong>電腦勢力圍城：</strong>' +
+      htmlEscape(city?.name || report.cityId) + '，' + action + '；' + htmlEscape(outcome) +
+      '<br><small>' + htmlEscape(report.reason) + '</small></div>';
+  }).join("");
   const aiRows = (result.aiFactionReports || []).map((report) => {
     const decisions = report.decisions.map((decision) => {
       const city = state.cities.find((item) => item.id === decision.cityId);
@@ -747,7 +757,7 @@ function makeTurnPreview() {
   $("turn-report").innerHTML =
     '<div class="notice">結算預覽不會修改目前存檔。確認後才會套用玩家命令、電腦勢力治理、城池收支與季度推進。</div>' +
     '<p>本季：' + result.from.year + '年 ' + SEASON_NAMES[result.from.season] + ' → 下一季：' + result.to.year + '年 ' + SEASON_NAMES[result.to.season] + '</p>' +
-    orders + aiRows + siegeRows + encounterRows + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
+    orders + aiRows + aiSiegeRows + siegeRows + encounterRows + rows + (result.warnings.length ? '<div class="notice warning">警告：' + result.warnings.length + ' 項，請確認資源短缺。</div>' : "");
   $("turn-dialog").showModal();
 }
 function confirmTurn() {
