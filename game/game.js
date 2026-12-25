@@ -147,7 +147,7 @@ function renderMap() {
     });
   }
   $("map-mode-toggle").textContent = mapMode === "local" ? "顯示天下全覽" : "切回中原局部";
-  $("map-status").textContent = mapMode === "local" ? "中原核心區｜放大檢視城池與關隘" : "天下全覽｜含中原、潁川、南陽與歷史駐地參照";
+  $("map-status").textContent = mapMode === "local" ? "中原核心區｜放大檢視城池與關隘" : "天下全覽｜含河內、中原、潁川、南陽、汝南與歷史駐地參照";
   const cityCount = state.cities.length;
   const passCount = WORLD_GEOGRAPHY_190.nodes.filter((node) => node.type === "pass").length;
   $("map-coverage").textContent = "目前劇本：" + cityCount + "座可操作城池・" + passCount + "處關隘｜仍在擴充的東漢戰略區・色塊非史實國界";
@@ -492,7 +492,7 @@ function renderWorldOverview() {
     '<div class="overview-section-title">戰場情報</div><div class="overview-alerts">' +
     '<div><strong>' + number(battleCount) + '</strong><span>待處理野戰</span></div>' +
     '<div><strong>' + number(siegeCount) + '</strong><span>進行中圍城</span></div></div>' +
-    '<div class="notice">地圖目前只開放本劇本已建立資料的中原城池。歷史駐地參照不等於可操作領土；完整東漢天下地圖仍在擴充中。</div>';
+    '<div class="notice">地圖目前開放河內、中原、潁川、南陽與汝南的已建置城池。歷史駐地參照不等於可操作領土；其他州郡仍在擴充中。</div>';
   document.querySelectorAll("[data-overview-node]").forEach((button) => {
     button.addEventListener("click", () => selectNode(button.dataset.overviewNode));
   });
