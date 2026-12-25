@@ -484,3 +484,4 @@ body.immersive-game .detail-content button{color:#f1dfb9}
  body.immersive-game .map-scale{font-size:8px;bottom:8px;left:8px}
  .map-zoom-controls{right:8px;bottom:70px}
 }
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
