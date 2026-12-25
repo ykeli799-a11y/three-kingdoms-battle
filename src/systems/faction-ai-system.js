@@ -276,7 +276,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
           general.location?.type === "city" &&
           general.location.id === city.id &&
           general.status === "available" &&
-          !general.isRuler
+          !general.isRuler && !reservedGovernorIds.has(general.id)
         )
         .sort((left, right) =>
           (right.stats?.politics ?? 0) - (left.stats?.politics ?? 0) ||
@@ -299,7 +299,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
         // in the same atomic quarterly order batch.
         const destinations = state.cities
           .filter((sourceCity) => sourceCity.id !== city.id && sourceCity.ownerFactionId === factionId &&
-            Array.isArray(sourceCity.generalIds) && sourceCity.generalIds.length > 0)
+            sourceCity.governorGeneralId && Array.isArray(sourceCity.generalIds) && sourceCity.generalIds.length > 0)
           .flatMap((sourceCity) => {
             const sourceNodeId = sourceCity.nodeId ?? worldMap.nodes.find((node) => node.type === "city" && node.cityId === sourceCity.id)?.id;
             if (!sourceNodeId) return [];
@@ -356,7 +356,7 @@ export function planFactionOrders(state, factionId, economyRules, developmentRul
             general.factionId === factionId &&
             general.location?.type === "city" &&
             general.location.id === city.id &&
-            general.status === "available" &&
+            general.status === "available" && !reservedGovernorIds.has(general.id) &&
             Number.isSafeInteger(general.stats?.leadership)
           )
           .sort((left, right) =>
