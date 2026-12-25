@@ -536,3 +536,43 @@ test("AI does not invent a transfer route for a governor when friendly cities ar
   const plan = planFactionOrders(state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1, null, null, worldMap);
   assert.equal(plan.orders.some((order) => order.type === "MOVE_GENERAL" && order.toCityId === "city_ai"), false);
 });
+
+
+test("AI prioritizes agriculture and suspends recruitment when projected food reserves are unsafe", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.food = 1800;
+  city.agriculture = 0;
+  city.garrison = { infantry: 1000, cavalry: 0 };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1
+  );
+  assert.equal(plan.orders[0].type, "DEVELOP_AGRICULTURE");
+  assert.equal(plan.orders.some((order) => order.type === "RECRUIT_TROOPS"), false);
+  assert.match(plan.decisions[0].reason, /糧食儲備不足/);
+});
+
+test("AI restores public order before recruiting in an unsettled city", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.publicOrder = 35;
+  city.garrison = { infantry: 1000, cavalry: 0 };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1
+  );
+  assert.equal(plan.orders[0].type, "RESTORE_PUBLIC_ORDER");
+  assert.equal(plan.orders.some((order) => order.type === "RECRUIT_TROOPS"), false);
+});
+
+test("AI develops commerce when a city's quarterly treasury flow is negative", () => {
+  const state = makeState();
+  const city = state.cities.find((item) => item.id === "city_ai");
+  city.gold = 3000;
+  city.commerce = 0;
+  city.garrison = { infantry: 20000, cavalry: 0 };
+  const plan = planFactionOrders(
+    state, "faction_ai", ECONOMY_RULES_V1, CITY_DEVELOPMENT_RULES_V1, FACTION_AI_RULES_V1
+  );
+  assert.equal(plan.orders[0].type, "DEVELOP_COMMERCE");
+  assert.match(plan.decisions[0].reason, /財政支出超過收入/);
+});
