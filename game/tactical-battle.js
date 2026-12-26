@@ -362,7 +362,7 @@ export function renderTacticalBattle(container, state, labels = {}) {
       roster + '</div><h3>戰場紀錄</h3><ol class="tactical-log">' +
       state.log.slice(0, 6).map((line) => "<li>" + escapeHtml(line) + "</li>").join("") +
       '</ol></aside></div>';
-  container.querySelectorAll(".tactical-general-portrait").forEach((img) => img.addEventListener("error", () => {
+  container.querySelectorAll?.(".tactical-general-portrait")?.forEach((img) => img.addEventListener("error", () => {
     img.hidden = true;
     const fallback = img.parentElement?.querySelector(".tactical-general-avatar-fallback");
     if (fallback) fallback.hidden = false;
