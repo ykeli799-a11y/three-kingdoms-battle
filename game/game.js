@@ -130,7 +130,10 @@ function renderMap() {
     }));
   });
   svg.append(armyRouteLayer);
-  WORLD_GEOGRAPHY_190.nodes.forEach((node) => {
+  // Draw non-city landmarks first so nearby city hit targets remain on top and clickable.
+  [...WORLD_GEOGRAPHY_190.nodes]
+    .sort((a, b) => Number(a.type === "city") - Number(b.type === "city"))
+    .forEach((node) => {
     const p = positions.get(node.id);
     const city = node.cityId ? state.cities.find((item) => item.id === node.cityId) : null;
     const isPlayerCity = Boolean(city && city.ownerFactionId === state.playerFactionId);
@@ -314,7 +317,8 @@ function selectNode(nodeId) {
   render();
   const node = NODE_BY_ID.get(nodeId);
   const deployment = DEPLOYMENT_LOCATION_BY_ID.get(nodeId);
-  $("map-status").textContent = "目前選擇：" + (node?.name || deployment?.name || nodeId);
+  const mapStatus = $("map-status");
+  if (mapStatus) mapStatus.textContent = "目前選擇：" + (node?.name || deployment?.name || nodeId);
   setMessage("已選擇：" + (node?.name || deployment?.name || nodeId));
 }
 function renderHeader() {
