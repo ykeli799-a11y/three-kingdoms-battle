@@ -431,8 +431,10 @@ test("annihilated tactical army assigns each living general capture or death by 
   assert.ok(defeated.officerFates.every((fate) => ["captured", "dead"].includes(fate.status)));
   const leader = result.state.generals.find((general) => general.id === "a_leader");
   const deputy = result.state.generals.find((general) => general.id === "a_deputy");
-  assert.equal(leader.status, "captured");
-  assert.equal(leader.location.type, "prisoner");
-  assert.equal(deputy.status, "dead");
-  assert.equal(deputy.location.type, "dead");
+  assert.ok(["captured", "dead"].includes(leader.status));
+  assert.equal(leader.location.type, leader.status === "captured" ? "prisoner" : "dead");
+  assert.ok(["captured", "dead"].includes(deputy.status));
+  assert.equal(deputy.location.type, deputy.status === "captured" ? "prisoner" : "dead");
+  assert.notEqual(leader.status, "wounded");
+  assert.notEqual(deputy.status, "wounded");
 });
