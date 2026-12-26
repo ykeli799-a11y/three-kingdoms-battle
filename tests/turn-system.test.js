@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   getNextTurnDate,
   previewSettlement,
-  settleTurn
+  settleTurn,
+  recoverWoundedGenerals
 } from "../src/systems/turn-system.js";
 import { ECONOMY_RULES_V1 } from "../src/data/economy-rules.js";
 import { MOVEMENT_RULES_V1 } from "../src/data/movement-rules.js";
@@ -493,4 +494,64 @@ test("player-controlled sieges remain under player control and do not auto-resol
   assert.equal(result.aiSiegeReports.length, 0);
   assert.equal(result.pendingSieges[0].progress, 0);
   assert.equal(result.preparedState.cities.find((city) => city.id === "city_b").food, 10000);
+});
+
+
+test("wounded city officers recover after a full quarter without changing other fates", () => {
+  const generals = [
+    { id: "injured", status: "wounded", location: { type: "city", id: "city_a" }, officeId: "governor" },
+    { id: "captured", status: "captured", location: { type: "prisoner", id: "faction_player" } },
+    { id: "dead", status: "dead", location: { type: "dead", id: null } }
+  ];
+  const cities = [{ id: "city_a", governorGeneralId: "injured", generalIds: ["injured"] }];
+  const result = recoverWoundedGenerals(generals, [], cities, ["injured", "captured", "dead"]);
+  assert.equal(result.generals[0].status, "assigned");
+  assert.equal(result.generals[1].status, "captured");
+  assert.equal(result.generals[2].status, "dead");
+  assert.deepEqual(result.recovered.map((item) => item.generalId), ["injured"]);
+});
+
+test("wounded field commanders return to their army roster after recovery", () => {
+  const generals = [
+    { id: "former_commander", status: "wounded", location: { type: "army", id: "army_1" } },
+    { id: "current_commander", status: "assigned", location: { type: "army", id: "army_1" } },
+    { id: "wounded_deputy", status: "wounded", location: { type: "army", id: "army_1" } }
+  ];
+  const armies = [{
+    id: "army_1", commanderGeneralId: "current_commander", deputyGeneralIds: ["wounded_deputy"]
+  }];
+  const result = recoverWoundedGenerals(generals, armies, [], ["former_commander", "wounded_deputy"]);
+  assert.equal(result.generals[0].status, "assigned");
+  assert.equal(result.generals[2].status, "assigned");
+  assert.deepEqual(result.armies[0].deputyGeneralIds, ["wounded_deputy", "former_commander"]);
+  assert.equal(result.armies[0].commanderGeneralId, "current_commander");
+  assert.equal(result.recovered.length, 2);
+});
+
+test("a recovered field commander can reclaim an empty command post", () => {
+  const result = recoverWoundedGenerals(
+    [{ id: "commander", status: "wounded", location: { type: "army", id: "army_1" } }],
+    [{ id: "army_1", commanderGeneralId: null, deputyGeneralIds: [] }],
+    [],
+    ["commander"]
+  );
+  assert.equal(result.armies[0].commanderGeneralId, "commander");
+  assert.equal(result.armies[0].commandStatus, "active");
+});
+
+
+test("quarter settlement restores an officer who was wounded before the quarter began", () => {
+  const state = makeState({
+    cities: [makeCity("city_a", { generalIds: ["injured_officer"] })],
+    generals: [{
+      id: "injured_officer", factionId: "faction_player", name: "受傷武將",
+      status: "wounded", officeId: null, location: { type: "city", id: "city_a" }
+    }]
+  });
+  const before = structuredClone(state);
+  const result = settleTurn(state, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.state.generals[0].status, "available");
+  assert.deepEqual(result.report.recoveredGenerals.map((item) => item.generalId), ["injured_officer"]);
+  assert.deepEqual(state, before);
 });

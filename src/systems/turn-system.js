@@ -349,6 +349,50 @@ export function previewSettlement(state, economyRules, worldMap = null, movement
 }
 
 /**
+ * Recover officers who were already wounded before this quarter began.
+ * A full three-month settlement is the recovery interval. Newly wounded
+ * during AI siege resolution are intentionally not eligible until next turn.
+ */
+export function recoverWoundedGenerals(generals, armies = [], cities = [], eligibleGeneralIds = null) {
+  if (!Array.isArray(generals) || !Array.isArray(armies) || !Array.isArray(cities)) {
+    return { generals: generals ?? [], armies: armies ?? [], recovered: [] };
+  }
+  const eligible = eligibleGeneralIds ? new Set(eligibleGeneralIds) : null;
+  const nextGenerals = generals.map((general) => ({ ...general, location: general.location ? { ...general.location } : general.location }));
+  const nextArmies = armies.map((army) => ({ ...army, deputyGeneralIds: [...(army.deputyGeneralIds ?? [])] }));
+  const recovered = [];
+
+  for (const general of nextGenerals) {
+    if (general.status !== "wounded" || (eligible && !eligible.has(general.id))) continue;
+    const location = general.location ?? {};
+    if (location.type === "city") {
+      const city = cities.find((item) => item.id === location.id);
+      if (!city || !city.generalIds?.includes(general.id)) continue;
+      general.status = city.governorGeneralId === general.id || general.officeId ? "assigned" : "available";
+      recovered.push({ generalId: general.id, location: { ...location } });
+      continue;
+    }
+    if (location.type === "army") {
+      const army = nextArmies.find((item) => item.id === location.id);
+      if (!army) continue;
+      if (army.commanderGeneralId !== general.id && !army.deputyGeneralIds.includes(general.id)) {
+        if (!army.commanderGeneralId) {
+          army.commanderGeneralId = general.id;
+          army.commandStatus = "active";
+        } else if (army.deputyGeneralIds.length < 2) {
+          army.deputyGeneralIds.push(general.id);
+        } else {
+          continue;
+        }
+      }
+      general.status = "assigned";
+      recovered.push({ generalId: general.id, location: { ...location } });
+    }
+  }
+  return { generals: nextGenerals, armies: nextArmies, recovered };
+}
+
+/**
  * Atomically apply queued commands, city economy, army movement and calendar advancement.
  */
 export function settleTurn(state, economyRules, worldMap = null, movementRules = null, militaryRules = null, cityDevelopmentRules = null) {
@@ -389,12 +433,22 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
     lastSettlementId: settlementId
   };
 
+  const woundedAtQuarterStart = (state.generals ?? [])
+    .filter((general) => general.status === "wounded")
+    .map((general) => general.id);
+  const recovery = recoverWoundedGenerals(
+    preview.preparedState.generals ?? [],
+    preview.armies,
+    settledCities,
+    woundedAtQuarterStart
+  );
   const nextState = {
     ...preview.preparedState,
     cities: settledCities,
+    generals: recovery.generals,
     turn: nextTurn
   };
-  if (Array.isArray(preview.preparedState.armies)) nextState.armies = preview.armies;
+  if (Array.isArray(preview.preparedState.armies)) nextState.armies = recovery.armies;
   nextState.pendingBattles = preview.pendingBattles;
   nextState.pendingSieges = preview.pendingSieges;
   nextState.battleHistory = [...(preview.preparedState.battleHistory ?? state.battleHistory ?? [])];
@@ -419,6 +473,7 @@ export function settleTurn(state, economyRules, worldMap = null, movementRules =
       aiCommandCount: preview.aiCommandResults.length,
       aiFactions: preview.aiFactionReports,
       aiSieges: preview.aiSiegeReports,
+      recoveredGenerals: recovery.recovered,
       warnings: preview.warnings
     }
   };
