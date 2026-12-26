@@ -634,5 +634,5 @@
 - 在 document capture phase 攔截城池卡片關閉按鈕，避免部分手機 WebView 的事件重新定位或合成 click 導致按鈕本身事件未觸發。
 - Escape 鍵可在城池卡片開啟時關閉卡片；不影響季度報告、戰術戰場等其他對話框。
 - 保留既有按鈕直接綁定、空白處收起與獨立 cityCardOpen 狀態，形成多層防護。
-- 新增 UI smoke test 驗證 capture 階段攔截與 Escape 關閉；既有 Playwright 桌面/手機遊玩測試必須持續通過。
+- 新增 UI smoke test 驗證 capture 階段攔截與 Escape 關閉；Playwright 桌面與手機瀏覽器實際操作 Escape 關閉流程。
 - 不更動遊戲規則、存檔格式、地圖資料、武將肖像及受保護戰場原型。
