@@ -189,3 +189,25 @@ test("stationed armies clear prior-quarter crossing records", () => {
   const moved = advanceArmyMovement(stationary, map, MOVEMENT_RULES_V1);
   assert.deepEqual(moved.army.lastMovement.traversedNodes, []);
 });
+
+
+test("destroyed armies remain in records but are safely skipped by quarterly movement", () => {
+  const map = makeMap();
+  const destroyed = makeArmy({
+    id: "army_destroyed",
+    troops: { infantry: 0, cavalry: 0 },
+    status: "destroyed",
+    food: 0
+  });
+  const moved = advanceArmyMovement(destroyed, map, MOVEMENT_RULES_V1);
+  assert.equal(moved.ok, true);
+  assert.equal(moved.army.status, "destroyed");
+  assert.equal(moved.report.daysMoved, 0);
+  assert.equal(moved.report.foodConsumed, 0);
+  assert.deepEqual(moved.army.troops, { infantry: 0, cavalry: 0 });
+
+  const batch = advanceArmiesForTurn([destroyed, makeArmy()], map, MOVEMENT_RULES_V1);
+  assert.equal(batch.ok, true);
+  assert.equal(batch.armies[0].status, "destroyed");
+  assert.equal(batch.reports[0].status, "destroyed");
+});
