@@ -213,3 +213,21 @@ test("tactical roster shows all three generals, individual stamina, and the acti
   for (const hero of roster) assert.ok(container.innerHTML.includes(hero.name));
   assert.match(container.innerHTML, /體力 100\/100/);
 });
+
+
+test("tactical general roster uses existing San11 portrait URLs and graceful initials fallback", () => {
+  const { state } = setup();
+  const armyUnit = state.units.find((unit) => unit.factionId === state.playerFactionId);
+  const roster = state.heroes.filter((hero) => hero.armyId === armyUnit.armyId);
+  const container = { innerHTML: "", querySelectorAll: () => [] };
+  renderTacticalBattle(container, state, {
+    factionName: (id) => id,
+    generalPortraitUrl: (id) => id === roster[0].generalId
+      ? "https://example.test/portrait.jpg"
+      : ""
+  });
+  assert.match(container.innerHTML, /tactical-general-portrait/);
+  assert.match(container.innerHTML, /https:\/\/example\.test\/portrait\.jpg/);
+  assert.match(container.innerHTML, /tactical-general-avatar-fallback/);
+  assert.match(container.innerHTML, /alt="army_0_chief肖像"/);
+});
