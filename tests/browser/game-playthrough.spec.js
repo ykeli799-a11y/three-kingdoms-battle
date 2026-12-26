@@ -39,7 +39,8 @@ test("desktop: city card opens, closes, and stays closed after a full UI rerende
   expect(pageErrors).toEqual([]);
 });
 
-test("mobile: strategic map remains visible and the city card can be dismissed by touch", async ({ page }) => {
+test("mobile: strategic map remains visible and the city card can be dismissed by touch", async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== "mobile-chromium", "Touch interaction is covered by the mobile browser project.");
   const pageErrors = await startNewGame(page);
   await expect(page.locator(".map-section")).toBeVisible();
 
