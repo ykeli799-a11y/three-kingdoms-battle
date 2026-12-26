@@ -130,7 +130,10 @@ function renderMap() {
     }));
   });
   svg.append(armyRouteLayer);
-  WORLD_GEOGRAPHY_190.nodes.forEach((node) => {
+  // Draw non-city landmarks first so nearby city hit targets remain on top and clickable.
+  [...WORLD_GEOGRAPHY_190.nodes]
+    .sort((a, b) => Number(a.type === "city") - Number(b.type === "city"))
+    .forEach((node) => {
     const p = positions.get(node.id);
     const city = node.cityId ? state.cities.find((item) => item.id === node.cityId) : null;
     const isPlayerCity = Boolean(city && city.ownerFactionId === state.playerFactionId);
