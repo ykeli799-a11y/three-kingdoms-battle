@@ -396,3 +396,45 @@ test("tactical general incapacity is written back as wounded and removes the off
   assert.deepEqual(armyA.deputyGeneralIds, []);
   assert.equal(Object.values(armyA.troops).reduce((sum, count) => sum + count, 0), 4500);
 });
+
+
+test("annihilated tactical army assigns each living general capture or death by war and intelligence", () => {
+  const initial = state();
+  initial.generals = initial.generals.map((general) => ({
+    ...general,
+    stats: general.id === "a_leader" ? { war: 95, intelligence: 95 }
+      : general.id === "a_deputy" ? { war: 10, intelligence: 10 }
+      : { war: 50, intelligence: 50 }
+  }));
+  const scan = detectStrategicEncounters(initial.armies, worldMap, [], 3);
+  const battle = {
+    ...scan.created[0],
+    tacticalReport: {
+      schemaVersion: 2,
+      battleId: scan.created[0].id,
+      winnerFactionId: "faction_b",
+      rounds: 8,
+      armyResults: {
+        army_a: { initialTroops: 4500, remainingTroops: 0, lossRatio: 1, morale: 0, defeated: true },
+        army_b: { initialTroops: 4500, remainingTroops: 4500, lossRatio: 0, morale: 90, defeated: false }
+      }
+    }
+  };
+  const result = resolvePendingStrategicBattle({
+    ...initial, pendingBattles: [battle]
+  }, battle.id, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(result.ok, true);
+  const defeated = result.result.sides.attacker.armies?.find((member) => member.armyId === "army_a") ?? result.result.sides.attacker;
+  assert.equal(Object.values(defeated.survivors).reduce((sum, count) => sum + count, 0), 0);
+  assert.equal(defeated.retreat, true);
+  assert.equal(defeated.officerFates.length, 2);
+  assert.ok(defeated.officerFates.every((fate) => ["captured", "dead"].includes(fate.status)));
+  const leader = result.state.generals.find((general) => general.id === "a_leader");
+  const deputy = result.state.generals.find((general) => general.id === "a_deputy");
+  assert.ok(["captured", "dead"].includes(leader.status));
+  assert.equal(leader.location.type, leader.status === "captured" ? "prisoner" : "dead");
+  assert.ok(["captured", "dead"].includes(deputy.status));
+  assert.equal(deputy.location.type, deputy.status === "captured" ? "prisoner" : "dead");
+  assert.notEqual(leader.status, "wounded");
+  assert.notEqual(deputy.status, "wounded");
+});

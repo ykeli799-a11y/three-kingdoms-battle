@@ -133,6 +133,19 @@ export function detectStrategicEncounters(armies, worldMap, existingBattles = []
   return { ok: true, pendingBattles: pending, created };
 }
 
+function defeatedGeneralFate(general, battleId) {
+  const war = Math.max(0, Math.min(100, Number(general.stats?.war ?? 50)));
+  const intelligence = Math.max(0, Math.min(100, Number(general.stats?.intelligence ?? 50)));
+  const captureChance = Math.max(0.15, Math.min(0.85, (war + intelligence) / 200));
+  let hash = 2166136261;
+  for (const char of String(battleId) + ":" + general.id) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 16777619);
+  }
+  const roll = (hash >>> 0) / 4294967296;
+  return roll < captureChance ? "captured" : "dead";
+}
+
 function applyTacticalReport(result, report, armies, generals) {
   if (!report || ![1, 2].includes(report.schemaVersion) || report.battleId !== result.battleId ||
       !report.armyResults || typeof report.armyResults !== "object") return;
@@ -158,9 +171,33 @@ function applyTacticalReport(result, report, armies, generals) {
     }
     member.casualtyCount = Object.values(member.casualties).reduce((sum, count) => sum + count, 0);
     member.morale = Math.max(0, Math.min(100, Math.round(tactical.morale)));
-    member.retreat = tactical.defeated || (report.winnerFactionId && army.factionId !== report.winnerFactionId);
-    member.tacticalDefeated = tactical.defeated;
-    const tacticalGenerals = Object.entries(report.generalResults ?? {})
+    const annihilated = Object.values(member.survivors).reduce((sum, count) => sum + count, 0) === 0;
+    if (annihilated) {
+      const sourceArmy = armies.find((item) => item.id === member.armyId);
+      const generalIds = [sourceArmy?.commanderGeneralId, ...(sourceArmy?.deputyGeneralIds ?? [])].filter(Boolean);
+      const updates = (member.generalUpdates ?? []).filter((update) => !generalIds.includes(update.generalId));
+      const fates = (member.officerFates ?? []).filter((fate) => !generalIds.includes(fate.generalId));
+      const incapacitated = new Set(member.incapacitatedGeneralIds ?? []);
+      for (const generalId of generalIds) {
+        const general = generals.find((item) => item.id === generalId);
+        if (!general || ["dead", "captured"].includes(general.status)) continue;
+        const status = defeatedGeneralFate(general, result.battleId);
+        const location = status === "captured"
+          ? { type: "prisoner", id: member.factionId }
+          : { type: "dead", id: null };
+        updates.push({ generalId, status, location });
+        fates.push({ generalId, status });
+        incapacitated.add(generalId);
+      }
+      member.generalUpdates = updates;
+      member.officerFates = fates;
+      member.incapacitatedGeneralIds = [...incapacitated];
+      member.tacticalDefeated = true;
+      member.retreat = true;
+    }
+    member.retreat = annihilated || tactical.defeated || (report.winnerFactionId && army.factionId !== report.winnerFactionId);
+    member.tacticalDefeated = annihilated || tactical.defeated;
+    const tacticalGenerals = annihilated ? [] : Object.entries(report.generalResults ?? {})
       .filter(([, hero]) => hero && hero.armyId === member.armyId);
     if (tacticalGenerals.length) {
       const incapacitated = new Set(member.incapacitatedGeneralIds ?? []);
