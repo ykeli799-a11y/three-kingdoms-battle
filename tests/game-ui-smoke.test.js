@@ -631,3 +631,13 @@ test("city card close is intercepted in document capture phase and Escape dismis
   assert.ok(source.includes('event.key !== "Escape" || !cityCardOpen'));
   assert.match(source, /event\.preventDefault\(\);\s*dismissCityCard\(\);/);
 });
+
+
+test("portrait mobile tactical battle stacks a full-width map above readable command controls", () => {
+  const css = readFileSync(new URL("../game/game.css", import.meta.url), "utf8");
+  assert.match(css, /@media\(max-width:560px\) and \(orientation:portrait\)/);
+  assert.match(css, /\.tactical-layout\{\s*display:flex;\s*flex-direction:column/);
+  assert.match(css, /\.tactical-map\{\s*width:100%;[\s\S]*?max-height:none/);
+  assert.match(css, /\.tactical-command\{[\s\S]*?overflow:visible/);
+  assert.match(css, /\.tactical-command-buttons button,\.tactical-actions button\{min-height:38px/);
+});

@@ -545,3 +545,47 @@ body.immersive-game .city-float-actions button{padding:7px 3px;font-size:11px}
     bottom:calc(74px + env(safe-area-inset-bottom));
   }
 }
+
+
+/* Portrait tactical play: keep the battlefield full-width and put commands below it. */
+@media(max-width:560px) and (orientation:portrait){
+  .tactical-battle-dialog{height:100dvh;max-height:100dvh}
+  .tactical-battle-body{height:calc(100% - 48px);overflow-y:auto;overscroll-behavior:contain}
+  .tactical-layout{
+    display:flex;
+    flex-direction:column;
+    height:auto;
+    min-height:0;
+    gap:8px;
+    padding-top:7px;
+  }
+  .tactical-map-wrap{
+    flex:0 0 auto;
+    width:100%;
+    min-height:0;
+    padding:5px;
+    box-sizing:border-box;
+    overflow:hidden;
+  }
+  .tactical-map{
+    width:100%;
+    height:auto;
+    max-width:100%;
+    max-height:none;
+  }
+  .tactical-legend{padding:5px 0 2px;font-size:9px}
+  .tactical-command{
+    flex:0 0 auto;
+    width:100%;
+    max-height:none;
+    box-sizing:border-box;
+    overflow:visible;
+    padding:9px;
+  }
+  .tactical-command-buttons,.tactical-actions{flex-direction:row}
+  .tactical-command-buttons button,.tactical-actions button{min-height:38px;font-size:12px}
+  .tactical-roster-row{padding:7px 9px}
+  .tactical-roster-row strong{font-size:11px}
+  .tactical-roster-row span,.tactical-roster-row small{font-size:10px}
+  .tactical-log{font-size:11px}
+}
