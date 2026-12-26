@@ -182,8 +182,9 @@ function applyTacticalReport(result, report, armies, generals) {
         const general = generals.find((item) => item.id === generalId);
         if (!general || ["dead", "captured"].includes(general.status)) continue;
         const status = defeatedGeneralFate(general, result.battleId);
+        const captorFactionId = result.winnerFactionId ?? (result.sides?.[result.winner]?.factionId ?? null);
         const location = status === "captured"
-          ? { type: "prisoner", id: member.factionId }
+          ? { type: "prisoner", id: captorFactionId }
           : { type: "dead", id: null };
         updates.push({ generalId, status, location });
         fates.push({ generalId, status });
