@@ -589,3 +589,15 @@ body.immersive-game .city-float-actions button{padding:7px 3px;font-size:11px}
   .tactical-roster-row span,.tactical-roster-row small{font-size:10px}
   .tactical-log{font-size:11px}
 }
+
+/* Show each army's three-person command roster and individual combat condition. */
+.tactical-general-roster{display:grid;gap:4px;margin-top:7px;padding-top:6px;border-top:1px solid rgba(220,205,160,.18)}
+.tactical-general-row{display:flex;align-items:center;gap:6px;min-width:0;font-size:10px;line-height:1.35}
+.tactical-general-role{display:inline-grid;place-items:center;flex:0 0 18px;height:18px;border-radius:50%;background:rgba(196,166,103,.22);color:#e7d4a8;font-weight:800}
+.tactical-general-row strong{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eee3c8}
+.tactical-general-hp{color:#c5c9b6;white-space:nowrap}
+.tactical-general-row em{font-style:normal;color:#e6c27c;font-size:9px;white-space:nowrap}
+.tactical-general-row small{color:#a9a18e;font-size:9px}
+.tactical-general-row.incapacitated strong,.tactical-general-row.incapacitated .tactical-general-hp{color:#9a7770;text-decoration:line-through}
+.tactical-general-row.acted:not(.incapacitated){opacity:.62}
+.tactical-general-row.active-commander{background:rgba(196,166,103,.09);border-radius:4px;padding:2px 4px}
