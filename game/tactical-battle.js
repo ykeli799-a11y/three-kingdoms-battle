@@ -309,12 +309,26 @@ export function renderTacticalBattle(container, state, labels = {}) {
   const selected = unitById(state, state.selectedUnitId);
   const selectedHero = heroById(state, state.selectedHeroId);
   const unacted = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted).length + (state.heroes ?? []).filter((hero) => hero.factionId === state.playerFactionId && hero.hp > 0 && !hero.acted).length;
-  const roster = state.units.map((unit) => '<div class="tactical-roster-row ' +
-    (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
-    '"><strong>' + escapeHtml(unit.name) + '</strong><span>' +
-    escapeHtml(labels.factionName?.(unit.factionId) ?? unit.factionId) + '</span><small>副將：' +
-    escapeHtml((unit.deputyNames ?? []).join("、") || "未配置") + '</small><small>' +
-    Math.round(unit.hp) + ' / ' + unit.maxHp + '兵｜士氣 ' + unit.morale + '</small></div>').join("");
+  const roster = state.units.map((unit) => {
+    const generals = (state.heroes ?? []).filter((hero) => hero.armyId === unit.armyId);
+    const generalRows = generals.map((hero) => '<div class="tactical-general-row ' +
+      (hero.hp <= 0 ? "incapacitated" : hero.acted ? "acted" : "ready") +
+      (hero.generalId === unit.activeCommanderGeneralId ? " active-commander" : "") +
+      '"><span class="tactical-general-role">' + (hero.role === "commander" ? "主" : "副") +
+      '</span><strong>' + escapeHtml(hero.name) + '</strong><span class="tactical-general-hp">' +
+      (hero.hp <= 0 ? "失去戰力" : "體力 " + hero.hp + "/100") + '</span>' +
+      (hero.generalId === unit.activeCommanderGeneralId ? '<em>現任指揮</em>' : "") +
+      (hero.acted && hero.hp > 0 ? '<small>已行動</small>' : "") + '</div>').join("");
+    const commander = generals.find((hero) => hero.generalId === unit.activeCommanderGeneralId);
+    return '<div class="tactical-roster-row ' +
+      (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
+      '"><strong>' + escapeHtml(unit.name) + '</strong><span>' +
+      escapeHtml(labels.factionName?.(unit.factionId) ?? unit.factionId) + '</span><small>兵力 ' +
+      Math.round(unit.hp) + ' / ' + unit.maxHp + '｜士氣 ' + unit.morale +
+      '</small><small>指揮：' + escapeHtml(commander?.name ?? "無可用主將") +
+      '</small><div class="tactical-general-roster">' + (generalRows || '<small>未配置武將</small>') +
+      '</div></div>';
+  }).join("");
   const modeHint = state.commandMode === "move" ? "移動模式：點選可抵達的地面格。" :
     state.commandMode === "attack" ? "攻擊模式：點選攻擊距離內的敵軍或武將。" : "選擇己方軍隊或武將，再下達軍令。";
   container.innerHTML =

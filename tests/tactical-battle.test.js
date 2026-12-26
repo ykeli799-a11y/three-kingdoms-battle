@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createTacticalBattle, selectTacticalUnit, moveTacticalUnit, attackTacticalUnit,
-  endTacticalPlayerTurn, waitTacticalUnit, tacticalBattleReport, selectTacticalHero, moveTacticalHero, attackTacticalHero, waitTacticalHero
+  endTacticalPlayerTurn, waitTacticalUnit, tacticalBattleReport, renderTacticalBattle, selectTacticalHero, moveTacticalHero, attackTacticalHero, waitTacticalHero
 } from "../game/tactical-battle.js";
 
 function army(id, factionId, overrides = {}) {
@@ -196,4 +196,20 @@ test("hero can move independently and wait without changing army identity", () =
   assert.equal(hero.armyId, armyId);
   const other = state.heroes.find((item) => item.factionId === state.playerFactionId && item.id !== hero.id);
   assert.equal(waitTacticalHero(state, other.id).ok, true);
+});
+
+
+test("tactical roster shows all three generals, individual stamina, and the active successor", () => {
+  const { state } = setup();
+  const armyUnit = state.units.find((unit) => unit.factionId === state.playerFactionId);
+  const roster = state.heroes.filter((hero) => hero.armyId === armyUnit.armyId);
+  roster[0].hp = 0;
+  armyUnit.activeCommanderGeneralId = roster[1].generalId;
+  const container = { innerHTML: "" };
+  renderTacticalBattle(container, state, { factionName: (id) => id });
+  assert.match(container.innerHTML, /tactical-general-roster/);
+  assert.match(container.innerHTML, /失去戰力/);
+  assert.match(container.innerHTML, /現任指揮/);
+  for (const hero of roster) assert.ok(container.innerHTML.includes(hero.name));
+  assert.match(container.innerHTML, /體力 100\/100/);
 });
