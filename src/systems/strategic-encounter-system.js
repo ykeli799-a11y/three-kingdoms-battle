@@ -171,7 +171,8 @@ function applyTacticalReport(result, report, armies, generals) {
     }
     member.casualtyCount = Object.values(member.casualties).reduce((sum, count) => sum + count, 0);
     member.morale = Math.max(0, Math.min(100, Math.round(tactical.morale)));
-    if (Object.values(member.survivors).reduce((sum, count) => sum + count, 0) === 0) {
+    const annihilated = Object.values(member.survivors).reduce((sum, count) => sum + count, 0) === 0;
+    if (annihilated) {
       const sourceArmy = armies.find((item) => item.id === member.armyId);
       const generalIds = [sourceArmy?.commanderGeneralId, ...(sourceArmy?.deputyGeneralIds ?? [])].filter(Boolean);
       const updates = (member.generalUpdates ?? []).filter((update) => !generalIds.includes(update.generalId));
@@ -194,9 +195,9 @@ function applyTacticalReport(result, report, armies, generals) {
       member.tacticalDefeated = true;
       member.retreat = true;
     }
-    member.retreat = tactical.defeated || (report.winnerFactionId && army.factionId !== report.winnerFactionId);
-    member.tacticalDefeated = tactical.defeated;
-    const tacticalGenerals = Object.entries(report.generalResults ?? {})
+    member.retreat = annihilated || tactical.defeated || (report.winnerFactionId && army.factionId !== report.winnerFactionId);
+    member.tacticalDefeated = annihilated || tactical.defeated;
+    const tacticalGenerals = annihilated ? [] : Object.entries(report.generalResults ?? {})
       .filter(([, hero]) => hero && hero.armyId === member.armyId);
     if (tacticalGenerals.length) {
       const incapacitated = new Set(member.incapacitatedGeneralIds ?? []);
