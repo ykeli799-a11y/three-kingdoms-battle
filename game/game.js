@@ -317,7 +317,8 @@ function selectNode(nodeId) {
   render();
   const node = NODE_BY_ID.get(nodeId);
   const deployment = DEPLOYMENT_LOCATION_BY_ID.get(nodeId);
-  $("map-status").textContent = "目前選擇：" + (node?.name || deployment?.name || nodeId);
+  const mapStatus = $("map-status");
+  if (mapStatus) mapStatus.textContent = "目前選擇：" + (node?.name || deployment?.name || nodeId);
   setMessage("已選擇：" + (node?.name || deployment?.name || nodeId));
 }
 function renderHeader() {
