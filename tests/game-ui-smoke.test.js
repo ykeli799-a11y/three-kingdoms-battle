@@ -649,7 +649,7 @@ test("tactical general roster click handler is registered exactly once per rende
   const end = source.indexOf("\nfunction openTacticalBattle()", start);
   assert.ok(start >= 0 && end > start);
   const renderFunction = source.slice(start, end);
-  assert.equal((renderFunction.match(/querySelectorAll\("\\[data-general-id\\]"\)/g) || []).length, 1);
+  assert.equal((renderFunction.match(/querySelectorAll\("\[data-general-id\]"\)/g) || []).length, 1);
   assert.match(renderFunction, /attackTacticalHero\(tacticalBattleState, tacticalBattleState\.selectedHeroId, targetId\)/);
   assert.match(renderFunction, /selectTacticalHero\(tacticalBattleState, targetId\)/);
 });
