@@ -202,7 +202,7 @@ export function applyBattleResultToArmies(armies, result, generals) {
     }
     army.troops = { ...side.survivors };
     army.morale = side.morale;
-    army.status = side.retreat ? "retreating" : "stationed";
+    army.status = troopTotal(side.survivors) === 0 ? "destroyed" : side.retreat ? "retreating" : "stationed";
     army.lastBattleId = result.battleId;
     for (const update of side.generalUpdates ?? []) {
       const general = nextGenerals.find((item) => item.id === update.generalId);
@@ -353,7 +353,7 @@ export function applyMultiArmyBattleResultToArmies(armies, result, generals) {
     }
     army.troops = { ...side.survivors };
     army.morale = side.morale;
-    army.status = side.retreat ? "retreating" : "stationed";
+    army.status = troopTotal(side.survivors) === 0 ? "destroyed" : side.retreat ? "retreating" : "stationed";
     army.lastBattleId = result.battleId;
     for (const update of side.generalUpdates ?? []) {
       const general = nextGenerals.find((item) => item.id === update.generalId);
@@ -491,7 +491,7 @@ export function applyMultiFactionBattleResultToArmies(armies, result, generals) 
     }
     army.troops = { ...member.survivors };
     army.morale = member.morale;
-    army.status = member.retreat ? "retreating" : "stationed";
+    army.status = troopTotal(member.survivors) === 0 ? "destroyed" : member.retreat ? "retreating" : "stationed";
     army.lastBattleId = result.battleId;
     for (const update of member.generalUpdates ?? []) {
       const general = nextGenerals.find((item) => item.id === update.generalId);
