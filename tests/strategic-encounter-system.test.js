@@ -362,3 +362,37 @@ test("three-faction tactical result overrides the strategic winner and updates e
   assert.equal(Object.values(result.state.armies.find((item) => item.id === "army_c").troops)
     .reduce((sum, count) => sum + count, 0), 4200);
 });
+
+
+test("tactical general incapacity is written back as wounded and removes the officer from command", () => {
+  const initial = state();
+  const scan = detectStrategicEncounters(initial.armies, worldMap, [], 3);
+  const battle = {
+    ...scan.created[0],
+    tacticalReport: {
+      schemaVersion: 2,
+      battleId: scan.created[0].id,
+      winnerFactionId: "faction_a",
+      rounds: 2,
+      armyResults: {
+        army_a: { initialTroops: 4500, remainingTroops: 4500, lossRatio: 0, morale: 78, defeated: false },
+        army_b: { initialTroops: 4500, remainingTroops: 4500, lossRatio: 0, morale: 70, defeated: false }
+      },
+      generalResults: {
+        a_leader: { armyId: "army_a", initialHp: 100, remainingHp: 0, incapacitated: true },
+        a_deputy: { armyId: "army_a", initialHp: 100, remainingHp: 76, incapacitated: false },
+        b_leader: { armyId: "army_b", initialHp: 100, remainingHp: 100, incapacitated: false }
+      }
+    }
+  };
+  const result = resolvePendingStrategicBattle({ ...initial, pendingBattles: [battle] },
+    battle.id, BATTLE_INTEGRATION_RULES_V1);
+  assert.equal(result.ok, true);
+  const injured = result.state.generals.find((general) => general.id === "a_leader");
+  assert.equal(injured.status, "wounded");
+  assert.deepEqual(injured.location, { type: "army", id: "army_a" });
+  const armyA = result.state.armies.find((army) => army.id === "army_a");
+  assert.equal(armyA.commanderGeneralId, "a_deputy");
+  assert.deepEqual(armyA.deputyGeneralIds, []);
+  assert.equal(Object.values(armyA.troops).reduce((sum, count) => sum + count, 0), 4500);
+});

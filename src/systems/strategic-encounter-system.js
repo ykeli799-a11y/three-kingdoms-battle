@@ -133,7 +133,7 @@ export function detectStrategicEncounters(armies, worldMap, existingBattles = []
   return { ok: true, pendingBattles: pending, created };
 }
 
-function applyTacticalReport(result, report, armies) {
+function applyTacticalReport(result, report, armies, generals) {
   if (!report || ![1, 2].includes(report.schemaVersion) || report.battleId !== result.battleId ||
       !report.armyResults || typeof report.armyResults !== "object") return;
   const applyMember = (member) => {
@@ -160,7 +160,34 @@ function applyTacticalReport(result, report, armies) {
     member.morale = Math.max(0, Math.min(100, Math.round(tactical.morale)));
     member.retreat = tactical.defeated || (report.winnerFactionId && army.factionId !== report.winnerFactionId);
     member.tacticalDefeated = tactical.defeated;
-  };
+    const tacticalGenerals = Object.entries(report.generalResults ?? {})
+      .filter(([, hero]) => hero && hero.armyId === member.armyId);
+    if (tacticalGenerals.length) {
+      const incapacitated = new Set(member.incapacitatedGeneralIds ?? []);
+      let updates = [...(member.generalUpdates ?? [])];
+      let fates = [...(member.officerFates ?? [])];
+      for (const [generalId, hero] of tacticalGenerals) {
+        const isIncapacitated = hero.incapacitated === true || Number(hero.remainingHp) <= 0;
+        if (!tactical.defeated && !isIncapacitated) {
+          incapacitated.delete(generalId);
+          updates = updates.filter((update) => update.generalId !== generalId);
+          fates = fates.filter((fate) => fate.generalId !== generalId);
+          continue;
+        }
+        if (!isIncapacitated) continue;
+        incapacitated.add(generalId);
+        if (!updates.some((update) => update.generalId === generalId)) {
+          const general = generals.find((item) => item.id === generalId);
+          if (general) {
+            updates.push({ generalId, status: "wounded", location: { ...(general.location ?? { type: "army", id: member.armyId }) } });
+            if (!fates.some((fate) => fate.generalId === generalId)) fates.push({ generalId, status: "wounded" });
+          }
+        }
+      }
+      member.incapacitatedGeneralIds = [...incapacitated];
+      member.generalUpdates = updates;
+      member.officerFates = fates;
+    }  };
   if (Array.isArray(result.factions)) {
     for (const side of result.factions) {
       for (const member of side.armies ?? []) applyMember(member);
@@ -227,7 +254,7 @@ export function resolvePendingStrategicBattle(state, battleId, rules) {
     if (!encounter.ok) return encounter;
     resolved = resolveMultiFactionBattleEncounter(encounter.encounter, state.generals, rules);
     if (!resolved.ok) return resolved;
-    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies);
+    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies, state.generals);
     applied = applyMultiFactionBattleResultToArmies(state.armies, resolved.result, state.generals);
   } else if (isMultiArmy) {
     const encounter = createMultiArmyBattleEncounter({
@@ -239,7 +266,7 @@ export function resolvePendingStrategicBattle(state, battleId, rules) {
     if (!encounter.ok) return encounter;
     resolved = resolveMultiArmyBattleEncounter(encounter.encounter, state.generals, rules);
     if (!resolved.ok) return resolved;
-    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies);
+    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies, state.generals);
     applied = applyMultiArmyBattleResultToArmies(state.armies, resolved.result, state.generals);
   } else {
     const encounter = createBattleEncounter({
@@ -250,7 +277,7 @@ export function resolvePendingStrategicBattle(state, battleId, rules) {
     if (!encounter.ok) return encounter;
     resolved = resolveBattleEncounter(encounter.encounter, state.generals, rules);
     if (!resolved.ok) return resolved;
-    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies);
+    applyTacticalReport(resolved.result, pending.tacticalReport, state.armies, state.generals);
     applied = applyBattleResultToArmies(state.armies, resolved.result, state.generals);
   }
   if (!applied.ok) return applied;
