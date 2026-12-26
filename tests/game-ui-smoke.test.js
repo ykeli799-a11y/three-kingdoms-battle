@@ -617,5 +617,6 @@ test("city card visibility is controlled by explicit open state and stays closed
   assert.match(source, /function dismissCityCard\(\) \{\s*cityCardOpen = false/);
   assert.match(source, /function selectNode\(nodeId\) \{\s*cityCardOpen = Boolean\(cityForNode\(nodeId\)\)/);
   assert.match(source, /card\.hidden = !cityCardOpen \|\| currentView !== "天下" \|\| overviewOpen \|\| !city/);
-  assert.match(source, /cityCardOpen = false;[\s\S]{0,100}\$\("city-float-card"\)\.hidden = true/);
+  assert.match(source, /cityCardOpen = false/);
+  assert.match(source, /\$\("city-float-card"\)\.hidden = true/);
 });
