@@ -11,7 +11,7 @@ import { previewSettlement, settleTurn } from "../src/systems/turn-system.js";
 import { saveGame, loadGame, exportGameSave, importGameSave } from "../src/systems/save-system.js";
 import { findRoute, validateWorldMap } from "../src/map/geography.js";
 import { createScenario190State, SCENARIO_190_METADATA } from "./scenario-190.js";
-import { loadSan11Generals, renderPersonnelView } from "./personnel.js";
+import { loadSan11Generals, renderPersonnelView, getGeneralPortraitUrl } from "./personnel.js";
 import { SCENARIO_190_HISTORY } from "../src/data/scenario-190-history.js";
 import { SCENARIO_190_COALITION_DEPLOYMENTS, SCENARIO_190_DEPLOYMENT_LOCATIONS } from "../src/data/scenario-190-deployments.js";
 import { BATTLE_INTEGRATION_RULES_V1 } from "../src/data/battle-integration-rules.js";
@@ -744,7 +744,8 @@ function tacticalLabels(battle) {
     battleType: battle.battleType === "pass" ? "關隘會戰" :
       battle.battleType === "river_crossing" ? "渡口會戰" :
       battle.battleType === "city_siege" ? "城池攻防" : "野戰",
-    factionName: (id) => state.factions.find((faction) => faction.id === id)?.name || id
+    factionName: (id) => state.factions.find((faction) => faction.id === id)?.name || id,
+    generalPortraitUrl: (id) => getGeneralPortraitUrl(san11Generals.find((general) => general.id === id))
   };
 }
 function renderTacticalBattleScreen() {

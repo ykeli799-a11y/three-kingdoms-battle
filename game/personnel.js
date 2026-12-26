@@ -22,6 +22,10 @@ function portraitUrl(general) {
   return PORTRAIT_ROOT + path.split("/").map((part) => encodeURIComponent(part)).join("/");
 }
 
+export function getGeneralPortraitUrl(general) {
+  return general && typeof general === "object" ? portraitUrl(general) : "";
+}
+
 function portraitMarkup(general, className, fallbackClassName) {
   const url = portraitUrl(general);
   if (!url) return '<span class="' + fallbackClassName + ' portrait-missing">未收錄</span>';
