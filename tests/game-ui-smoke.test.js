@@ -646,7 +646,7 @@ test("portrait mobile tactical battle stacks a full-width map above readable com
 test("tactical general roster click handler is registered exactly once per render", () => {
   const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
   const start = source.indexOf("function renderTacticalBattleScreen()");
-  const end = source.indexOf("\nfunction openTacticalBattle()", start);
+  const end = source.indexOf("\nfunction openTacticalBattle", start);
   assert.ok(start >= 0 && end > start);
   const renderFunction = source.slice(start, end);
   assert.equal((renderFunction.match(/querySelectorAll\("\[data-general-id\]"\)/g) || []).length, 1);
