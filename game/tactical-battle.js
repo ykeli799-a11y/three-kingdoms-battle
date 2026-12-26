@@ -45,7 +45,19 @@ function finishIfDecided(state) {
   return state;
 }
 function nearestEnemy(state, unit) { return state.units.filter((other) => other.hp > 0 && other.factionId !== unit.factionId).sort((a, b) => manhattan(unit, a) - manhattan(unit, b) || a.id.localeCompare(b.id))[0] ?? null; }
-function attackDamage(unit, target, random) { const defense = target.terrain === 2 ? 1.22 : target.terrain === 1 ? 1.12 : 1; return Math.max(40, Math.round(unit.attack * (0.65 + unit.morale / 250) * (0.88 + random() * 0.24) / defense)); }
+function terrainDefense(terrain) { return terrain === 2 ? 1.22 : terrain === 1 ? 1.12 : 1; }
+function terrainAttackBonus(terrain) { return terrain === 2 ? 1.12 : 1; }
+function attackDamage(unit, target, random) {
+  const defense = terrainDefense(target.terrain);
+  const advantage = terrainAttackBonus(unit.terrain);
+  return Math.max(40, Math.round(unit.attack * (0.65 + unit.morale / 250) * (0.88 + random() * 0.24) * advantage / defense));
+}
+function heroCombatDamage(state, attacker, target) {
+  const attack = Math.max(18, Math.round(18 + attacker.war * 0.42));
+  const advantage = terrainAttackBonus(state.terrain[attacker.y]?.[attacker.x] ?? 0);
+  const defense = terrainDefense(state.terrain[target.y]?.[target.x] ?? 0);
+  return Math.max(12, Math.round(attack * advantage / defense));
+}
 function performAttack(state, attacker, target, random) { const damage = Math.min(target.hp, attackDamage(attacker, target, random)); target.hp = Math.max(0, target.hp - damage); attacker.acted = true; attacker.morale = Math.max(0, attacker.morale - 1); target.morale = Math.max(0, target.morale - (target.hp === 0 ? 16 : 4)); state.log.unshift(attacker.name + "攻擊" + target.name + "，造成 " + damage + " 兵力損失。"); if (target.hp === 0) state.log.unshift(target.name + "所部失去戰力。"); finishIfDecided(state); return state; }
 function walkable(state, x, y) { return x >= 1 && y >= 1 && x < WIDTH - 1 && y < HEIGHT - 1 && state.terrain[y][x] !== 3 && state.terrain[y][x] !== 4; }
 function findSpawnCell(terrain, units, originX, originY) {
@@ -90,8 +102,9 @@ function runAiPhase(state) {
         .sort((a,b) => manhattan(hero,a)-manhattan(hero,b))[0];
       if (!target) continue;
       if (manhattan(hero,target) <= 1) {
-        const damage = Math.max(18,Math.round(18+hero.war*0.42));
+        const damage = heroCombatDamage(state, hero, target);
         target.hp = Math.max(0,target.hp-damage); hero.acted = true;
+        state.log.unshift(hero.name + "與" + target.name + "交鋒，造成 " + damage + " 點武將傷害。");
         if (target.hp === 0) { const army = unitById(state,target.armyId); if (army?.activeCommanderGeneralId === target.generalId) updateActiveCommander(state,army); }
       } else {
         const advance = findHeroAdvance(state, hero, target);
@@ -248,7 +261,7 @@ export function attackTacticalHero(state, heroId, targetHeroId) {
   if (!hero || !target || hero.hp <= 0 || target.hp <= 0 || hero.factionId !== state.playerFactionId ||
       target.factionId === hero.factionId || hero.acted || state.finished) return { ok: false, error: "TACTICAL_HERO_TARGET_INVALID" };
   if (manhattan(hero, target) > 1) return { ok: false, error: "TACTICAL_HERO_TARGET_OUT_OF_RANGE" };
-  const damage = Math.max(18, Math.round(18 + hero.war * 0.42));
+  const damage = heroCombatDamage(state, hero, target);
   target.hp = Math.max(0, target.hp - damage); hero.acted = true;
   state.log.unshift(hero.name + "與" + target.name + "交鋒，造成 " + damage + " 點武將傷害。");
   if (target.hp === 0) {
