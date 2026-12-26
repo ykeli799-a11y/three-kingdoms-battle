@@ -641,3 +641,15 @@ test("portrait mobile tactical battle stacks a full-width map above readable com
   assert.match(css, /\.tactical-command\{[\s\S]*?overflow:visible/);
   assert.match(css, /\.tactical-command-buttons button,\.tactical-actions button\{min-height:38px/);
 });
+
+
+test("tactical general roster click handler is registered exactly once per render", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  const start = source.indexOf("function renderTacticalBattleScreen()");
+  const end = source.indexOf("\nfunction openTacticalBattle", start);
+  assert.ok(start >= 0 && end > start);
+  const renderFunction = source.slice(start, end);
+  assert.equal((renderFunction.match(/querySelectorAll\("\[data-general-id\]"\)/g) || []).length, 1);
+  assert.match(renderFunction, /attackTacticalHero\(tacticalBattleState, tacticalBattleState\.selectedHeroId, targetId\)/);
+  assert.match(renderFunction, /selectTacticalHero\(tacticalBattleState, targetId\)/);
+});
