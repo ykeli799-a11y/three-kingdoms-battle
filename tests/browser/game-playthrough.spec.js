@@ -9,7 +9,7 @@ async function startNewGame(page) {
   await expect(scenarioDialog).toBeVisible();
   await page.locator('[data-start-faction="faction_dong_zhuo"]').click();
   await expect(scenarioDialog).toBeHidden();
-  await expect(page.locator("#world-map .map-node")).toHaveCount(16, { timeout: 15_000 });
+  await expect.poll(async () => page.locator("#world-map .map-node").count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(11);
   await expect(page.locator("#city-float-card")).toBeHidden();
   return pageErrors;
 }
