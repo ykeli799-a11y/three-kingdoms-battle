@@ -609,3 +609,13 @@ test("city close action uses persistent delegated pointerup handling for mobile 
   assert.doesNotMatch(source, /card\.querySelector\("\[data-city-card-close\]"\)\?\.addEventListener/);
   assert.match(source, /Reassert the dismissed state after all render branches complete/);
 });
+
+
+test("city card visibility is controlled by explicit open state and stays closed after render", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /let cityCardOpen = false/);
+  assert.match(source, /function dismissCityCard\(\) \{\s*cityCardOpen = false/);
+  assert.match(source, /function selectNode\(nodeId\) \{\s*cityCardOpen = Boolean\(cityForNode\(nodeId\)\)/);
+  assert.match(source, /card\.hidden = !cityCardOpen \|\| currentView !== "天下" \|\| overviewOpen \|\| !city/);
+  assert.match(source, /cityCardOpen = false;[\s\S]{0,100}\$\("city-float-card"\)\.hidden = true/);
+});
