@@ -174,8 +174,8 @@ function applyTacticalReport(result, report, armies, generals) {
     if (Object.values(member.survivors).reduce((sum, count) => sum + count, 0) === 0) {
       const sourceArmy = armies.find((item) => item.id === member.armyId);
       const generalIds = [sourceArmy?.commanderGeneralId, ...(sourceArmy?.deputyGeneralIds ?? [])].filter(Boolean);
-      const updates = [...(member.generalUpdates ?? [])];
-      const fates = [...(member.officerFates ?? [])];
+      const updates = (member.generalUpdates ?? []).filter((update) => !generalIds.includes(update.generalId));
+      const fates = (member.officerFates ?? []).filter((fate) => !generalIds.includes(fate.generalId));
       const incapacitated = new Set(member.incapacitatedGeneralIds ?? []);
       for (const generalId of generalIds) {
         const general = generals.find((item) => item.id === generalId);
