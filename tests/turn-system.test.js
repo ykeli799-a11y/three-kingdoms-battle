@@ -538,3 +538,20 @@ test("a recovered field commander can reclaim an empty command post", () => {
   assert.equal(result.armies[0].commanderGeneralId, "commander");
   assert.equal(result.armies[0].commandStatus, "active");
 });
+
+
+test("quarter settlement restores an officer who was wounded before the quarter began", () => {
+  const state = makeState({
+    cities: [makeCity("city_a", { generalIds: ["injured_officer"] })],
+    generals: [{
+      id: "injured_officer", factionId: "faction_player", name: "受傷武將",
+      status: "wounded", officeId: null, location: { type: "city", id: "city_a" }
+    }]
+  });
+  const before = structuredClone(state);
+  const result = settleTurn(state, ECONOMY_RULES_V1);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.equal(result.state.generals[0].status, "available");
+  assert.deepEqual(result.report.recoveredGenerals.map((item) => item.generalId), ["injured_officer"]);
+  assert.deepEqual(state, before);
+});
