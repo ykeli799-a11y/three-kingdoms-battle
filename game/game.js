@@ -766,18 +766,6 @@ function renderTacticalBattleScreen() {
     storeTacticalBattle(tacticalBattleState.battleId, tacticalBattleState);
     renderTacticalBattleScreen();
   }));
-  body.querySelectorAll("[data-general-id]").forEach((element) => element.addEventListener("click", () => {
-    const targetId = element.dataset.generalId;
-    if (tacticalBattleState.selectedHeroId && tacticalBattleState.commandMode === "attack") {
-      const action = attackTacticalHero(tacticalBattleState,tacticalBattleState.selectedHeroId,targetId);
-      if (!action.ok) setMessage("武將攻擊未執行：" + action.error);
-    } else {
-      const action = selectTacticalHero(tacticalBattleState,targetId);
-      if (!action.ok) setMessage("無法選取武將：" + action.error);
-    }
-    storeTacticalBattle(tacticalBattleState.battleId,tacticalBattleState);
-    renderTacticalBattleScreen();
-  }));
   body.querySelectorAll("[data-unit-id]").forEach((element) => element.addEventListener("click", () => {
     const targetId = element.dataset.unitId;
     const selected = tacticalBattleState.selectedUnitId;
