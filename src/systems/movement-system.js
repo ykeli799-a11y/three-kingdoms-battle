@@ -180,6 +180,17 @@ export function planArmyMovement(army, worldMap, destinationNodeId, rules) {
  * A day is only counted and charged when the army can pay its full daily supply.
  */
 export function advanceArmyMovement(army, worldMap, rules, daysAvailable = rules?.daysPerTurn) {
+  // An annihilated force remains in history, but never marches or consumes
+  // supplies again. New movement orders still reject destroyed armies.
+  if (army?.status === "destroyed") {
+    const nextArmy = { ...army, troops: { ...(army.troops ?? {}) } };
+    const report = {
+      daysMoved: 0, foodConsumed: 0, distanceTravelledKm: 0,
+      remainingDistanceKm: 0, status: "destroyed", arrived: false, traversedNodes: []
+    };
+    nextArmy.lastMovement = report;
+    return { ok: true, army: nextArmy, report };
+  }
   const armyErrors = validateArmyForOrder(army);
   const ruleResult = validateMovementRules(rules);
   const mapResult = validateWorldMap(worldMap);
