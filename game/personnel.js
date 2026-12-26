@@ -69,6 +69,11 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
       const locationCity = gameCities.find((item) => item.id === location.id);
       assignmentHtml = '<div class="notice">目前所在：' + esc(locationCity?.name || location.id) +
         '；勢力：' + esc(selectedGameGeneral.factionId || "未配置") + '</div>';
+    } else if (location.type === "prisoner") {
+      const captor = gameState.factions?.find((faction) => faction.id === location.id);
+      const origin = gameState.factions?.find((faction) => faction.id === selectedGameGeneral.factionId);
+      assignmentHtml = '<div class="notice">目前狀態：俘虜；收押勢力：' + esc(captor?.name || location.id || "不明") +
+        '；原屬勢力：' + esc(origin?.name || selectedGameGeneral.factionId || "不明") + '</div>';
     } else {
       assignmentHtml = '<div class="notice">目前狀態：' + esc(location.type || selectedGameGeneral.status || "未配置") + '</div>';
     }
@@ -126,6 +131,27 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
     actionHtml = '<div class="personnel-actions"><button id="move-general-here">調入本城</button></div>';
   }
 
+  const prisoners = gameGenerals.filter((general) =>
+    general.status === "captured" &&
+    general.location?.type === "prisoner" &&
+    general.location.id === gameState.playerFactionId
+  );
+  const prisonerRows = prisoners.map((general) => {
+    const source = generals.find((item) => item.id === general.id);
+    const name = source ? (source.displayName || source.name) : (general.displayName || general.name || general.id);
+    const originalFaction = gameState.factions?.find((faction) => faction.id === general.factionId);
+    return '<button class="general-row prisoner-row ' + (selected && selected.id === general.id ? "active" : "") +
+      '" data-general-id="' + esc(general.id) + '">' +
+      (source ? portraitMarkup(source, "general-thumb", "general-thumb-fallback") : '<span class="general-thumb-fallback">' + esc(name.slice(0, 1)) + '</span>') +
+      '<span class="general-row-name">' + esc(name) +
+      '<small>原屬勢力：' + esc(originalFaction?.name || general.factionId || "不明") + '</small></span>' +
+      '<span class="prisoner-status">俘虜</span></button>';
+  }).join("");
+  const prisonerPanel = '<section class="prisoner-roster-panel"><div class="section-title">俘虜名冊（' +
+    number(prisoners.length) + '</div>' +
+    (prisoners.length ? '<div class="prisoner-roster">' + prisonerRows + '</div>' :
+      '<div class="notice">目前沒有由本勢力收押的俘虜。</div>') +
+    '<p class="prisoner-note">此處只記錄俘虜與原屬勢力；釋放、招降等人事命令尚未開放。</p></section>';
   const detail = selected ? '<section class="general-profile"><div class="general-profile-head">' +
     portraitMarkup(selected, "general-portrait", "general-portrait-fallback") +
     '<div><h2>' + esc(selected.displayName || selected.name) + '</h2><small>三國志11原始編號 ' + esc(selected.source.recordId) +
@@ -142,6 +168,7 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
     '<input id="general-search" class="general-search" type="search" placeholder="搜尋武將姓名或編號" value="' + esc(query) + '">' +
     '<div class="general-browser"><div class="general-list"><div class="list-caption">搜尋結果 ' + filtered.length + ' 名（最多顯示100名）</div>' + (roster || '<div class="notice">沒有搜尋結果。</div>') +
     '</div><div class="general-detail">' + detail + '</div></div>' +
+    prisonerPanel +
     '<div class="portrait-credit">肖像來源：<a href="https://github.com/renmu123/koei_san_character_img" target="_blank" rel="noopener noreferrer">renmu123／koei_san_character_img</a>。圖像由原始圖庫載入，未複製進本遊戲儲存庫。</div>';
 
   root.querySelectorAll(".portrait-frame img").forEach((img) => img.addEventListener("error", () => {
