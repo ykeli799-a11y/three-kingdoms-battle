@@ -267,3 +267,42 @@ test("multi-faction battle records every captured officer under the overall winn
     assert.equal(update.location.id, captorFactionId);
   }
 });
+
+
+test("annihilated armies are marked destroyed in single, multi-army and multi-faction results", () => {
+  const zero = { infantry: 0, cavalry: 0 };
+  const one = (id, factionId) => army(id, factionId, { troops: { infantry: 100, cavalry: 0 } });
+  const makeResult = (armyId) => ({
+    armyId, survivors: { ...zero }, casualties: { infantry: 100, cavalry: 0 },
+    casualtyCount: 100, morale: 0, retreat: true, generalUpdates: [],
+    incapacitatedGeneralIds: []
+  });
+  const singleArmies = [one("army_a", "faction_a"), one("army_b", "faction_b")];
+  const single = applyBattleResultToArmies(singleArmies, {
+    schemaVersion: 1, battleId: "annihilate_single",
+    sides: { attacker: makeResult("army_a"), defender: makeResult("army_b") }
+  }, generals());
+  assert.equal(single.ok, true);
+  assert.equal(single.armies.every((item) => item.status === "destroyed"), true);
+
+  const multiArmies = [one("army_a", "faction_a"), one("army_a2", "faction_a"), one("army_b", "faction_b")];
+  const multi = applyMultiArmyBattleResultToArmies(multiArmies, {
+    schemaVersion: 1, battleId: "annihilate_multi",
+    sides: {
+      attacker: { armies: [makeResult("army_a"), makeResult("army_a2")] },
+      defender: { armies: [makeResult("army_b")] }
+    }
+  }, generals());
+  assert.equal(multi.ok, true);
+  assert.equal(multi.armies.every((item) => item.status === "destroyed"), true);
+
+  const factionArmies = [one("army_a", "faction_a"), one("army_b", "faction_b"), one("army_c", "faction_c")];
+  const factions = applyMultiFactionBattleResultToArmies(factionArmies, {
+    schemaVersion: 1, battleId: "annihilate_factions",
+    factions: ["faction_a", "faction_b", "faction_c"].map((factionId) => ({
+      factionId, armies: [makeResult("army_" + factionId.slice(-1))]
+    }))
+  }, generals());
+  assert.equal(factions.ok, true);
+  assert.equal(factions.armies.every((item) => item.status === "destroyed"), true);
+});
