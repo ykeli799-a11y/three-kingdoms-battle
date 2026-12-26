@@ -55,7 +55,7 @@ function applyLosses(troops, lossRatio) {
   }
   return { survivors, casualties, total: troopTotal(casualties) };
 }
-function resolveOfficerFates(side, generals, lossRatio, winner, rng, rules) {
+function resolveOfficerFates(side, generals, lossRatio, winner, rng, rules, captorFactionId = null) {
   const ids = [side.commanderGeneralId, ...(side.deputyGeneralIds ?? [])].filter(Boolean);
   const incapacitated = [];
   const fates = [];
@@ -69,7 +69,7 @@ function resolveOfficerFates(side, generals, lossRatio, winner, rng, rules) {
     const general = generalById(generals, id);
     if (general) {
       const location = status === "captured"
-        ? { type: "prisoner", id: side.factionId }
+        ? { type: "prisoner", id: captorFactionId }
         : status === "dead" ? { type: "dead", id: null } : { ...general.location };
       generalUpdates.push({ generalId: id, status, location });
     }
@@ -130,8 +130,8 @@ export function resolveBattleEncounter(encounter, generals, rules) {
   const defenderLossRatio = Math.min(0.62, rules.baseCasualtyRatePerRound * rounds * (0.82 + attackerPower / Math.max(1, defenderPower) * 0.32) * (0.85 + rng() * 0.3));
   const attackerLosses = applyLosses(encounter.attacker.troops, attackerLossRatio);
   const defenderLosses = applyLosses(encounter.defender.troops, defenderLossRatio);
-  const attackerFates = resolveOfficerFates(encounter.attacker, generals, attackerLossRatio, attackerWins, rng, rules);
-  const defenderFates = resolveOfficerFates(encounter.defender, generals, defenderLossRatio, !attackerWins, rng, rules);
+  const attackerFates = resolveOfficerFates(encounter.attacker, generals, attackerLossRatio, attackerWins, rng, rules, attackerWins ? null : encounter.defender.factionId);
+  const defenderFates = resolveOfficerFates(encounter.defender, generals, defenderLossRatio, !attackerWins, rng, rules, attackerWins ? encounter.attacker.factionId : null);
   const attackerMorale = Math.max(0, Math.min(100, encounter.attacker.morale + (attackerWins ? 8 : -22)));
   const defenderMorale = Math.max(0, Math.min(100, encounter.defender.morale + (attackerWins ? -22 : 8)));
 
@@ -280,11 +280,11 @@ export function resolveMultiArmyBattleEncounter(encounter, generals, rules) {
     (0.82 + defenderPower / Math.max(1, attackerPower) * 0.32) * (0.85 + rng() * 0.3));
   const defenderLossRatio = Math.min(0.62, rules.baseCasualtyRatePerRound * rounds *
     (0.82 + attackerPower / Math.max(1, defenderPower) * 0.32) * (0.85 + rng() * 0.3));
-  const resolveMembers = (members, lossRatio, sideWon) => {
+  const resolveMembers = (members, lossRatio, sideWon, captorFactionId) => {
     let casualtyCount = 0;
     const armyResults = members.map((army) => {
       const losses = applyLosses(army.troops, lossRatio);
-      const fates = resolveOfficerFates(army, generals, lossRatio, sideWon, rng, rules);
+      const fates = resolveOfficerFates(army, generals, lossRatio, sideWon, rng, rules, captorFactionId);
       const morale = Math.max(0, Math.min(100, army.morale + (sideWon ? 8 : -22)));
       casualtyCount += losses.total;
       return {
@@ -308,8 +308,8 @@ export function resolveMultiArmyBattleEncounter(encounter, generals, rules) {
       locationNodeId: encounter.locationNodeId, winner: attackerWins ? "attacker" : "defender",
       rounds, seed: encounter.seed,
       sides: {
-        attacker: resolveMembers(encounter.attacker.armies, attackerLossRatio, attackerWins),
-        defender: resolveMembers(encounter.defender.armies, defenderLossRatio, !attackerWins)
+        attacker: resolveMembers(encounter.attacker.armies, attackerLossRatio, attackerWins, attackerWins ? null : encounter.defender.factionId),
+        defender: resolveMembers(encounter.defender.armies, defenderLossRatio, !attackerWins, attackerWins ? encounter.attacker.factionId : null)
       },
       power: { attacker: Math.round(attackerPower), defender: Math.round(defenderPower) }
     }
@@ -434,7 +434,7 @@ export function resolveMultiFactionBattleEncounter(encounter, generals, rules) {
       (0.72 + hostilePower / Math.max(1, side.power) * 0.28) * (0.9 + rng() * 0.2));
     const members = side.armies.map((army) => {
       const losses = applyLosses(army.troops, lossRatio);
-      const fates = resolveOfficerFates(army, generals, lossRatio, sideWon, rng, rules);
+      const fates = resolveOfficerFates(army, generals, lossRatio, sideWon, rng, rules, sideWon ? null : winnerFactionId);
       return {
         armyId: army.id, factionId: army.factionId,
         survivors: losses.survivors, casualties: losses.casualties,
