@@ -311,14 +311,20 @@ export function renderTacticalBattle(container, state, labels = {}) {
   const unacted = state.units.filter((unit) => unit.factionId === state.playerFactionId && unit.hp > 0 && !unit.acted).length + (state.heroes ?? []).filter((hero) => hero.factionId === state.playerFactionId && hero.hp > 0 && !hero.acted).length;
   const roster = state.units.map((unit) => {
     const generals = (state.heroes ?? []).filter((hero) => hero.armyId === unit.armyId);
-    const generalRows = generals.map((hero) => '<div class="tactical-general-row ' +
-      (hero.hp <= 0 ? "incapacitated" : hero.acted ? "acted" : "ready") +
-      (hero.generalId === unit.activeCommanderGeneralId ? " active-commander" : "") +
-      '"><span class="tactical-general-role">' + (hero.role === "commander" ? "主" : "副") +
-      '</span><strong>' + escapeHtml(hero.name) + '</strong><span class="tactical-general-hp">' +
-      (hero.hp <= 0 ? "失去戰力" : "體力 " + hero.hp + "/100") + '</span>' +
-      (hero.generalId === unit.activeCommanderGeneralId ? '<em>現任指揮</em>' : "") +
-      (hero.acted && hero.hp > 0 ? '<small>已行動</small>' : "") + '</div>').join("");
+    const generalRows = generals.map((hero) => {
+      const portrait = labels.generalPortraitUrl?.(hero.generalId) ?? "";
+      const avatar = portrait
+        ? '<span class="tactical-general-avatar"><img class="tactical-general-portrait" loading="lazy" src="' + escapeHtml(portrait) + '" alt="' + escapeHtml(hero.name) + '肖像"><span class="tactical-general-avatar-fallback" hidden>' + escapeHtml(hero.name.slice(0, 1)) + '</span></span>'
+        : '<span class="tactical-general-avatar tactical-general-avatar-fallback">' + escapeHtml(hero.name.slice(0, 1)) + '</span>';
+      return '<div class="tactical-general-row ' +
+        (hero.hp <= 0 ? "incapacitated" : hero.acted ? "acted" : "ready") +
+        (hero.generalId === unit.activeCommanderGeneralId ? " active-commander" : "") +
+        '">' + avatar + '<span class="tactical-general-role">' + (hero.role === "commander" ? "主" : "副") +
+        '</span><strong>' + escapeHtml(hero.name) + '</strong><span class="tactical-general-hp">' +
+        (hero.hp <= 0 ? "失去戰力" : "體力 " + hero.hp + "/100") + '</span>' +
+        (hero.generalId === unit.activeCommanderGeneralId ? '<em>現任指揮</em>' : "") +
+        (hero.acted && hero.hp > 0 ? '<small>已行動</small>' : "") + '</div>';
+    }).join("");
     const commander = generals.find((hero) => hero.generalId === unit.activeCommanderGeneralId);
     return '<div class="tactical-roster-row ' +
       (unit.hp <= 0 ? "defeated" : unit.factionId === state.playerFactionId ? "friendly" : "hostile") +
@@ -356,4 +362,9 @@ export function renderTacticalBattle(container, state, labels = {}) {
       roster + '</div><h3>戰場紀錄</h3><ol class="tactical-log">' +
       state.log.slice(0, 6).map((line) => "<li>" + escapeHtml(line) + "</li>").join("") +
       '</ol></aside></div>';
+  container.querySelectorAll(".tactical-general-portrait").forEach((img) => img.addEventListener("error", () => {
+    img.hidden = true;
+    const fallback = img.parentElement?.querySelector(".tactical-general-avatar-fallback");
+    if (fallback) fallback.hidden = false;
+  }, { once: true }));
 }
