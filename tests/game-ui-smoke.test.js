@@ -609,3 +609,10 @@ test("city close action uses persistent delegated pointerup handling for mobile 
   assert.doesNotMatch(source, /card\.querySelector\("\[data-city-card-close\]"\)\?\.addEventListener/);
   assert.match(source, /Reassert the dismissed state after all render branches complete/);
 });
+
+
+test("city close click is captured at document level and Escape dismisses the card", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /document\.addEventListener\("click", \(event\) => \{[\s\S]*?data-city-card-close[\s\S]*?\}, true\)/);
+  assert.match(source, /document\.addEventListener\("keydown", \(event\) => \{[\s\S]*?event\.key !== "Escape"[\s\S]*?dismissCityCard\(\)/);
+});
