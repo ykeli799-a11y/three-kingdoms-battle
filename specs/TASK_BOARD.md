@@ -586,3 +586,11 @@
 - 使用 pointerup 處理手機觸控，並攔截對應 click 合成事件。
 - 關閉後於 render 完成再次確認 hidden 狀態。
 - 新增 UI smoke test 驗證觸控事件委派與關閉後隱藏狀態。
+
+
+### T074 — 城池卡關閉事件增加文件層級保險與 Esc 快捷鍵
+**狀態：PR 驗證中**
+- 在 document capture 階段攔截關閉按鈕 click，不依賴事件必須冒泡到卡片容器。
+- 保留 T073 的 pointerup 委派，讓觸控與一般 click 都有處理路徑。
+- 新增 Escape 鍵關閉城池卡，方便鍵盤與外接裝置操作。
+- 增加 UI smoke test 驗證文件層級事件攔截與 Escape 行為。
