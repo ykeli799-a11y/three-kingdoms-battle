@@ -94,10 +94,13 @@ function runAiPhase(state) {
         target.hp = Math.max(0,target.hp-damage); hero.acted = true;
         if (target.hp === 0) { const army = unitById(state,target.armyId); if (army?.activeCommanderGeneralId === target.generalId) updateActiveCommander(state,army); }
       } else {
-        const cells = [[1,0],[-1,0],[0,1],[0,-1]].map(([dx,dy])=>({x:hero.x+dx,y:hero.y+dy}))
-          .filter((p)=>walkable(state,p.x,p.y)&&!heroCellOccupied(state,p.x,p.y)&&!cellOccupied(state,p.x,p.y));
-        cells.sort((a,b)=>manhattan(a,target)-manhattan(b,target));
-        if(cells[0]){hero.x=cells[0].x;hero.y=cells[0].y;} hero.acted=true;
+        const advance = findHeroAdvance(state, hero, target);
+        if (advance) {
+          hero.x = advance.x;
+          hero.y = advance.y;
+          state.log.unshift(hero.name + "沿地形向敵將推進。");
+        }
+        hero.acted = true;
       }
     }
   }
@@ -180,6 +183,35 @@ function heroById(state, id) { return (state.heroes ?? []).find((hero) => hero.i
 function heroCellOccupied(state, x, y, exceptId = null) {
   return (state.heroes ?? []).some((hero) => hero.hp > 0 && hero.id !== exceptId && hero.x === x && hero.y === y);
 }
+function heroReachablePaths(state, hero, maxDistance = 3) {
+  const queue = [{ x: hero.x, y: hero.y, path: [] }];
+  const paths = new Map([[hero.x + "," + hero.y, []]]);
+  for (let index = 0; index < queue.length; index += 1) {
+    const current = queue[index];
+    if (current.path.length >= maxDistance) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const x = current.x + dx, y = current.y + dy, key = x + "," + y;
+      if (paths.has(key) || !walkable(state, x, y) ||
+          heroCellOccupied(state, x, y, hero.id) || cellOccupied(state, x, y)) continue;
+      const path = [...current.path, { x, y }];
+      paths.set(key, path);
+      queue.push({ x, y, path });
+    }
+  }
+  return paths;
+}
+function findHeroAdvance(state, hero, target) {
+  const paths = heroReachablePaths(state, hero, 3);
+  return [...paths.entries()]
+    .filter(([, path]) => path.length > 0)
+    .map(([key, path]) => {
+      const [x, y] = key.split(",").map(Number);
+      return { x, y, path, targetDistance: Math.abs(x - target.x) + Math.abs(y - target.y) };
+    })
+    .filter((candidate) => candidate.targetDistance < manhattan(hero, target))
+    .sort((a, b) => a.targetDistance - b.targetDistance ||
+      b.path.length - a.path.length || a.y - b.y || a.x - b.x)[0] ?? null;
+}
 function updateActiveCommander(state, unit) {
   const next = [unit.commanderGeneralId, ...(unit.deputyGeneralIds ?? [])]
     .map((id) => heroById(state, id)).find((hero) => hero && hero.hp > 0);
@@ -205,7 +237,8 @@ export function moveTacticalHero(state, heroId, x, y) {
   if (!hero || hero.hp <= 0 || hero.factionId !== state.playerFactionId || hero.acted || state.finished) return { ok: false, error: "TACTICAL_HERO_NOT_AVAILABLE" };
   if (!Number.isInteger(x) || !Number.isInteger(y) || !walkable(state, x, y) ||
       heroCellOccupied(state, x, y, heroId) || cellOccupied(state, x, y)) return { ok: false, error: "TACTICAL_CELL_BLOCKED" };
-  if (Math.abs(hero.x - x) + Math.abs(hero.y - y) > 3) return { ok: false, error: "TACTICAL_MOVE_OUT_OF_RANGE" };
+  const path = heroReachablePaths(state, hero, 3).get(x + "," + y);
+  if (!path) return { ok: false, error: "TACTICAL_MOVE_OUT_OF_RANGE" };
   hero.x = x; hero.y = y; hero.acted = true; state.selectedHeroId = null;
   state.log.unshift(hero.name + "率親兵突進。");
   return { ok: true, state };
