@@ -665,3 +665,11 @@ test("personnel view lists prisoners held by the player's faction separately", (
   assert.match(source, /收押勢力/);
   assert.match(source, /原屬勢力/);
 });
+
+
+test("quarter settlement confirmation reports recovered generals by name", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /const recoveredGenerals = result\.report\.recoveredGenerals \?\? \[\]/);
+  assert.match(source, /傷癒復出/);
+  assert.match(source, /recoveredGenerals\.map\(\(item\) => generalName\(item\.generalId\)\)/);
+});

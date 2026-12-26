@@ -1420,7 +1420,12 @@ function confirmTurn() {
   render();
   const encounterCount = result.report.newBattles?.length ?? 0;
   const siegeCount = result.report.newSieges?.length ?? 0;
-  setMessage("季度結算完成：" + state.turn.year + "年" + SEASON_NAMES[state.turn.season] + "。已處理 " + result.report.cityCount + " 座城池。" + (siegeCount ? " 新增 " + siegeCount + " 處圍城，請至該城軍事面板決定攻城或圍困。" : "") + (encounterCount ? " 新增 " + encounterCount + " 場軍隊遭遇，請至軍事面板處理。" : ""));
+  const recoveredGenerals = result.report.recoveredGenerals ?? [];
+  const recoveryMessage = recoveredGenerals.length
+    ? " 另有 " + recoveredGenerals.length + " 名武將傷癒復出：" +
+      recoveredGenerals.map((item) => generalName(item.generalId)).join("、") + "。"
+    : "";
+  setMessage("季度結算完成：" + state.turn.year + "年" + SEASON_NAMES[state.turn.season] + "。已處理 " + result.report.cityCount + " 座城池。" + recoveryMessage + (siegeCount ? " 新增 " + siegeCount + " 處圍城，請至該城軍事面板決定攻城或圍困。" : "") + (encounterCount ? " 新增 " + encounterCount + " 場軍隊遭遇，請至軍事面板處理。" : ""));
 }
 function save() {
   const result = saveGame(STORAGE, "manual", state, { gameVersion: "0.1.0" });
