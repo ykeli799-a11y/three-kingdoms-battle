@@ -161,25 +161,33 @@ function applyTacticalReport(result, report, armies, generals) {
     member.retreat = tactical.defeated || (report.winnerFactionId && army.factionId !== report.winnerFactionId);
     member.tacticalDefeated = tactical.defeated;
     const tacticalGenerals = Object.entries(report.generalResults ?? {})
-      .filter(([, hero]) => hero && hero.armyId === member.armyId && hero.incapacitated === true)
-      .map(([generalId]) => generalId);
+      .filter(([, hero]) => hero && hero.armyId === member.armyId);
     if (tacticalGenerals.length) {
       const incapacitated = new Set(member.incapacitatedGeneralIds ?? []);
-      const updates = [...(member.generalUpdates ?? [])];
-      const fates = [...(member.officerFates ?? [])];
-      for (const generalId of tacticalGenerals) {
+      let updates = [...(member.generalUpdates ?? [])];
+      let fates = [...(member.officerFates ?? [])];
+      for (const [generalId, hero] of tacticalGenerals) {
+        const isIncapacitated = hero.incapacitated === true || Number(hero.remainingHp) <= 0;
+        if (!tactical.defeated && !isIncapacitated) {
+          incapacitated.delete(generalId);
+          updates = updates.filter((update) => update.generalId !== generalId);
+          fates = fates.filter((fate) => fate.generalId !== generalId);
+          continue;
+        }
+        if (!isIncapacitated) continue;
         incapacitated.add(generalId);
-        if (updates.some((update) => update.generalId === generalId)) continue;
-        const general = generals.find((item) => item.id === generalId);
-        if (!general) continue;
-        updates.push({ generalId, status: "wounded", location: { ...(general.location ?? { type: "army", id: member.armyId }) } });
-        if (!fates.some((fate) => fate.generalId === generalId)) fates.push({ generalId, status: "wounded" });
+        if (!updates.some((update) => update.generalId === generalId)) {
+          const general = generals.find((item) => item.id === generalId);
+          if (general) {
+            updates.push({ generalId, status: "wounded", location: { ...(general.location ?? { type: "army", id: member.armyId }) } });
+            if (!fates.some((fate) => fate.generalId === generalId)) fates.push({ generalId, status: "wounded" });
+          }
+        }
       }
       member.incapacitatedGeneralIds = [...incapacitated];
       member.generalUpdates = updates;
       member.officerFates = fates;
-    }
-  };
+    }  };
   if (Array.isArray(result.factions)) {
     for (const side of result.factions) {
       for (const member of side.armies ?? []) applyMember(member);
