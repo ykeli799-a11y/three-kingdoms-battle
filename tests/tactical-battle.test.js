@@ -248,3 +248,50 @@ test("tactical general roster uses existing San11 portrait URLs and graceful ini
   assert.match(container.innerHTML, /tactical-general-avatar-fallback/);
   assert.match(container.innerHTML, /alt="army_0_chief肖像"/);
 });
+
+test("high ground improves attacks and forest or high ground protects defending generals", () => {
+  const highAttack = setup();
+  const flatAttack = setup();
+  const highHero = highAttack.state.heroes.find((hero) => hero.factionId === "faction_0");
+  const highTarget = highAttack.state.heroes.find((hero) => hero.factionId === "faction_1");
+  const flatHero = flatAttack.state.heroes.find((hero) => hero.factionId === "faction_0");
+  const flatTarget = flatAttack.state.heroes.find((hero) => hero.factionId === "faction_1");
+  highHero.x = 5; highHero.y = 5; highTarget.x = 6; highTarget.y = 5;
+  flatHero.x = 5; flatHero.y = 5; flatTarget.x = 6; flatTarget.y = 5;
+  highAttack.state.terrain[5][5] = 2; highAttack.state.terrain[5][6] = 0;
+  flatAttack.state.terrain[5][5] = 0; flatAttack.state.terrain[5][6] = 0;
+  assert.equal(attackTacticalHero(highAttack.state, highHero.id, highTarget.id).ok, true);
+  assert.equal(attackTacticalHero(flatAttack.state, flatHero.id, flatTarget.id).ok, true);
+  assert.ok(100 - highTarget.hp > 100 - flatTarget.hp);
+
+  const exposed = setup();
+  const sheltered = setup();
+  const exposedHero = exposed.state.heroes.find((hero) => hero.factionId === "faction_0");
+  const exposedTarget = exposed.state.heroes.find((hero) => hero.factionId === "faction_1");
+  const shelteredHero = sheltered.state.heroes.find((hero) => hero.factionId === "faction_0");
+  const shelteredTarget = sheltered.state.heroes.find((hero) => hero.factionId === "faction_1");
+  for (const [state, attacker, target, terrain] of [
+    [exposed.state, exposedHero, exposedTarget, 0],
+    [sheltered.state, shelteredHero, shelteredTarget, 1]
+  ]) {
+    attacker.x = 5; attacker.y = 5; target.x = 6; target.y = 5;
+    state.terrain[5][5] = 0; state.terrain[5][6] = terrain;
+    assert.equal(attackTacticalHero(state, attacker.id, target.id).ok, true);
+  }
+  assert.ok(100 - exposedTarget.hp > 100 - shelteredTarget.hp);
+});
+
+test("army attacks gain high-ground advantage while forest and high ground reduce incoming damage", () => {
+  const high = setup(), flat = setup();
+  const highUnit = high.state.units.find((unit) => unit.factionId === "faction_0");
+  const highTarget = high.state.units.find((unit) => unit.factionId === "faction_1");
+  const flatUnit = flat.state.units.find((unit) => unit.factionId === "faction_0");
+  const flatTarget = flat.state.units.find((unit) => unit.factionId === "faction_1");
+  highUnit.x = 5; highUnit.y = 5; highUnit.terrain = 2;
+  highTarget.x = 6; highTarget.y = 5; highTarget.terrain = 0;
+  flatUnit.x = 5; flatUnit.y = 5; flatUnit.terrain = 0;
+  flatTarget.x = 6; flatTarget.y = 5; flatTarget.terrain = 0;
+  assert.equal(attackTacticalUnit(high.state, highUnit.id, highTarget.id).ok, true);
+  assert.equal(attackTacticalUnit(flat.state, flatUnit.id, flatTarget.id).ok, true);
+  assert.ok(highTarget.hp < flatTarget.hp);
+});
