@@ -1148,6 +1148,7 @@ function render() {
         '<div class="city-float-stats"><span>兵力 <b>' + number(troops) + '</b></span><span>糧草 <b>' + number(city.food) + '</b></span><span>金 <b>' + number(city.gold) + '</b></span></div>' +
         '<div class="city-float-actions"><button data-card-view="軍事">⚔ 出征</button><button data-card-view="內政">城池內政</button><button data-card-view="人事">武將</button></div>';
       card.querySelectorAll("[data-card-view]").forEach((button) => button.addEventListener("click", () => {
+        cityCardOpen = false;
         currentView = button.dataset.cardView;
         overviewOpen = false;
         render();
