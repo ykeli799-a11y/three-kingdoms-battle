@@ -600,3 +600,12 @@ test("mobile city card stays compact instead of covering the strategic map", () 
   assert.match(css, /max-height:32dvh/);
   assert.match(css, /\.city-float-actions button\{padding:7px 3px;font-size:11px\}/);
 });
+
+
+test("city close action uses persistent delegated pointerup handling for mobile touch", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.match(source, /\$\("city-float-card"\)\.addEventListener\("pointerup"/);
+  assert.match(source, /event\.target\.closest\?\.\("\[data-city-card-close\]"\)/);
+  assert.doesNotMatch(source, /card\.querySelector\("\[data-city-card-close\]"\)\?\.addEventListener/);
+  assert.match(source, /Reassert the dismissed state after all render branches complete/);
+});

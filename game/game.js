@@ -297,6 +297,8 @@ function dismissCityCard() {
   const card = $("city-float-card");
   if (card) card.hidden = true;
   render();
+  // Reassert the dismissed state after all render branches complete.
+  if (card) card.hidden = true;
 }
 function selectNode(nodeId) {
   selectedArmyId = null;
@@ -1140,7 +1142,6 @@ function render() {
       card.innerHTML = '<button type="button" class="city-float-close" data-city-card-close aria-label="關閉城池卡片">×</button><div class="city-float-head"><div class="city-float-seal">城</div><div><div class="city-float-name">' + htmlEscape(city.name) + '</div><div class="city-float-owner">' + htmlEscape(owner?.name || "中立城池") + '｜太守 ' + htmlEscape(governor ? generalName(governor.id) : "未任命") + '</div></div></div>' +
         '<div class="city-float-stats"><span>兵力 <b>' + number(troops) + '</b></span><span>糧草 <b>' + number(city.food) + '</b></span><span>金 <b>' + number(city.gold) + '</b></span></div>' +
         '<div class="city-float-actions"><button data-card-view="軍事">⚔ 出征</button><button data-card-view="內政">城池內政</button><button data-card-view="人事">武將</button></div>';
-      card.querySelector("[data-city-card-close]")?.addEventListener("click", (event) => { event.stopPropagation(); dismissCityCard(); });
       card.querySelectorAll("[data-card-view]").forEach((button) => button.addEventListener("click", () => {
         currentView = button.dataset.cardView;
         overviewOpen = false;
@@ -1468,6 +1469,20 @@ $("close-detail-panel").addEventListener("click", () => {
 });
 $("map-zoom-in").addEventListener("click", () => { mapZoom = Math.min(2.6, +(mapZoom + 0.2).toFixed(2)); renderMap(); });
 $("map-zoom-out").addEventListener("click", () => { mapZoom = Math.max(1, +(mapZoom - 0.2).toFixed(2)); renderMap(); });
+// Delegate close handling to the persistent card container. The card contents
+// are rebuilt by render(), so binding to each temporary close button is fragile.
+$("city-float-card").addEventListener("pointerup", (event) => {
+  const closeButton = event.target.closest?.("[data-city-card-close]");
+  if (!closeButton) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dismissCityCard();
+});
+$("city-float-card").addEventListener("click", (event) => {
+  if (!event.target.closest?.("[data-city-card-close]")) return;
+  event.preventDefault();
+  event.stopPropagation();
+});
 $("world-map").addEventListener("click", (event) => {
   if (event.target.closest(".map-node, .army-map-marker, .battle-map-marker, .deployment-node")) return;
   selectedNodeId = "";
