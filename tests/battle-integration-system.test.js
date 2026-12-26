@@ -191,3 +191,79 @@ test("multi-faction resolver rejects repeated faction and repeated army records"
   }, BATTLE_INTEGRATION_RULES_V1);
   assert.equal(invalid.ok, false);
 });
+
+
+test("single-army battle records captured officers under the victorious faction", () => {
+  let captured = [];
+  let captorFactionId = null;
+  for (let seed = 1; seed <= 120 && captured.length === 0; seed += 1) {
+    const encounter = createBattleEncounter({
+      battleId: "captor_single_" + seed, locationNodeId: "node_hulao", seed,
+      attackerArmy: army("army_a", "faction_a"),
+      defenderArmy: army("army_b", "faction_b")
+    }, BATTLE_INTEGRATION_RULES_V1).encounter;
+    const resolved = resolveBattleEncounter(encounter, generals(), BATTLE_INTEGRATION_RULES_V1);
+    const winningSide = resolved.result.winner;
+    captorFactionId = winningSide === "attacker" ? "faction_a" : "faction_b";
+    const defeatedSide = resolved.result.sides[winningSide === "attacker" ? "defender" : "attacker"];
+    captured = defeatedSide.generalUpdates.filter((update) => update.status === "captured");
+  }
+  assert.ok(captured.length > 0, "test seeds should produce at least one captured officer");
+  for (const update of captured) {
+    assert.equal(update.location.type, "prisoner");
+    assert.equal(update.location.id, captorFactionId);
+  }
+});
+
+test("multi-army battle records captured officers under the opposing victorious faction", () => {
+  let captured = [];
+  let captorFactionId = null;
+  for (let seed = 1; seed <= 120 && captured.length === 0; seed += 1) {
+    const encounter = createMultiArmyBattleEncounter({
+      battleId: "captor_multi_" + seed, locationNodeId: "node_hulao", seed,
+      attackerArmies: [army("army_a", "faction_a"), army("army_a2", "faction_a")],
+      defenderArmies: [army("army_b", "faction_b")]
+    }, BATTLE_INTEGRATION_RULES_V1).encounter;
+    const resolved = resolveMultiArmyBattleEncounter(encounter, generals(), BATTLE_INTEGRATION_RULES_V1);
+    const winningSide = resolved.result.winner;
+    captorFactionId = winningSide === "attacker" ? "faction_a" : "faction_b";
+    const defeatedSide = resolved.result.sides[winningSide === "attacker" ? "defender" : "attacker"];
+    captured = defeatedSide.armies.flatMap((member) => member.generalUpdates)
+      .filter((update) => update.status === "captured");
+  }
+  assert.ok(captured.length > 0, "test seeds should produce at least one captured officer");
+  for (const update of captured) {
+    assert.equal(update.location.type, "prisoner");
+    assert.equal(update.location.id, captorFactionId);
+  }
+});
+
+test("multi-faction battle records every captured officer under the overall winner", () => {
+  let captured = [];
+  let captorFactionId = null;
+  for (let seed = 1; seed <= 120 && captured.length === 0; seed += 1) {
+    const encounter = createMultiFactionBattleEncounter({
+      battleId: "captor_factions_" + seed, locationNodeId: "node_hulao", seed,
+      factionArmies: [
+        { factionId: "faction_a", armies: [army("army_a", "faction_a")] },
+        { factionId: "faction_b", armies: [army("army_b", "faction_b")] },
+        { factionId: "faction_c", armies: [army("army_c", "faction_c")] }
+      ]
+    }, BATTLE_INTEGRATION_RULES_V1).encounter;
+    const resolved = resolveMultiFactionBattleEncounter(encounter, [
+      ...generals(),
+      { id: "army_c_leader", stats: { leadership: 70, war: 70 }, status: "assigned", location: { type: "army", id: "army_c" } },
+      { id: "army_c_deputy", stats: { leadership: 55, war: 55 }, status: "assigned", location: { type: "army", id: "army_c" } }
+    ], BATTLE_INTEGRATION_RULES_V1);
+    captorFactionId = resolved.result.winnerFactionId;
+    captured = resolved.result.factions.filter((side) => side.factionId !== captorFactionId)
+      .flatMap((side) => side.armies)
+      .flatMap((member) => member.generalUpdates)
+      .filter((update) => update.status === "captured");
+  }
+  assert.ok(captured.length > 0, "test seeds should produce at least one captured officer");
+  for (const update of captured) {
+    assert.equal(update.location.type, "prisoner");
+    assert.equal(update.location.id, captorFactionId);
+  }
+});
