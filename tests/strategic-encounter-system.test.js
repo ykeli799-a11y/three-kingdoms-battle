@@ -424,7 +424,7 @@ test("annihilated tactical army assigns each living general capture or death by 
     ...initial, pendingBattles: [battle]
   }, battle.id, BATTLE_INTEGRATION_RULES_V1);
   assert.equal(result.ok, true);
-  const defeated = result.result.sides.attacker;
+  const defeated = result.result.sides.attacker.armies?.find((member) => member.armyId === "army_a") ?? result.result.sides.attacker;
   assert.equal(Object.values(defeated.survivors).reduce((sum, count) => sum + count, 0), 0);
   assert.equal(defeated.retreat, true);
   assert.equal(defeated.officerFates.length, 2);
