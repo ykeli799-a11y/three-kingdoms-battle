@@ -31,6 +31,7 @@ const DEPLOYMENT_LOCATION_BY_ID = new Map(SCENARIO_190_DEPLOYMENT_LOCATIONS.map(
 const STORAGE = window.localStorage;
 let state = null;
 let selectedNodeId = "";
+let cityCardOpen = false;
 let mapMode = "overview";
 let mapZoom = 1;
 let overviewOpen = false;
@@ -203,6 +204,7 @@ function renderMap() {
     group.append(label);
     const openArmy = (event) => {
       event.stopPropagation();
+      cityCardOpen = false;
       selectedBattleId = null;
       selectedArmyId = army.id;
       currentView = "軍事";
@@ -241,6 +243,7 @@ function renderMap() {
     marker.append(label);
     const openBattle = (event) => {
       event.stopPropagation();
+      cityCardOpen = false;
       selectedArmyId = null;
       selectedBattleId = battle.id;
       currentView = "軍事";
@@ -289,6 +292,7 @@ function renderMap() {
   $("map-zoom-out").disabled = mapZoom <= 1;
 }
 function dismissCityCard() {
+  cityCardOpen = false;
   selectedNodeId = "";
   selectedArmyId = null;
   selectedBattleId = null;
@@ -301,6 +305,7 @@ function dismissCityCard() {
   if (card) card.hidden = true;
 }
 function selectNode(nodeId) {
+  cityCardOpen = Boolean(cityForNode(nodeId));
   selectedArmyId = null;
   selectedBattleId = null;
   selectedNodeId = nodeId;
@@ -1125,7 +1130,7 @@ function render() {
   const panel = $("detail-panel");
   const card = $("city-float-card");
   panel.classList.toggle("open", currentView !== "天下" || overviewOpen || Boolean(selectedBattleId) || Boolean(selectedArmy) || Boolean(deployment) || Boolean(node && !city));
-  card.hidden = currentView !== "天下" || overviewOpen || !city;
+  card.hidden = !cityCardOpen || currentView !== "天下" || overviewOpen || !city;
   if (selectedBattleId || selectedArmy) {
     panel.classList.add("open");
     card.hidden = true;
@@ -1485,6 +1490,7 @@ $("city-float-card").addEventListener("click", (event) => {
 });
 $("world-map").addEventListener("click", (event) => {
   if (event.target.closest(".map-node, .army-map-marker, .battle-map-marker, .deployment-node")) return;
+  cityCardOpen = false;
   selectedNodeId = "";
   selectedArmyId = null;
   selectedBattleId = null;
