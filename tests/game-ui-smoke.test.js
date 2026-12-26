@@ -602,12 +602,12 @@ test("mobile city card stays compact instead of covering the strategic map", () 
 });
 
 
-test("city close action uses persistent delegated pointerup handling for mobile touch", () => {
+test("city close button is bound directly after each card render and dismisses the card", () => {
   const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
-  assert.match(source, /\$\("city-float-card"\)\.addEventListener\("pointerup"/);
-  assert.match(source, /event\.target\.closest\?\.\("\[data-city-card-close\]"\)/);
-  assert.doesNotMatch(source, /card\.querySelector\("\[data-city-card-close\]"\)\?\.addEventListener/);
-  assert.match(source, /Reassert the dismissed state after all render branches complete/);
+  assert.match(source, /card\.querySelector\("\[data-city-card-close\]"\)\?\.addEventListener\("click"/);
+  assert.match(source, /event\.preventDefault\(\);\s*event\.stopPropagation\(\);\s*dismissCityCard\(\);/);
+  assert.doesNotMatch(source, /\$\("city-float-card"\)\.addEventListener\("pointerup"/);
+  assert.match(source, /function dismissCityCard\(\)/);
 });
 
 
