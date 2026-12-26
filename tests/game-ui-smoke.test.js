@@ -620,3 +620,14 @@ test("city card visibility is controlled by explicit open state and stays closed
   assert.match(source, /cityCardOpen = false/);
   assert.match(source, /\$\("city-float-card"\)\.hidden = true/);
 });
+
+
+test("city card close is intercepted in document capture phase and Escape dismisses it", () => {
+  const source = readFileSync(new URL("../game/game.js", import.meta.url), "utf8");
+  assert.ok(source.includes('document.addEventListener("click"'));
+  assert.ok(source.includes('event.target.closest?.("[data-city-card-close]")'));
+  assert.ok(source.includes("event.stopImmediatePropagation()"));
+  assert.ok(source.includes('document.addEventListener("keydown"'));
+  assert.ok(source.includes('event.key !== "Escape" || !cityCardOpen'));
+  assert.match(source, /event\.preventDefault\(\);\s*dismissCityCard\(\);/);
+});

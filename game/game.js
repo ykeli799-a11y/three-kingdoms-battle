@@ -1504,6 +1504,22 @@ document.addEventListener("pointerdown", (event) => {
   if (event.target.closest?.(".map-node, .army-map-marker, .battle-map-marker, .deployment-node")) return;
   dismissCityCard();
 }, true);
+// Capture the close action before mobile WebViews retarget or swallow the synthetic click.
+document.addEventListener("click", (event) => {
+  const closeButton = event.target.closest?.("[data-city-card-close]");
+  if (!closeButton) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+  dismissCityCard();
+}, true);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !cityCardOpen) return;
+  const card = $("city-float-card");
+  if (!card || card.hidden) return;
+  event.preventDefault();
+  dismissCityCard();
+});
 $("world-map").addEventListener("wheel", (event) => {
   event.preventDefault();
   mapZoom = Math.max(1, Math.min(2.6, +(mapZoom + (event.deltaY < 0 ? 0.12 : -0.12)).toFixed(2)));
