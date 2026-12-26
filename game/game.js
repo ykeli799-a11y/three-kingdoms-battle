@@ -1483,6 +1483,20 @@ $("city-float-card").addEventListener("click", (event) => {
   event.preventDefault();
   event.stopPropagation();
 });
+// Capture the close click at document level as a fallback for mobile browsers
+// and nested SVG/overlay hit-testing. This listener survives card innerHTML updates.
+document.addEventListener("click", (event) => {
+  const closeButton = event.target.closest?.("[data-city-card-close]");
+  if (!closeButton) return;
+  event.preventDefault();
+  event.stopPropagation();
+  dismissCityCard();
+}, true);
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  const card = $("city-float-card");
+  if (card && !card.hidden) dismissCityCard();
+});
 $("world-map").addEventListener("click", (event) => {
   if (event.target.closest(".map-node, .army-map-marker, .battle-map-marker, .deployment-node")) return;
   selectedNodeId = "";
