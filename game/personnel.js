@@ -148,7 +148,7 @@ export function renderPersonnelView(root, generals, selectedId, city, onSelect, 
       '<span class="prisoner-status">俘虜</span></button>';
   }).join("");
   const prisonerPanel = '<section class="prisoner-roster-panel"><div class="section-title">俘虜名冊（' +
-    number(prisoners.length) + '</div>' +
+    number(prisoners.length) + '）</div>' +
     (prisoners.length ? '<div class="prisoner-roster">' + prisonerRows + '</div>' :
       '<div class="notice">目前沒有由本勢力收押的俘虜。</div>') +
     '<p class="prisoner-note">此處只記錄俘虜與原屬勢力；釋放、招降等人事命令尚未開放。</p></section>';
