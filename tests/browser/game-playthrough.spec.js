@@ -74,3 +74,14 @@ test("map background tap dismisses the selected city card", async ({ page }) => 
   });
   await expect(card).toBeHidden();
 });
+
+
+test("Escape dismisses the city card on desktop and mobile browsers", async ({ page }) => {
+  await startNewGame(page);
+  const city = page.locator("#world-map .map-node.city-player").first();
+  await city.click();
+  const card = page.locator("#city-float-card");
+  await expect(card).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card).toBeHidden();
+});
