@@ -175,27 +175,44 @@ test("individual general combat does not deduct the army troop pool", () => {
   assert.ok(target.hp < 100);
   assert.equal(armyUnit.hp, before);
 });
-test("hero can move independently and wait without changing army identity", () => {
+test("hero can move independently across a valid path and wait without changing army identity", () => {
   const { state } = setup();
   const hero = state.heroes.find((item) => item.factionId === state.playerFactionId);
   const armyId = hero.armyId;
+  hero.x = 5; hero.y = 5;
+  for (let y = 3; y <= 8; y += 1) for (let x = 3; x <= 8; x += 1) state.terrain[y][x] = 0;
   assert.equal(selectTacticalHero(state, hero.id).ok, true);
-  let destination = null;
-  for (let y = 1; y < state.height - 1 && !destination; y += 1) {
-    for (let x = 1; x < state.width - 1; x += 1) {
-      if (Math.abs(hero.x-x)+Math.abs(hero.y-y) > 0 && Math.abs(hero.x-x)+Math.abs(hero.y-y) <= 3 &&
-          ![3,4].includes(state.terrain[y][x]) &&
-          !state.units.some((unit) => unit.hp > 0 && unit.x === x && unit.y === y) &&
-          !state.heroes.some((other) => other.hp > 0 && other.id !== hero.id && other.x === x && other.y === y)) {
-        destination = {x,y}; break;
-      }
-    }
-  }
-  assert.ok(destination);
-  assert.equal(moveTacticalHero(state, hero.id, destination.x, destination.y).ok, true);
+  assert.equal(moveTacticalHero(state, hero.id, 7, 5).ok, true);
   assert.equal(hero.armyId, armyId);
   const other = state.heroes.find((item) => item.factionId === state.playerFactionId && item.id !== hero.id);
   assert.equal(waitTacticalHero(state, other.id).ok, true);
+});
+
+test("hero movement cannot cross an impassable cliff wall", () => {
+  const { state } = setup();
+  const hero = state.heroes.find((item) => item.factionId === state.playerFactionId);
+  hero.x = 5; hero.y = 5;
+  for (let y = 1; y < state.height - 1; y += 1) state.terrain[y][6] = 4;
+  state.terrain[5][7] = 0;
+  assert.equal(moveTacticalHero(state, hero.id, 7, 5).ok, false);
+  assert.equal(hero.x, 5);
+  assert.equal(hero.y, 5);
+  assert.equal(hero.acted, false);
+});
+
+test("computer generals advance up to three passable cells instead of moving one cell", () => {
+  const { state } = setup();
+  const playerHero = state.heroes.find((hero) => hero.factionId === state.playerFactionId);
+  const enemyHero = state.heroes.find((hero) => hero.factionId !== state.playerFactionId);
+  playerHero.x = 10; playerHero.y = 8;
+  enemyHero.x = 20; enemyHero.y = 8;
+  for (let y = 5; y <= 11; y += 1) for (let x = 9; x <= 22; x += 1) state.terrain[y][x] = 0;
+  const before = Math.abs(enemyHero.x - playerHero.x) + Math.abs(enemyHero.y - playerHero.y);
+  state.units.filter((unit) => unit.factionId === state.playerFactionId).forEach((unit) => { unit.acted = true; });
+  state.heroes.filter((hero) => hero.factionId === state.playerFactionId).forEach((hero) => { hero.acted = true; });
+  assert.equal(endTacticalPlayerTurn(state).ok, true);
+  const after = Math.abs(enemyHero.x - playerHero.x) + Math.abs(enemyHero.y - playerHero.y);
+  assert.equal(before - after, 3);
 });
 
 
