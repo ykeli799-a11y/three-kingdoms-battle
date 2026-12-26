@@ -653,3 +653,15 @@ test("tactical general roster click handler is registered exactly once per rende
   assert.match(renderFunction, /attackTacticalHero\(tacticalBattleState, tacticalBattleState\.selectedHeroId, targetId\)/);
   assert.match(renderFunction, /selectTacticalHero\(tacticalBattleState, targetId\)/);
 });
+
+
+test("personnel view lists prisoners held by the player's faction separately", () => {
+  const source = readFileSync(new URL("../game/personnel.js", import.meta.url), "utf8");
+  assert.match(source, /general\.status === "captured"/);
+  assert.match(source, /general\.location\?\.type === "prisoner"/);
+  assert.match(source, /general\.location\.id === gameState\.playerFactionId/);
+  assert.match(source, /俘虜名冊/);
+  assert.match(source, /釋放、招降等人事命令尚未開放/);
+  assert.match(source, /收押勢力/);
+  assert.match(source, /原屬勢力/);
+});

@@ -613,3 +613,13 @@ body.immersive-game .city-float-actions button{padding:7px 3px;font-size:11px}
   .tactical-general-avatar{flex-basis:25px;width:25px;height:30px}
   .tactical-general-row{gap:5px}
 }
+
+ 
+/* Captured officers are listed separately from the general encyclopedia. */
+.prisoner-roster-panel{margin-top:10px;padding:9px;border:1px solid #9a7442;background:rgba(65,45,28,.08)}
+.prisoner-roster{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:5px}
+.prisoner-row{background:#e4d3ae;border:1px solid #b59a6c}
+.prisoner-row .general-row-name small{color:#795b37}
+.prisoner-status{font-size:9px;color:#8b342a;white-space:nowrap;font-weight:700}
+.prisoner-note{margin:6px 0 0;color:#765f40;font-size:9px;line-height:1.5}
+@media(max-width:560px){.prisoner-roster{grid-template-columns:1fr}}
