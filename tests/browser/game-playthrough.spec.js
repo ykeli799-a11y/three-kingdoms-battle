@@ -4,7 +4,7 @@ async function startNewGame(page) {
   const pageErrors = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
-  await page.goto("/game/", { waitUntil: "networkidle" });
+  await page.goto("/game/", { waitUntil: "domcontentloaded" });
   const scenarioDialog = page.locator("#scenario-select-dialog");
   await expect(scenarioDialog).toBeVisible();
   await page.locator('[data-start-faction="faction_dong_zhuo"]').click();
